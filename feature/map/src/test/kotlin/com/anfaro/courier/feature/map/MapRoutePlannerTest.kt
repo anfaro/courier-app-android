@@ -28,18 +28,21 @@ class MapRoutePlannerTest {
     }
 
     @Test
-    fun `without start the first stop anchors the sequence`() {
+    fun `without start the first listed stop anchors the sequence`() {
         val first = RouteCoordinate(latitude = 1.0, longitude = 1.0)
         val second = RouteCoordinate(latitude = 1.0, longitude = 2.0)
 
         val (order, sequence) = planRouteSequence(
             null,
-            listOf("SECOND1" to second, "FIRST01" to first),
+            listOf("FIRST01" to first, "SECOND1" to second),
         )
 
+        // Matches the web planner: origin is stops[0], which is then also
+        // picked first as the nearest remaining stop (distance zero).
         assertEquals(first, sequence.first())
+        assertEquals(first, sequence[1])
         assertEquals(listOf("FIRST01", "SECOND1"), order)
-        assertTrue(sequence.size == 3)
+        assertEquals(3, sequence.size)
     }
 
     @Test
