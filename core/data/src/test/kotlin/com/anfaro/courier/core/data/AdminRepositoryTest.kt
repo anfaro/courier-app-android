@@ -17,7 +17,7 @@ import java.util.zip.GZIPOutputStream
 class AdminRepositoryTest {
     @Test
     fun `csv parser handles quoted commas quotes and CRLF`() {
-        val rows = parseCsv("name,address\r\n\"Ani, S.\",\"Street \"\"1\"\"\r\nBudi,Street 2\r\n")
+        val rows = parseCsv("name,address\r\n\"Ani, S.\",\"Street \"\"1\"\"\"\r\nBudi,Street 2\r\n")
         assertEquals(3, rows.size)
         assertEquals("Ani, S.", rows[1][0])
         assertEquals("Street \"1\"", rows[1][1])
