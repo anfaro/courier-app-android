@@ -73,7 +73,7 @@ class MediaApiTest {
         val engine = MockEngine { request ->
             respond(
                 content = """{"message":"File too large. Maximum size is 10MB."}""",
-                status = HttpStatusCode.RequestEntityTooLarge,
+                status = HttpStatusCode(413, "Payload Too Large"),
                 headers = jsonHeaders(),
             )
         }
