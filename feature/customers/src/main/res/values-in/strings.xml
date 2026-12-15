@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="customer_search_hint">Cari nama, telepon, alamat…</string>
+    <string name="customer_filter_all">Semua klaster</string>
+    <string name="customer_cluster_chip">%1$s (%2$d)</string>
+    <string name="customer_add">Tambah pelanggan</string>
+    <string name="customer_edit_title">Ubah pelanggan</string>
+    <string name="customer_new_title">Pelanggan baru</string>
+    <string name="customer_name">Nama</string>
+    <string name="customer_phone">Nomor telepon</string>
+    <string name="customer_address">Alamat</string>
+    <string name="customer_landmark">Patokan</string>
+    <string name="customer_access_info">Info akses</string>
+    <string name="customer_notes">Catatan</string>
+    <string name="customer_clusters">Klaster</string>
+    <string name="customer_no_clusters">Belum ada klaster. Buat di tab Klaster.</string>
+    <string name="customer_empty_title">Tidak ada pelanggan</string>
+    <string name="customer_empty_body">Coba kata kunci lain atau tambah pelanggan baru.</string>
+    <string name="customer_delete">Hapus</string>
+    <string name="customer_delete_title">Hapus pelanggan?</string>
+    <string name="customer_delete_body">Pelanggan akan dihapus dari perangkat ini dan sinkron saat online.</string>
+    <string name="customer_save">Simpan</string>
+    <string name="customer_cancel">Batal</string>
+    <string name="customer_ok">OK</string>
+    <string name="cd_customer_search">Cari pelanggan</string>
+    <string name="cd_customer_clear_search">Hapus pencarian</string>
+    <string name="cd_customer_edit">Ubah pelanggan</string>
+    <string name="cd_customer_close">Tutup</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cluster_add">Add cluster</string>
+    <string name="cluster_edit_title">Edit cluster</string>
+    <string name="cluster_new_title">New cluster</string>
+    <string name="cluster_name">Cluster name</string>
+    <string name="cluster_notes">Notes</string>
+    <string name="cluster_customer_count">%1$d customers</string>
+    <string name="cluster_empty_title">No clusters yet</string>
+    <string name="cluster_empty_body">Create a cluster to group customers by area or route.</string>
+    <string name="cluster_delete">Delete</string>
+    <string name="cluster_delete_title">Delete cluster?</string>
+    <string name="cluster_delete_body">Customers in this cluster stay saved; only the cluster grouping is removed.</string>
+    <string name="cluster_save">Save</string>
+    <string name="cluster_cancel">Cancel</string>
+    <string name="cd_cluster_add">Add cluster</string>
+    <string name="cd_cluster_edit">Edit cluster</string>
+    <string name="cd_cluster_close">Close</string>
+</resources>

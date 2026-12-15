@@ -1,0 +1,239 @@
+package com.anfaro.courier.feature.customers
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.anfaro.courier.core.data.repository.ClusterRepository
+import com.anfaro.courier.core.data.repository.CustomerRepository
+import com.anfaro.courier.core.data.util.IdGenerator
+import com.anfaro.courier.core.database.entity.ClusterEntity
+import com.anfaro.courier.core.database.entity.CustomerEntity
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class CustomerListItem(
+    val customer: CustomerEntity,
+    val clusterNames: List<String>,
+)
+
+data class CustomersUiState(
+    val query: String = "",
+    val selectedClusterId: String? = null,
+    val clusters: List<ClusterEntity> = emptyList(),
+    val clusterCounts: Map<String, Int> = emptyMap(),
+    val customers: List<CustomerListItem> = emptyList(),
+)
+
+data class CustomerEditorState(
+    val customerId: String,
+    val name: String = "",
+    val phoneNumber: String = "",
+    val address: String = "",
+    val landmark: String = "",
+    val accessInfo: String = "",
+    val notes: String = "",
+    val selectedClusterIds: Set<String> = emptySet(),
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val isExisting: Boolean = false,
+    val error: String? = null,
+    val existing: CustomerEntity? = null,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class CustomersViewModel @Inject constructor(
+    private val customerRepository: CustomerRepository,
+    clusterRepository: ClusterRepository,
+) : ViewModel() {
+    private val searchQuery = MutableStateFlow("")
+    private val selectedClusterId = MutableStateFlow<String?>(null)
+
+    private val _editorState = MutableStateFlow<CustomerEditorState?>(null)
+    val editorState: StateFlow<CustomerEditorState?> = _editorState.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val filteredCustomers = combine(searchQuery, selectedClusterId) { query, clusterId ->
+        query to clusterId
+    }.flatMapLatest { (query, clusterId) ->
+        customerRepository.observeCustomers(query, clusterId)
+    }
+
+    val uiState: StateFlow<CustomersUiState> = combine(
+        searchQuery,
+        selectedClusterId,
+        clusterRepository.observeClusters(),
+        filteredCustomers,
+        customerRepository.observeAllLinks(),
+    ) { query, clusterId, clusters, customers, links ->
+        val clusterNames = clusters.associate { it.cluster.id to it.cluster.name }
+        val linksByCustomer = links.groupBy({ it.customerId }, { it.clusterId })
+        CustomersUiState(
+            query = query,
+            selectedClusterId = clusterId,
+            clusters = clusters.map { it.cluster },
+            clusterCounts = clusters.associate { it.cluster.id to it.customerCount },
+            customers = customers.map { customer ->
+                CustomerListItem(
+                    customer = customer,
+                    clusterNames = linksByCustomer[customer.id]
+                        .orEmpty()
+                        .mapNotNull { clusterNames[it] },
+                )
+            },
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = CustomersUiState(),
+    )
+
+    fun onQueryChange(value: String) {
+        searchQuery.value = value
+    }
+
+    fun onClusterFilterToggle(clusterId: String?) {
+        selectedClusterId.value = when {
+            clusterId == null -> null
+            selectedClusterId.value == clusterId -> null
+            else -> clusterId
+        }
+    }
+
+    fun openNewCustomer() {
+        _editorState.value = CustomerEditorState(
+            customerId = IdGenerator.newId(),
+            isExisting = false,
+        )
+    }
+
+    fun openCustomer(id: String) {
+        _editorState.value = CustomerEditorState(
+            customerId = id,
+            isLoading = true,
+            isExisting = true,
+        )
+        viewModelScope.launch {
+            val customer = customerRepository.getCustomer(id)
+            val clusterIds = customerRepository.getClusterIdsForCustomer(id)
+            if (customer == null) {
+                _editorState.value = null
+                _message.value = "Customer not found"
+            } else {
+                _editorState.value = CustomerEditorState(
+                    customerId = customer.id,
+                    name = customer.name,
+                    phoneNumber = customer.phoneNumber.orEmpty(),
+                    address = customer.address,
+                    landmark = customer.landmark.orEmpty(),
+                    accessInfo = customer.accessInfo.orEmpty(),
+                    notes = customer.notes.orEmpty(),
+                    selectedClusterIds = clusterIds.toSet(),
+                    isExisting = true,
+                    existing = customer,
+                )
+            }
+        }
+    }
+
+    private fun updateEditor(transform: (CustomerEditorState) -> CustomerEditorState) {
+        _editorState.update { current -> current?.let(transform) }
+    }
+
+    fun onNameChange(value: String) = updateEditor { it.copy(name = value, error = null) }
+    fun onPhoneChange(value: String) = updateEditor { it.copy(phoneNumber = value, error = null) }
+    fun onAddressChange(value: String) = updateEditor { it.copy(address = value, error = null) }
+    fun onLandmarkChange(value: String) = updateEditor { it.copy(landmark = value, error = null) }
+    fun onAccessInfoChange(value: String) = updateEditor { it.copy(accessInfo = value, error = null) }
+    fun onNotesChange(value: String) = updateEditor { it.copy(notes = value, error = null) }
+
+    fun toggleClusterSelection(clusterId: String) {
+        updateEditor { state ->
+            val next = if (clusterId in state.selectedClusterIds) {
+                state.selectedClusterIds - clusterId
+            } else {
+                state.selectedClusterIds + clusterId
+            }
+            state.copy(selectedClusterIds = next, error = null)
+        }
+    }
+
+    fun dismissEditor() {
+        if (_editorState.value?.isSaving == true) return
+        _editorState.value = null
+    }
+
+    fun dismissMessage() {
+        _message.value = null
+    }
+
+    fun saveCustomer() {
+        val current = _editorState.value ?: return
+        if (current.isSaving) return
+        if (current.name.isBlank()) {
+            _editorState.value = current.copy(error = "Name is required")
+            return
+        }
+        if (current.address.isBlank()) {
+            _editorState.value = current.copy(error = "Address is required")
+            return
+        }
+        viewModelScope.launch {
+            _editorState.update { it?.copy(isSaving = true, error = null) }
+            val base = current.existing
+                ?: CustomerEntity(id = current.customerId, name = "", address = "")
+            val entity = base.copy(
+                name = current.name,
+                phoneNumber = current.phoneNumber,
+                address = current.address,
+                landmark = current.landmark,
+                accessInfo = current.accessInfo,
+                notes = current.notes,
+            )
+            val result = customerRepository.save(entity, current.selectedClusterIds.toList())
+            result.onSuccess {
+                _editorState.value = null
+            }
+            result.onFailure { error ->
+                _editorState.update {
+                    it?.copy(
+                        isSaving = false,
+                        error = error.message ?: "Unable to save customer",
+                    )
+                }
+            }
+        }
+    }
+
+    fun deleteCustomer(id: String) {
+        if (_editorState.value?.isSaving == true) return
+        viewModelScope.launch {
+            _editorState.update { it?.copy(isSaving = true, error = null) }
+            val result = customerRepository.delete(id)
+            result.onSuccess {
+                if (_editorState.value?.customerId == id) {
+                    _editorState.value = null
+                }
+            }
+            result.onFailure { error ->
+                _editorState.update {
+                    it?.copy(
+                        isSaving = false,
+                        error = error.message ?: "Unable to delete customer",
+                    )
+                }
+            }
+        }
+    }
+}

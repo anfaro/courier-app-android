@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -31,7 +32,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -41,33 +41,20 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.feature.auth.LoginRoute
+import com.anfaro.courier.feature.clusters.ClustersRoute
+import com.anfaro.courier.feature.customers.CustomersRoute
 import com.anfaro.courier.feature.home.HomeRoute
+import com.anfaro.courier.feature.settings.SettingsRoute
 
 private enum class MainTab(
     val labelRes: Int,
     val icon: ImageVector,
-    val placeholderTitleRes: Int = 0,
-    val placeholderBodyRes: Int = 0,
 ) {
     Home(R.string.nav_home, Icons.Outlined.Home),
-    Customers(
-        R.string.nav_customers,
-        Icons.Outlined.Groups,
-        R.string.placeholder_customers_title,
-        R.string.placeholder_customers_body,
-    ),
-    Sessions(
-        R.string.nav_sessions,
-        Icons.Outlined.Route,
-        R.string.placeholder_sessions_title,
-        R.string.placeholder_sessions_body,
-    ),
-    Clusters(
-        R.string.nav_clusters,
-        Icons.Outlined.Hub,
-        R.string.placeholder_clusters_title,
-        R.string.placeholder_clusters_body,
-    ),
+    Customers(R.string.nav_customers, Icons.Outlined.Groups),
+    Sessions(R.string.nav_sessions, Icons.Outlined.Route),
+    Clusters(R.string.nav_clusters, Icons.Outlined.Hub),
+    Settings(R.string.nav_settings, Icons.Outlined.Settings),
 }
 
 @Composable
@@ -150,14 +137,17 @@ private fun MainScaffold(onLogout: () -> Unit) {
         ) {
             when (selectedTab) {
                 MainTab.Home -> HomeRoute()
-                else -> PlaceholderScreen(tab = selectedTab)
+                MainTab.Customers -> CustomersRoute()
+                MainTab.Sessions -> SessionsPlaceholder()
+                MainTab.Clusters -> ClustersRoute()
+                MainTab.Settings -> SettingsRoute()
             }
         }
     }
 }
 
 @Composable
-private fun PlaceholderScreen(tab: MainTab) {
+private fun SessionsPlaceholder() {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -178,24 +168,24 @@ private fun PlaceholderScreen(tab: MainTab) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = tab.icon,
+                        imageVector = Icons.Outlined.Route,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(44.dp),
                     )
                 }
                 Text(
-                    text = stringResource(tab.labelRes),
+                    text = stringResource(R.string.nav_sessions),
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 Text(
-                    text = stringResource(tab.placeholderTitleRes),
+                    text = stringResource(R.string.placeholder_sessions_title),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
-                    text = stringResource(tab.placeholderBodyRes),
+                    text = stringResource(R.string.placeholder_sessions_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

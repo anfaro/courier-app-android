@@ -1,0 +1,450 @@
+package com.anfaro.courier.core.data.sync
+
+import com.anfaro.courier.core.data.auth.Session
+import com.anfaro.courier.core.data.auth.SessionStore
+import com.anfaro.courier.core.database.dao.ClusterDao
+import com.anfaro.courier.core.database.dao.CustomerDao
+import com.anfaro.courier.core.database.dao.OutboxDao
+import com.anfaro.courier.core.database.dao.ProfileDao
+import com.anfaro.courier.core.database.dao.SavedRouteDao
+import com.anfaro.courier.core.database.dao.SessionDao
+import com.anfaro.courier.core.database.dao.SyncStateDao
+import com.anfaro.courier.core.database.dao.VisitDao
+import com.anfaro.courier.core.database.entity.OutboxMutationEntity
+import com.anfaro.courier.core.database.entity.OutboxStatus
+import com.anfaro.courier.core.database.entity.SyncStateEntity
+import com.anfaro.courier.core.network.ApiException
+import com.anfaro.courier.core.network.SyncApi
+import com.anfaro.courier.core.network.model.PullChangeDto
+import com.anfaro.courier.core.network.model.PushMutationDto
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class SyncSummary(
+    val pushed: Int = 0,
+    val pulled: Int = 0,
+    val cursor: Long = 0,
+    val snapshotApplied: Boolean = false,
+)
+
+@Singleton
+class SyncEngine @Inject constructor(
+    private val sessionStore: SessionStore,
+    private val syncApi: SyncApi,
+    private val json: Json,
+    private val profileDao: ProfileDao,
+    private val customerDao: CustomerDao,
+    private val clusterDao: ClusterDao,
+    private val visitDao: VisitDao,
+    private val sessionDao: SessionDao,
+    private val savedRouteDao: SavedRouteDao,
+    private val outboxDao: OutboxDao,
+    private val syncStateDao: SyncStateDao,
+) {
+    private val syncMutex = Mutex()
+
+    suspend fun sync(fullPull: Boolean = false): SyncSummary = syncMutex.withLock {
+        val initialSession = sessionStore.session.value
+            ?: throw IllegalStateException("Not signed in")
+        val pushed = pushOutbox(initialSession)
+        val activeSession = sessionStore.session.value ?: initialSession
+        val pulled = pullAll(activeSession, fullPull)
+        syncStateDao.put(
+            SyncStateEntity(KEY_LAST_SYNC_AT, System.currentTimeMillis().toString()),
+        )
+        SyncSummary(
+            pushed = pushed,
+            pulled = pulled.pulled,
+            cursor = pulled.cursor,
+            snapshotApplied = pulled.snapshotApplied,
+        )
+    }
+
+    private suspend fun pushOutbox(initialSession: Session): Int {
+        val pending = outboxDao.pending()
+        if (pending.isEmpty()) return 0
+
+        var pushed = 0
+        for (batch in pending.chunked(MAX_MUTATIONS_PER_PUSH)) {
+            val session = sessionStore.session.value ?: initialSession
+            val mutations = batch.map { it.toPushDto() }
+            val response = runAuthorized(session) { activeSession ->
+                syncApi.push(
+                    token = activeSession.token,
+                    mutations = mutations,
+                    baseUrl = activeSession.baseUrl,
+                )
+            }
+            val now = System.currentTimeMillis()
+            for (result in response.results) {
+                val mutation = batch.firstOrNull { it.id == result.clientMutationId } ?: continue
+                val entity = result.entity ?: mutation.type.substringBefore(".")
+                when (result.status) {
+                    "applied" -> {
+                        val data = result.data
+                        if (data != null) {
+                            applyEntityData(
+                                entity = entity,
+                                data = data,
+                                fallbackId = result.entityId ?: mutation.entityId,
+                            )
+                        } else {
+                            val version = result.version
+                            if (version != null) {
+                                updateServerVersion(
+                                    entity = entity,
+                                    entityId = result.entityId ?: mutation.entityId,
+                                    version = version,
+                                )
+                            }
+                        }
+                        result.extra?.let { applyExtraEntities(it) }
+                        outboxDao.deleteById(mutation.id)
+                        pushed++
+                    }
+                    "conflict" -> {
+                        val current = result.current
+                        if (current != null) {
+                            applyEntityData(
+                                entity = entity,
+                                data = current,
+                                fallbackId = result.entityId ?: mutation.entityId,
+                            )
+                        }
+                        outboxDao.upsert(
+                            mutation.copy(
+                                status = OutboxStatus.CONFLICT,
+                                attempts = mutation.attempts + 1,
+                                lastError = result.error ?: "Version conflict",
+                                updatedAt = now,
+                            ),
+                        )
+                    }
+                    "rejected" -> {
+                        outboxDao.upsert(
+                            mutation.copy(
+                                status = OutboxStatus.FAILED,
+                                attempts = mutation.attempts + 1,
+                                lastError = result.error ?: "Mutation rejected",
+                                updatedAt = now,
+                            ),
+                        )
+                    }
+                    "blocked" -> {
+                        outboxDao.upsert(
+                            mutation.copy(
+                                status = OutboxStatus.PENDING,
+                                attempts = mutation.attempts + 1,
+                                lastError = result.error ?: "Waiting for dependency",
+                                updatedAt = now,
+                            ),
+                        )
+                    }
+                    else -> {
+                        outboxDao.upsert(
+                            mutation.copy(
+                                status = OutboxStatus.FAILED,
+                                attempts = mutation.attempts + 1,
+                                lastError = "Unknown push status: ${result.status}",
+                                updatedAt = now,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        return pushed
+    }
+
+    private suspend fun pullAll(initialSession: Session, fullPull: Boolean): PullOutcome {
+        var requestCursor = if (fullPull) {
+            0L
+        } else {
+            syncStateDao.get(KEY_CURSOR)?.toLongOrNull() ?: 0L
+        }
+        var requestFull = fullPull
+        var pulled = 0
+        var snapshotApplied = false
+        var lastCursor = requestCursor
+        var pages = 0
+
+        while (pages < MAX_PULL_PAGES) {
+            val session = sessionStore.session.value ?: initialSession
+            val response = runAuthorized(session) { activeSession ->
+                syncApi.pull(
+                    token = activeSession.token,
+                    baseUrl = activeSession.baseUrl,
+                    cursor = requestCursor,
+                    limit = PULL_LIMIT,
+                    full = requestFull,
+                )
+            }
+            if (response.mode == "snapshot") {
+                clearLocalEntities()
+                snapshotApplied = true
+            }
+            for (change in response.changes) {
+                applyPullChange(change)
+                pulled++
+            }
+            lastCursor = response.cursor
+            syncStateDao.put(
+                SyncStateEntity(KEY_CURSOR, response.cursor.toString()),
+            )
+            requestCursor = response.cursor
+            requestFull = false
+            pages++
+            if (!response.hasMore) break
+        }
+
+        return PullOutcome(
+            pulled = pulled,
+            cursor = lastCursor,
+            snapshotApplied = snapshotApplied,
+        )
+    }
+
+    private suspend fun applyPullChange(change: PullChangeDto) {
+        if (change.op == "delete") {
+            deleteLocalEntity(
+                entity = change.entity,
+                entityId = change.entityId,
+                data = change.data,
+            )
+            return
+        }
+        val data = change.data ?: return
+        applyEntityData(
+            entity = change.entity,
+            data = data,
+            fallbackId = change.entityId,
+        )
+    }
+
+    private suspend fun applyEntityData(
+        entity: String?,
+        data: JsonObject,
+        fallbackId: String? = null,
+    ) {
+        if (data.booleanOrNull("deleted") == true) {
+            val id = data.stringOrNull("id") ?: fallbackId ?: ""
+            deleteLocalEntity(entity = entity, entityId = id, data = data)
+            return
+        }
+        when (entity) {
+            "customer" -> customerFromJson(data)?.let { customerDao.upsert(it) }
+            "cluster" -> clusterFromJson(data)?.let { clusterDao.upsert(it) }
+            "customer_cluster" -> customerClusterFromJson(data, fallbackId)?.let {
+                clusterDao.upsertLinks(listOf(it))
+            }
+            "customer_visit" -> customerVisitFromJson(data)?.let { visitDao.upsert(it) }
+            "session" -> sessionFromJson(data)?.let { sessionDao.upsert(it) }
+            "incoming" -> incomingFromJson(data)?.let { sessionDao.upsertIncoming(it) }
+            "session_delivery" -> sessionDeliveryFromJson(data)?.let { sessionDao.upsertDelivery(it) }
+            "saved_route" -> savedRouteFromJson(data)?.let { savedRouteDao.upsert(it) }
+            "profile" -> profileFromJson(data)?.let { profile ->
+                profileDao.upsert(profile)
+                sessionStore.updateUserProfile(
+                    name = profile.name,
+                    rate = profile.rate,
+                    targetSystem = profile.targetSystem,
+                    getGeocode = profile.getGeocode,
+                )
+            }
+        }
+    }
+
+    private suspend fun applyExtraEntities(extra: JsonObject) {
+        val partialCustomer = extra["customer"] as? JsonObject
+        if (partialCustomer != null) {
+            if (partialCustomer.stringOrNull("name") == null &&
+                partialCustomer.stringOrNull("id") == null
+            ) {
+                applyCustomerGeoUpdate(partialCustomer)
+            } else {
+                applyEntityData(entity = "customer", data = partialCustomer)
+            }
+        }
+        listOf(
+            "session" to "session",
+            "incoming" to "incoming",
+            "session_delivery" to "session_delivery",
+            "splitDelivery" to "session_delivery",
+            "customer_visit" to "customer_visit",
+            "cluster" to "cluster",
+            "customer_cluster" to "customer_cluster",
+            "saved_route" to "saved_route",
+            "profile" to "profile",
+        ).forEach { (key, entity) ->
+            val value = extra[key] as? JsonObject ?: return@forEach
+            applyEntityData(entity = entity, data = value)
+        }
+    }
+
+    private suspend fun applyCustomerGeoUpdate(obj: JsonObject) {
+        val customerId = obj.stringOrNull("customerId") ?: obj.stringOrNull("id") ?: return
+        val existing = customerDao.getById(customerId) ?: return
+        customerDao.upsert(
+            existing.copy(
+                latitude = obj.stringOrNull("latitude") ?: existing.latitude,
+                longitude = obj.stringOrNull("longitude") ?: existing.longitude,
+                serverVersion = obj.intOrNull("version") ?: existing.serverVersion,
+            ),
+        )
+    }
+
+    private suspend fun deleteLocalEntity(
+        entity: String?,
+        entityId: String?,
+        data: JsonObject?,
+    ) {
+        when (entity) {
+            "customer_cluster" -> {
+                val fallback = entityId?.split(":").orEmpty()
+                val customerId = data?.stringOrNull("customerId") ?: fallback.getOrNull(0)
+                val clusterId = data?.stringOrNull("clusterId") ?: fallback.getOrNull(1)
+                if (customerId != null && clusterId != null) {
+                    clusterDao.deleteLink(customerId, clusterId)
+                }
+                return
+            }
+            "profile" -> return
+        }
+        val id = data?.stringOrNull("id") ?: entityId ?: return
+        when (entity) {
+            "customer" -> {
+                customerDao.deleteById(id)
+                clusterDao.deleteLinksForCustomer(id)
+                visitDao.deleteForCustomer(id)
+            }
+            "cluster" -> {
+                clusterDao.deleteById(id)
+                clusterDao.deleteLinksForCluster(id)
+            }
+            "customer_visit" -> visitDao.deleteById(id)
+            "session" -> sessionDao.deleteById(id)
+            "incoming" -> sessionDao.deleteIncomingById(id)
+            "session_delivery" -> sessionDao.deleteDeliveryById(id)
+            "saved_route" -> savedRouteDao.deleteById(id)
+        }
+    }
+
+    private suspend fun updateServerVersion(entity: String?, entityId: String, version: Int) {
+        when (entity) {
+            "customer" -> customerDao.getById(entityId)?.let {
+                customerDao.upsert(it.copy(serverVersion = version))
+            }
+            "cluster" -> clusterDao.getById(entityId)?.let {
+                clusterDao.upsert(it.copy(serverVersion = version))
+            }
+            "customer_cluster" -> {
+                val parts = entityId.split(":")
+                if (parts.size == 2) {
+                    clusterDao.getLink(parts[0], parts[1])?.let {
+                        clusterDao.upsertLinks(listOf(it.copy(serverVersion = version)))
+                    }
+                }
+            }
+            "customer_visit" -> visitDao.getById(entityId)?.let {
+                visitDao.upsert(it.copy(serverVersion = version))
+            }
+            "session" -> sessionDao.getById(entityId)?.let {
+                sessionDao.upsert(it.copy(serverVersion = version))
+            }
+            "incoming" -> sessionDao.getIncomingById(entityId)?.let {
+                sessionDao.upsertIncoming(it.copy(serverVersion = version))
+            }
+            "session_delivery" -> sessionDao.getDeliveryById(entityId)?.let {
+                sessionDao.upsertDelivery(it.copy(serverVersion = version))
+            }
+            "saved_route" -> savedRouteDao.getById(entityId)?.let {
+                savedRouteDao.upsert(it.copy(serverVersion = version))
+            }
+            "profile" -> profileDao.get()?.let {
+                profileDao.upsert(it.copy(serverVersion = version))
+            }
+        }
+    }
+
+    private suspend fun clearLocalEntities() {
+        sessionDao.clearDeliveries()
+        sessionDao.clearIncomings()
+        sessionDao.clear()
+        savedRouteDao.clear()
+        visitDao.clear()
+        clusterDao.clearLinks()
+        clusterDao.clear()
+        customerDao.clear()
+        profileDao.clear()
+    }
+
+    private fun OutboxMutationEntity.toPushDto(): PushMutationDto {
+        val payload = runCatching {
+            json.parseToJsonElement(payloadJson) as? JsonObject
+        }.getOrNull() ?: buildJsonObject { }
+        return PushMutationDto(
+            clientMutationId = id,
+            type = type,
+            entityId = entityId,
+            payload = payload,
+            baseVersion = baseVersion?.takeIf { it >= 1 },
+        )
+    }
+
+    private suspend fun <T> runAuthorized(session: Session, call: suspend (Session) -> T): T {
+        return try {
+            call(session)
+        } catch (e: ApiException) {
+            if (e.statusCode != 401) throw e
+            val refreshed = try {
+                syncApi.refresh(token = session.token, baseUrl = session.baseUrl)
+            } catch (refreshError: ApiException) {
+                if (refreshError.statusCode == 401 || refreshError.statusCode == 403) {
+                    sessionStore.clear()
+                }
+                throw e
+            }
+            val mergedUser = session.user.copy(
+                name = refreshed.user.name.ifBlank { session.user.name },
+                email = refreshed.user.email.ifBlank { session.user.email },
+                role = refreshed.user.role.ifBlank { session.user.role },
+                rate = refreshed.user.rate ?: session.user.rate,
+                targetSystem = refreshed.user.targetSystem ?: session.user.targetSystem,
+                getGeocode = refreshed.user.getGeocode ?: session.user.getGeocode,
+            )
+            val newSession = session.copy(
+                token = refreshed.token,
+                user = mergedUser,
+                expiresAt = refreshed.expiresAt ?: session.expiresAt,
+            )
+            sessionStore.save(newSession)
+            try {
+                call(newSession)
+            } catch (retryError: ApiException) {
+                if (retryError.statusCode == 401) {
+                    sessionStore.clear()
+                }
+                throw retryError
+            }
+        }
+    }
+
+    private data class PullOutcome(
+        val pulled: Int,
+        val cursor: Long,
+        val snapshotApplied: Boolean,
+    )
+
+    companion object {
+        const val KEY_CURSOR = "cursor"
+        const val KEY_LAST_SYNC_AT = "last_sync_at"
+        private const val MAX_MUTATIONS_PER_PUSH = 100
+        private const val PULL_LIMIT = 300
+        private const val MAX_PULL_PAGES = 200
+    }
+}

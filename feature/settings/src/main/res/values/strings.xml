@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_profile">Profile</string>
+    <string name="settings_section_account">Account</string>
+    <string name="settings_section_sync">Sync &amp; offline data</string>
+    <string name="settings_section_issues">Sync issues</string>
+    <string name="settings_name">Name</string>
+    <string name="settings_rate">Rate per package</string>
+    <string name="settings_target_system">Target system</string>
+    <string name="settings_get_geocode">Auto geocode customers</string>
+    <string name="settings_save">Save profile</string>
+    <string name="settings_email">Email</string>
+    <string name="settings_role">Role</string>
+    <string name="settings_pending">Pending changes</string>
+    <string name="settings_issues_count">Unsynced issues</string>
+    <string name="settings_last_sync">Last sync</string>
+    <string name="settings_cursor">Sync cursor</string>
+    <string name="settings_never">Never</string>
+    <string name="settings_sync_now">Sync now</string>
+    <string name="settings_full_resync">Full resync</string>
+    <string name="settings_full_resync_title">Full resync?</string>
+    <string name="settings_full_resync_body">This replaces local data with the latest server snapshot. Pending local edits are still pushed first.</string>
+    <string name="settings_confirm">Resync</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_ok">OK</string>
+    <string name="settings_last_result">%1$d pushed, %2$d pulled</string>
+    <string name="settings_issue_attempts">Attempts: %1$d</string>
+    <string name="settings_role_admin">Superadmin</string>
+    <string name="settings_role_courier">Courier</string>
+</resources>

@@ -1,0 +1,215 @@
+package com.anfaro.courier.feature.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.anfaro.courier.core.data.repository.SettingsRepository
+import com.anfaro.courier.core.data.repository.SyncRepository
+import com.anfaro.courier.core.data.repository.SyncUiState
+import com.anfaro.courier.core.database.entity.OutboxMutationEntity
+import com.anfaro.courier.core.database.entity.ProfileEntity
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+private data class ProfileFormState(
+    val name: String = "",
+    val rate: String = "1500",
+    val targetSystem: Boolean = true,
+    val getGeocode: Boolean = true,
+    val isSaving: Boolean = false,
+    val error: String? = null,
+)
+
+private data class SyncInfo(
+    val pendingCount: Int = 0,
+    val issueCount: Int = 0,
+    val issues: List<OutboxMutationEntity> = emptyList(),
+)
+
+private data class SyncMeta(
+    val cursor: Long? = null,
+    val lastSyncAt: Long? = null,
+    val state: SyncUiState = SyncUiState(),
+)
+
+data class SettingsUiState(
+    val profile: ProfileEntity? = null,
+    val email: String = "",
+    val role: String = "",
+    val name: String = "",
+    val rate: String = "1500",
+    val targetSystem: Boolean = true,
+    val getGeocode: Boolean = true,
+    val isSaving: Boolean = false,
+    val formError: String? = null,
+    val pendingCount: Int = 0,
+    val issueCount: Int = 0,
+    val issues: List<OutboxMutationEntity> = emptyList(),
+    val cursor: Long? = null,
+    val lastSyncAt: Long? = null,
+    val syncState: SyncUiState = SyncUiState(),
+    val message: String? = null,
+)
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val settingsRepository: SettingsRepository,
+    private val syncRepository: SyncRepository,
+) : ViewModel() {
+    private val _formState = MutableStateFlow<ProfileFormState?>(null)
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val profileAndForm = combine(
+        settingsRepository.observeProfile(),
+        _formState,
+    ) { profile, form -> profile to form }
+
+    private val syncInfo = combine(
+        syncRepository.pendingCount,
+        syncRepository.issueCount,
+        syncRepository.issues,
+    ) { pending, issueCount, issues ->
+        SyncInfo(pendingCount = pending, issueCount = issueCount, issues = issues)
+    }
+
+    private val syncMeta = combine(
+        syncRepository.cursor,
+        syncRepository.lastSyncAt,
+        syncRepository.state,
+    ) { cursor, lastSyncAt, state ->
+        SyncMeta(cursor = cursor, lastSyncAt = lastSyncAt, state = state)
+    }
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        profileAndForm,
+        syncInfo,
+        syncMeta,
+        _message,
+    ) { (profile, form), info, meta, message ->
+        val effectiveForm = form ?: profile?.let { formFromProfile(it) }
+        SettingsUiState(
+            profile = profile,
+            email = profile?.email.orEmpty(),
+            role = profile?.role.orEmpty(),
+            name = effectiveForm?.name ?: profile?.name.orEmpty(),
+            rate = effectiveForm?.rate ?: (profile?.rate ?: 1500).toString(),
+            targetSystem = effectiveForm?.targetSystem ?: profile?.targetSystem ?: true,
+            getGeocode = effectiveForm?.getGeocode ?: profile?.getGeocode ?: true,
+            isSaving = form?.isSaving ?: false,
+            formError = form?.error,
+            pendingCount = info.pendingCount,
+            issueCount = info.issueCount,
+            issues = info.issues,
+            cursor = meta.cursor,
+            lastSyncAt = meta.lastSyncAt,
+            syncState = meta.state,
+            message = message,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SettingsUiState(),
+    )
+
+    init {
+        viewModelScope.launch {
+            settingsRepository.observeProfile().collect { profile ->
+                if (profile != null) {
+                    _formState.update { current ->
+                        current ?: formFromProfile(profile)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun formFromProfile(profile: ProfileEntity) = ProfileFormState(
+        name = profile.name,
+        rate = profile.rate.toString(),
+        targetSystem = profile.targetSystem,
+        getGeocode = profile.getGeocode,
+    )
+
+    private fun updateForm(transform: (ProfileFormState) -> ProfileFormState) {
+        _formState.update { current ->
+            transform(current ?: ProfileFormState())
+        }
+    }
+
+    fun onNameChange(value: String) = updateForm { it.copy(name = value, error = null) }
+
+    fun onRateChange(value: String) {
+        if (value.isNotEmpty() && !value.all { it.isDigit() }) return
+        updateForm { it.copy(rate = value, error = null) }
+    }
+
+    fun onTargetSystemChange(value: Boolean) = updateForm { it.copy(targetSystem = value, error = null) }
+
+    fun onGetGeocodeChange(value: Boolean) = updateForm { it.copy(getGeocode = value, error = null) }
+
+    fun dismissMessage() {
+        _message.value = null
+    }
+
+    fun saveProfile() {
+        val current = _formState.value ?: uiState.value.let { state ->
+            ProfileFormState(
+                name = state.name,
+                rate = state.rate,
+                targetSystem = state.targetSystem,
+                getGeocode = state.getGeocode,
+            )
+        }
+        if (current.isSaving) return
+        if (current.name.isBlank()) {
+            _formState.value = current.copy(error = "Name is required")
+            return
+        }
+        val rate = current.rate.toIntOrNull()
+        if (rate == null || rate < 0) {
+            _formState.value = current.copy(error = "Enter a valid rate")
+            return
+        }
+        viewModelScope.launch {
+            _formState.update { it?.copy(isSaving = true, error = null) }
+            val result = settingsRepository.saveProfile(
+                name = current.name,
+                rate = rate,
+                targetSystem = current.targetSystem,
+                getGeocode = current.getGeocode,
+            )
+            result.onSuccess {
+                _formState.update { it?.copy(isSaving = false, error = null) }
+                _message.value = "Profile saved"
+            }
+            result.onFailure { error ->
+                _formState.update {
+                    it?.copy(
+                        isSaving = false,
+                        error = error.message ?: "Unable to save profile",
+                    )
+                }
+            }
+        }
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            syncRepository.sync(fullPull = false)
+        }
+    }
+
+    fun fullResync() {
+        viewModelScope.launch {
+            syncRepository.sync(fullPull = true)
+        }
+    }
+}

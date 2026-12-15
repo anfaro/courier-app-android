@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_profile">Profil</string>
+    <string name="settings_section_account">Akun</string>
+    <string name="settings_section_sync">Sinkronisasi &amp; data offline</string>
+    <string name="settings_section_issues">Masalah sinkronisasi</string>
+    <string name="settings_name">Nama</string>
+    <string name="settings_rate">Tarif per paket</string>
+    <string name="settings_target_system">Sistem target</string>
+    <string name="settings_get_geocode">Geocode pelanggan otomatis</string>
+    <string name="settings_save">Simpan profil</string>
+    <string name="settings_email">Email</string>
+    <string name="settings_role">Peran</string>
+    <string name="settings_pending">Perubahan tertunda</string>
+    <string name="settings_issues_count">Masalah belum tersinkron</string>
+    <string name="settings_last_sync">Sinkron terakhir</string>
+    <string name="settings_cursor">Kursor sinkron</string>
+    <string name="settings_never">Belum pernah</string>
+    <string name="settings_sync_now">Sinkron sekarang</string>
+    <string name="settings_full_resync">Sinkron ulang penuh</string>
+    <string name="settings_full_resync_title">Sinkron ulang penuh?</string>
+    <string name="settings_full_resync_body">Data lokal akan diganti dengan snapshot terbaru dari server. Perubahan lokal yang tertunda tetap dikirim terlebih dahulu.</string>
+    <string name="settings_confirm">Sinkron ulang</string>
+    <string name="settings_cancel">Batal</string>
+    <string name="settings_ok">OK</string>
+    <string name="settings_last_result">%1$d terkirim, %2$d diterima</string>
+    <string name="settings_issue_attempts">Percobaan: %1$d</string>
+    <string name="settings_role_admin">Superadmin</string>
+    <string name="settings_role_courier">Kurir</string>
+</resources>

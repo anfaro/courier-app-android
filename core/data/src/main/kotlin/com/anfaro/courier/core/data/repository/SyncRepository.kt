@@ -1,0 +1,60 @@
+package com.anfaro.courier.core.data.repository
+
+import com.anfaro.courier.core.data.sync.SyncEngine
+import com.anfaro.courier.core.data.sync.SyncSummary
+import com.anfaro.courier.core.database.dao.OutboxDao
+import com.anfaro.courier.core.database.dao.SyncStateDao
+import com.anfaro.courier.core.database.entity.OutboxMutationEntity
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class SyncUiState(
+    val isSyncing: Boolean = false,
+    val lastSummary: SyncSummary? = null,
+    val error: String? = null,
+)
+
+@Singleton
+class SyncRepository @Inject constructor(
+    private val syncEngine: SyncEngine,
+    private val outboxDao: OutboxDao,
+    syncStateDao: SyncStateDao,
+) {
+    private val _state = MutableStateFlow(SyncUiState())
+    val state: StateFlow<SyncUiState> = _state.asStateFlow()
+
+    val pendingCount: Flow<Int> = outboxDao.observePendingCount()
+    val issueCount: Flow<Int> = outboxDao.observeIssueCount()
+    val issues: Flow<List<OutboxMutationEntity>> = outboxDao.observeIssues()
+    val cursor: Flow<Long?> = syncStateDao.observe(SyncEngine.KEY_CURSOR).map { it?.toLongOrNull() }
+    val lastSyncAt: Flow<Long?> = syncStateDao.observe(SyncEngine.KEY_LAST_SYNC_AT).map { it?.toLongOrNull() }
+
+    suspend fun sync(fullPull: Boolean = false): Result<SyncSummary> {
+        if (_state.value.isSyncing) {
+            return Result.failure(IllegalStateException("Sync already in progress"))
+        }
+        _state.update { it.copy(isSyncing = true, error = null) }
+        return try {
+            val summary = syncEngine.sync(fullPull)
+            _state.update {
+                it.copy(isSyncing = false, lastSummary = summary, error = null)
+            }
+            Result.success(summary)
+        } catch (e: CancellationException) {
+            _state.update { it.copy(isSyncing = false) }
+            throw e
+        } catch (e: Exception) {
+            _state.update {
+                it.copy(isSyncing = false, error = e.message ?: "Sync failed")
+            }
+            Result.failure(e)
+        }
+    }
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="customer_search_hint">Search name, phone, address…</string>
+    <string name="customer_filter_all">All clusters</string>
+    <string name="customer_cluster_chip">%1$s (%2$d)</string>
+    <string name="customer_add">Add customer</string>
+    <string name="customer_edit_title">Edit customer</string>
+    <string name="customer_new_title">New customer</string>
+    <string name="customer_name">Name</string>
+    <string name="customer_phone">Phone number</string>
+    <string name="customer_address">Address</string>
+    <string name="customer_landmark">Landmark</string>
+    <string name="customer_access_info">Access info</string>
+    <string name="customer_notes">Notes</string>
+    <string name="customer_clusters">Clusters</string>
+    <string name="customer_no_clusters">No clusters yet. Create one in the Clusters tab.</string>
+    <string name="customer_empty_title">No customers found</string>
+    <string name="customer_empty_body">Try a different search or add a new customer.</string>
+    <string name="customer_delete">Delete</string>
+    <string name="customer_delete_title">Delete customer?</string>
+    <string name="customer_delete_body">This removes the customer from this device and syncs the deletion when online.</string>
+    <string name="customer_save">Save</string>
+    <string name="customer_cancel">Cancel</string>
+    <string name="customer_ok">OK</string>
+    <string name="cd_customer_search">Search customers</string>
+    <string name="cd_customer_clear_search">Clear search</string>
+    <string name="cd_customer_edit">Edit customer</string>
+    <string name="cd_customer_close">Close</string>
+</resources>

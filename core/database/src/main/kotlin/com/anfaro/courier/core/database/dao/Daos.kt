@@ -1,6 +1,7 @@
 package com.anfaro.courier.core.database.dao
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Query
 import androidx.room.Upsert
 import com.anfaro.courier.core.database.entity.ClusterEntity
@@ -15,6 +16,11 @@ import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
 import com.anfaro.courier.core.database.entity.SyncStateEntity
 import kotlinx.coroutines.flow.Flow
+
+data class ClusterWithCount(
+    @Embedded val cluster: ClusterEntity,
+    val customerCount: Int,
+)
 
 @Dao
 interface ProfileDao {
@@ -36,6 +42,54 @@ interface CustomerDao {
     @Query("SELECT * FROM customers ORDER BY createdAt DESC, name ASC")
     fun observeAll(): Flow<List<CustomerEntity>>
 
+    @Query("SELECT * FROM customers ORDER BY name COLLATE NOCASE ASC")
+    fun observeAllOrdered(): Flow<List<CustomerEntity>>
+
+    @Query(
+        """
+        SELECT * FROM customers
+        WHERE name LIKE :pattern
+           OR COALESCE(phoneNumber, '') LIKE :pattern
+           OR address LIKE :pattern
+           OR COALESCE(landmark, '') LIKE :pattern
+           OR COALESCE(notes, '') LIKE :pattern
+           OR COALESCE(accessInfo, '') LIKE :pattern
+        ORDER BY name COLLATE NOCASE ASC
+        """,
+    )
+    fun observeSearch(pattern: String): Flow<List<CustomerEntity>>
+
+    @Query(
+        """
+        SELECT c.* FROM customers c
+        INNER JOIN customer_clusters cc ON c.id = cc.customerId
+        WHERE cc.clusterId = :clusterId
+        ORDER BY c.name COLLATE NOCASE ASC
+        """,
+    )
+    fun observeByCluster(clusterId: String): Flow<List<CustomerEntity>>
+
+    @Query(
+        """
+        SELECT c.* FROM customers c
+        INNER JOIN customer_clusters cc ON c.id = cc.customerId
+        WHERE cc.clusterId = :clusterId
+          AND (
+            c.name LIKE :pattern
+            OR COALESCE(c.phoneNumber, '') LIKE :pattern
+            OR c.address LIKE :pattern
+            OR COALESCE(c.landmark, '') LIKE :pattern
+            OR COALESCE(c.notes, '') LIKE :pattern
+            OR COALESCE(c.accessInfo, '') LIKE :pattern
+          )
+        ORDER BY c.name COLLATE NOCASE ASC
+        """,
+    )
+    fun observeByClusterSearch(clusterId: String, pattern: String): Flow<List<CustomerEntity>>
+
+    @Query("SELECT * FROM customer_clusters")
+    fun observeAllLinks(): Flow<List<CustomerClusterEntity>>
+
     @Query("SELECT COUNT(*) FROM customers")
     fun observeCount(): Flow<Int>
 
@@ -44,6 +98,9 @@ interface CustomerDao {
 
     @Query("SELECT * FROM customers WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): CustomerEntity?
+
+    @Query("SELECT * FROM customers")
+    suspend fun getAll(): List<CustomerEntity>
 
     @Upsert
     suspend fun upsert(customer: CustomerEntity)
@@ -63,8 +120,28 @@ interface ClusterDao {
     @Query("SELECT * FROM clusters ORDER BY name ASC")
     fun observeAll(): Flow<List<ClusterEntity>>
 
+    @Query(
+        """
+        SELECT clusters.*,
+          (SELECT COUNT(*) FROM customer_clusters
+           WHERE customer_clusters.clusterId = clusters.id) AS customerCount
+        FROM clusters
+        ORDER BY clusters.name COLLATE NOCASE ASC
+        """,
+    )
+    fun observeAllWithCount(): Flow<List<ClusterWithCount>>
+
     @Query("SELECT COUNT(*) FROM clusters")
     fun observeCount(): Flow<Int>
+
+    @Query("SELECT * FROM clusters WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): ClusterEntity?
+
+    @Query("SELECT * FROM customer_clusters WHERE customerId = :customerId AND clusterId = :clusterId LIMIT 1")
+    suspend fun getLink(customerId: String, clusterId: String): CustomerClusterEntity?
+
+    @Query("SELECT * FROM clusters")
+    suspend fun getAll(): List<ClusterEntity>
 
     @Upsert
     suspend fun upsert(cluster: ClusterEntity)
@@ -81,8 +158,23 @@ interface ClusterDao {
     @Upsert
     suspend fun upsertLinks(links: List<CustomerClusterEntity>)
 
+    @Query("SELECT * FROM customer_clusters")
+    suspend fun getAllLinks(): List<CustomerClusterEntity>
+
+    @Query("SELECT * FROM customer_clusters WHERE customerId = :customerId")
+    suspend fun linksForCustomer(customerId: String): List<CustomerClusterEntity>
+
     @Query("DELETE FROM customer_clusters WHERE customerId = :customerId")
     suspend fun deleteLinksForCustomer(customerId: String)
+
+    @Query("DELETE FROM customer_clusters WHERE clusterId = :clusterId")
+    suspend fun deleteLinksForCluster(clusterId: String)
+
+    @Query("DELETE FROM customer_clusters WHERE customerId = :customerId AND clusterId = :clusterId")
+    suspend fun deleteLink(customerId: String, clusterId: String)
+
+    @Query("DELETE FROM customer_clusters")
+    suspend fun clearLinks()
 
     @Query("SELECT clusterId FROM customer_clusters WHERE customerId = :customerId")
     suspend fun clusterIdsForCustomer(customerId: String): List<String>
@@ -96,11 +188,23 @@ interface VisitDao {
     @Query("SELECT COUNT(*) FROM customer_visits")
     fun observeCount(): Flow<Int>
 
+    @Query("SELECT * FROM customer_visits WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): CustomerVisitEntity?
+
     @Upsert
     suspend fun upsert(visit: CustomerVisitEntity)
 
+    @Upsert
+    suspend fun upsertAll(visits: List<CustomerVisitEntity>)
+
+    @Query("DELETE FROM customer_visits WHERE id = :id")
+    suspend fun deleteById(id: String)
+
     @Query("DELETE FROM customer_visits WHERE customerId = :customerId")
     suspend fun deleteForCustomer(customerId: String)
+
+    @Query("DELETE FROM customer_visits")
+    suspend fun clear()
 }
 
 @Dao
@@ -130,10 +234,34 @@ interface SessionDao {
     suspend fun upsertIncomings(incomings: List<IncomingEntity>)
 
     @Upsert
+    suspend fun upsertIncoming(incoming: IncomingEntity)
+
+    @Upsert
     suspend fun upsertDeliveries(deliveries: List<SessionDeliveryEntity>)
+
+    @Upsert
+    suspend fun upsertDelivery(delivery: SessionDeliveryEntity)
+
+    @Query("SELECT * FROM incomings WHERE id = :id LIMIT 1")
+    suspend fun getIncomingById(id: String): IncomingEntity?
+
+    @Query("SELECT * FROM session_deliveries WHERE id = :id LIMIT 1")
+    suspend fun getDeliveryById(id: String): SessionDeliveryEntity?
 
     @Query("SELECT * FROM incomings WHERE sessionId = :sessionId ORDER BY createdAt DESC")
     suspend fun incomingsForSession(sessionId: String): List<IncomingEntity>
+
+    @Query("DELETE FROM incomings WHERE id = :id")
+    suspend fun deleteIncomingById(id: String)
+
+    @Query("DELETE FROM session_deliveries WHERE id = :id")
+    suspend fun deleteDeliveryById(id: String)
+
+    @Query("DELETE FROM incomings")
+    suspend fun clearIncomings()
+
+    @Query("DELETE FROM session_deliveries")
+    suspend fun clearDeliveries()
 }
 
 @Dao
@@ -141,11 +269,20 @@ interface SavedRouteDao {
     @Query("SELECT * FROM saved_routes ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<SavedRouteEntity>>
 
+    @Query("SELECT * FROM saved_routes WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): SavedRouteEntity?
+
     @Upsert
     suspend fun upsert(route: SavedRouteEntity)
 
+    @Upsert
+    suspend fun upsertAll(routes: List<SavedRouteEntity>)
+
     @Query("DELETE FROM saved_routes WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM saved_routes")
+    suspend fun clear()
 }
 
 @Dao
@@ -156,11 +293,20 @@ interface OutboxDao {
     @Query("SELECT COUNT(*) FROM outbox_mutations WHERE status = 'PENDING'")
     fun observePendingCount(): Flow<Int>
 
+    @Query("SELECT * FROM outbox_mutations WHERE status != 'PENDING' ORDER BY updatedAt DESC")
+    fun observeIssues(): Flow<List<OutboxMutationEntity>>
+
+    @Query("SELECT COUNT(*) FROM outbox_mutations WHERE status != 'PENDING'")
+    fun observeIssueCount(): Flow<Int>
+
     @Upsert
     suspend fun upsert(mutation: OutboxMutationEntity)
 
     @Query("DELETE FROM outbox_mutations WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM outbox_mutations WHERE entityId = :entityId AND status = 'PENDING'")
+    suspend fun deletePendingForEntity(entityId: String)
 
     @Query("DELETE FROM outbox_mutations")
     suspend fun clear()
@@ -170,6 +316,9 @@ interface OutboxDao {
 interface SyncStateDao {
     @Query("SELECT value FROM sync_state WHERE `key` = :key LIMIT 1")
     suspend fun get(key: String): String?
+
+    @Query("SELECT value FROM sync_state WHERE `key` = :key LIMIT 1")
+    fun observe(key: String): Flow<String?>
 
     @Upsert
     suspend fun put(state: SyncStateEntity)

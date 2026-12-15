@@ -1,0 +1,396 @@
+package com.anfaro.courier.feature.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anfaro.courier.core.database.entity.OutboxMutationEntity
+import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.SectionHeader
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+@Composable
+fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val message by viewModel.message.collectAsStateWithLifecycle()
+
+    SettingsScreen(
+        state = state,
+        onNameChange = viewModel::onNameChange,
+        onRateChange = viewModel::onRateChange,
+        onTargetSystemChange = viewModel::onTargetSystemChange,
+        onGetGeocodeChange = viewModel::onGetGeocodeChange,
+        onSaveProfile = viewModel::saveProfile,
+        onSyncNow = viewModel::syncNow,
+        onFullResync = viewModel::fullResync,
+    )
+
+    message?.let { text ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissMessage,
+            title = { Text(text) },
+            confirmButton = {
+                TextButton(onClick = viewModel::dismissMessage) {
+                    Text(stringResource(R.string.settings_ok))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+fun SettingsScreen(
+    state: SettingsUiState,
+    onNameChange: (String) -> Unit,
+    onRateChange: (String) -> Unit,
+    onTargetSystemChange: (Boolean) -> Unit,
+    onGetGeocodeChange: (Boolean) -> Unit,
+    onSaveProfile: () -> Unit,
+    onSyncNow: () -> Unit,
+    onFullResync: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var confirmFullResync by remember { mutableStateOf(false) }
+    val locale = LocalConfiguration.current.locales[0]
+    val lastSyncText = remember(state.lastSyncAt, locale) {
+        state.lastSyncAt?.let { millis ->
+            Instant.ofEpochMilli(millis)
+                .atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm", locale))
+        }
+    } ?: stringResource(R.string.settings_never)
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            SectionHeader(title = stringResource(R.string.settings_section_profile))
+        }
+        item {
+            CourierCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedTextField(
+                        value = state.name,
+                        onValueChange = onNameChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.settings_name)) },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                    OutlinedTextField(
+                        value = state.rate,
+                        onValueChange = onRateChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.settings_rate)) },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    ToggleRow(
+                        title = stringResource(R.string.settings_target_system),
+                        checked = state.targetSystem,
+                        onCheckedChange = onTargetSystemChange,
+                    )
+                    ToggleRow(
+                        title = stringResource(R.string.settings_get_geocode),
+                        checked = state.getGeocode,
+                        onCheckedChange = onGetGeocodeChange,
+                    )
+                    val formError = state.formError
+                    if (!formError.isNullOrBlank()) {
+                        Text(
+                            text = formError,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        Button(
+                            onClick = onSaveProfile,
+                            enabled = !state.isSaving,
+                        ) {
+                            if (state.isSaving) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Text(stringResource(R.string.settings_save))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            SectionHeader(title = stringResource(R.string.settings_section_account))
+        }
+        item {
+            CourierCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LabeledValue(
+                        label = stringResource(R.string.settings_email),
+                        value = state.email.ifBlank { "—" },
+                    )
+                    LabeledValue(
+                        label = stringResource(R.string.settings_role),
+                        value = when (state.role) {
+                            "superadmin" -> stringResource(R.string.settings_role_admin)
+                            "courier", "" -> stringResource(R.string.settings_role_courier)
+                            else -> state.role
+                        },
+                    )
+                }
+            }
+        }
+
+        item {
+            SectionHeader(title = stringResource(R.string.settings_section_sync))
+        }
+        item {
+            CourierCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LabeledValue(
+                        label = stringResource(R.string.settings_pending),
+                        value = state.pendingCount.toString(),
+                    )
+                    LabeledValue(
+                        label = stringResource(R.string.settings_issues_count),
+                        value = state.issueCount.toString(),
+                    )
+                    LabeledValue(
+                        label = stringResource(R.string.settings_last_sync),
+                        value = lastSyncText,
+                    )
+                    LabeledValue(
+                        label = stringResource(R.string.settings_cursor),
+                        value = state.cursor?.toString() ?: "—",
+                    )
+
+                    val syncState = state.syncState
+                    if (syncState.isSyncing) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    val summary = syncState.lastSummary
+                    if (summary != null) {
+                        Text(
+                            text = stringResource(
+                                R.string.settings_last_result,
+                                summary.pushed,
+                                summary.pulled,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    val syncError = syncState.error
+                    if (!syncError.isNullOrBlank()) {
+                        Text(
+                            text = syncError,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Button(
+                            onClick = onSyncNow,
+                            enabled = !syncState.isSyncing,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.settings_sync_now))
+                        }
+                        OutlinedButton(
+                            onClick = { confirmFullResync = true },
+                            enabled = !syncState.isSyncing,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.settings_full_resync))
+                        }
+                    }
+                }
+            }
+        }
+
+        if (state.issues.isNotEmpty()) {
+            item {
+                SectionHeader(title = stringResource(R.string.settings_section_issues))
+            }
+            items(state.issues, key = { it.id }) { issue ->
+                IssueCard(issue = issue)
+            }
+        }
+    }
+
+    if (confirmFullResync) {
+        AlertDialog(
+            onDismissRequest = { confirmFullResync = false },
+            title = { Text(stringResource(R.string.settings_full_resync_title)) },
+            text = { Text(stringResource(R.string.settings_full_resync_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmFullResync = false
+                        onFullResync()
+                    },
+                ) {
+                    Text(stringResource(R.string.settings_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmFullResync = false }) {
+                    Text(stringResource(R.string.settings_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+        )
+    }
+}
+
+@Composable
+private fun LabeledValue(
+    label: String,
+    value: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+private fun IssueCard(issue: OutboxMutationEntity) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = issue.type,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = issue.status,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Text(
+                text = issue.entityId,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val lastError = issue.lastError
+            if (!lastError.isNullOrBlank()) {
+                Text(
+                    text = lastError,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = stringResource(R.string.settings_issue_attempts, issue.attempts),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

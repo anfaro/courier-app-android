@@ -1,0 +1,186 @@
+package com.anfaro.courier.core.data.sync
+
+import com.anfaro.courier.core.database.entity.ClusterEntity
+import com.anfaro.courier.core.database.entity.CustomerClusterEntity
+import com.anfaro.courier.core.database.entity.CustomerEntity
+import com.anfaro.courier.core.database.entity.CustomerVisitEntity
+import com.anfaro.courier.core.database.entity.IncomingEntity
+import com.anfaro.courier.core.database.entity.ProfileEntity
+import com.anfaro.courier.core.database.entity.SavedRouteEntity
+import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
+import com.anfaro.courier.core.database.entity.SessionEntity
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
+import java.time.Instant
+import java.time.OffsetDateTime
+
+internal fun JsonObject.stringOrNull(key: String): String? =
+    (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
+
+internal fun JsonObject.intOrNull(key: String): Int? =
+    (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.intOrNull
+
+internal fun JsonObject.booleanOrNull(key: String): Boolean? =
+    (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.booleanOrNull
+
+internal fun JsonObject.arrayAsJsonString(key: String): String? =
+    (this[key] as? JsonArray)?.toString()
+
+fun parseIsoMillis(value: String?): Long? {
+    if (value.isNullOrBlank()) return null
+    val trimmed = value.trim()
+    return runCatching { Instant.parse(trimmed).toEpochMilli() }
+        .recoverCatching { OffsetDateTime.parse(trimmed).toInstant().toEpochMilli() }
+        .getOrNull()
+}
+
+fun customerFromJson(obj: JsonObject): CustomerEntity? {
+    val id = obj.stringOrNull("id") ?: return null
+    val name = obj.stringOrNull("name") ?: return null
+    return CustomerEntity(
+        id = id,
+        name = name,
+        phoneNumber = obj.stringOrNull("phoneNumber"),
+        address = obj.stringOrNull("address").orEmpty(),
+        latitude = obj.stringOrNull("latitude"),
+        longitude = obj.stringOrNull("longitude"),
+        housePictureUrl = obj.stringOrNull("housePictureUrl"),
+        housePicturesJson = obj.arrayAsJsonString("housePictures"),
+        validHousePictureUrl = obj.booleanOrNull("validHousePictureUrl"),
+        landmark = obj.stringOrNull("landmark"),
+        accessInfo = obj.stringOrNull("accessInfo"),
+        notes = obj.stringOrNull("notes"),
+        shareToken = obj.stringOrNull("shareToken"),
+        shareTokenExpiresAt = parseIsoMillis(obj.stringOrNull("shareTokenExpiresAt")),
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
+        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")),
+        serverVersion = obj.intOrNull("version") ?: 0,
+    )
+}
+
+fun clusterFromJson(obj: JsonObject): ClusterEntity? {
+    val id = obj.stringOrNull("id") ?: return null
+    val name = obj.stringOrNull("name") ?: return null
+    return ClusterEntity(
+        id = id,
+        name = name,
+        notes = obj.stringOrNull("notes"),
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
+        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")),
+        serverVersion = obj.intOrNull("version") ?: 0,
+    )
+}
+
+fun customerClusterFromJson(
+    obj: JsonObject?,
+    entityId: String? = null,
+): CustomerClusterEntity? {
+    val fallback = entityId?.split(":")?.takeIf { it.size == 2 }
+    val customerId = obj?.stringOrNull("customerId") ?: fallback?.get(0) ?: return null
+    val clusterId = obj?.stringOrNull("clusterId") ?: fallback?.get(1) ?: return null
+    return CustomerClusterEntity(
+        customerId = customerId,
+        clusterId = clusterId,
+        serverVersion = obj?.intOrNull("version") ?: 0,
+    )
+}
+
+fun customerVisitFromJson(obj: JsonObject): CustomerVisitEntity? {
+    val id = obj.stringOrNull("id") ?: return null
+    val customerId = obj.stringOrNull("customerId") ?: return null
+    return CustomerVisitEntity(
+        id = id,
+        customerId = customerId,
+        userId = obj.stringOrNull("userId"),
+        userName = obj.stringOrNull("userName"),
+        visitedAt = parseIsoMillis(obj.stringOrNull("visitedAt")) ?: 0L,
+        checkedOutAt = parseIsoMillis(obj.stringOrNull("checkedOutAt")),
+        notes = obj.stringOrNull("notes"),
+        serverVersion = obj.intOrNull("version") ?: 0,
+    )
+}
+
+fun sessionFromJson(obj: JsonObject): SessionEntity? {
+    val id = obj.stringOrNull("id") ?: return null
+    val userId = obj.stringOrNull("userId") ?: return null
+    return SessionEntity(
+        id = id,
+        userId = userId,
+        date = obj.stringOrNull("date").orEmpty(),
+        totalPackages = obj.stringOrNull("totalPackages") ?: "0",
+        deliveredPackages = obj.stringOrNull("deliveredPackages") ?: "0",
+        finalized = obj.booleanOrNull("finalized") ?: false,
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
+        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")),
+        serverVersion = obj.intOrNull("version") ?: 0,
+    )
+}
+
+fun incomingFromJson(obj: JsonObject): IncomingEntity? {
+    val id = obj.stringOrNull("id") ?: return null
+    val sessionId = obj.stringOrNull("sessionId") ?: return null
+    return IncomingEntity(
+        id = id,
+        sessionId = sessionId,
+        time = parseIsoMillis(obj.stringOrNull("time")) ?: 0L,
+        packages = obj.stringOrNull("packages") ?: "0",
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
+        serverVersion = obj.intOrNull("version") ?: 0,
+    )
+}
+
+fun sessionDeliveryFromJson(obj: JsonObject): SessionDeliveryEntity? {
+    val id = obj.stringOrNull("id") ?: return null
+    val sessionId = obj.stringOrNull("sessionId") ?: return null
+    val incomingId = obj.stringOrNull("incomingId") ?: return null
+    val customerId = obj.stringOrNull("customerId") ?: return null
+    return SessionDeliveryEntity(
+        id = id,
+        sessionId = sessionId,
+        incomingId = incomingId,
+        customerId = customerId,
+        packages = obj.stringOrNull("packages") ?: "1",
+        status = obj.stringOrNull("status") ?: "pending",
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
+        serverVersion = obj.intOrNull("version") ?: 0,
+    )
+}
+
+fun savedRouteFromJson(obj: JsonObject): SavedRouteEntity? {
+    val id = obj.stringOrNull("id") ?: return null
+    val userId = obj.stringOrNull("userId") ?: return null
+    val name = obj.stringOrNull("name") ?: return null
+    return SavedRouteEntity(
+        id = id,
+        userId = userId,
+        name = name,
+        customerIdsJson = obj.arrayAsJsonString("customerIds") ?: "[]",
+        startLat = obj.stringOrNull("startLat"),
+        startLng = obj.stringOrNull("startLng"),
+        endLat = obj.stringOrNull("endLat"),
+        endLng = obj.stringOrNull("endLng"),
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
+        serverVersion = obj.intOrNull("version") ?: 0,
+    )
+}
+
+fun profileFromJson(obj: JsonObject): ProfileEntity? {
+    val id = obj.stringOrNull("id") ?: return null
+    val name = obj.stringOrNull("name") ?: return null
+    val email = obj.stringOrNull("email") ?: return null
+    return ProfileEntity(
+        id = id,
+        name = name,
+        email = email,
+        role = obj.stringOrNull("role") ?: "courier",
+        rate = obj.intOrNull("rate") ?: 1500,
+        targetSystem = obj.booleanOrNull("targetSystem") ?: true,
+        getGeocode = obj.booleanOrNull("getGeocode") ?: true,
+        serverVersion = obj.intOrNull("version") ?: 0,
+    )
+}

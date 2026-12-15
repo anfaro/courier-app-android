@@ -1,18 +1,13 @@
 package com.anfaro.courier.core.network
 
-import com.anfaro.courier.core.network.model.ApiErrorBody
 import com.anfaro.courier.core.network.model.LoginRequest
 import com.anfaro.courier.core.network.model.LoginResponse
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
+import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
-import io.ktor.http.isSuccess
-import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -47,18 +42,14 @@ class AuthApi @Inject constructor(
         return response.requireBody()
     }
 
-    private suspend inline fun <reified T> HttpResponse.requireBody(): T {
-        if (status.isSuccess()) return body()
-        val text = runCatching { bodyAsText() }.getOrDefault("")
-        val error = runCatching {
-            Json { ignoreUnknownKeys = true }.decodeFromString<ApiErrorBody>(text)
-        }.getOrNull()
-        val message = error?.message ?: error?.error ?: when (status.value) {
-            401 -> "Invalid email or password"
-            403 -> "Access denied"
-            404 -> "Server endpoint not found"
-            else -> "Request failed (${status.value})"
+    /**
+     * Best-effort server-side session revocation. Callers should ignore failures
+     * because local logout must still succeed while offline.
+     */
+    suspend fun logout(token: String, baseUrl: String) {
+        val normalized = ApiConfig.normalizeBaseUrl(baseUrl)
+        client.post("${normalized}api/mobile/logout") {
+            bearerAuth(token)
         }
-        throw ApiException(status.value, message)
     }
 }

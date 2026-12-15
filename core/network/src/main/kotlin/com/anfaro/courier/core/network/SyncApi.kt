@@ -1,0 +1,72 @@
+package com.anfaro.courier.core.network
+
+import com.anfaro.courier.core.network.model.LoginResponse
+import com.anfaro.courier.core.network.model.MeResponse
+import com.anfaro.courier.core.network.model.PullResponse
+import com.anfaro.courier.core.network.model.PushMutationDto
+import com.anfaro.courier.core.network.model.PushRequest
+import com.anfaro.courier.core.network.model.PushResponse
+import io.ktor.client.HttpClient
+import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.get
+import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class SyncApi @Inject constructor(
+    private val client: HttpClient,
+    private val apiConfig: ApiConfig,
+) {
+    suspend fun pull(
+        token: String,
+        baseUrl: String? = null,
+        cursor: Long = 0,
+        limit: Int = 300,
+        entities: List<String>? = null,
+        full: Boolean = false,
+    ): PullResponse {
+        val response = client.get("${resolveBaseUrl(baseUrl)}api/mobile/sync/pull") {
+            bearerAuth(token)
+            parameter("cursor", cursor)
+            parameter("limit", limit)
+            if (full) parameter("full", "true")
+            if (!entities.isNullOrEmpty()) parameter("entities", entities.joinToString(","))
+        }
+        return response.requireBody()
+    }
+
+    suspend fun push(
+        token: String,
+        mutations: List<PushMutationDto>,
+        baseUrl: String? = null,
+    ): PushResponse {
+        val response = client.post("${resolveBaseUrl(baseUrl)}api/mobile/sync/push") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(PushRequest(mutations))
+        }
+        return response.requireBody()
+    }
+
+    suspend fun me(token: String, baseUrl: String? = null): MeResponse {
+        val response = client.get("${resolveBaseUrl(baseUrl)}api/mobile/me") {
+            bearerAuth(token)
+        }
+        return response.requireBody()
+    }
+
+    suspend fun refresh(token: String, baseUrl: String? = null): LoginResponse {
+        val response = client.post("${resolveBaseUrl(baseUrl)}api/mobile/refresh") {
+            bearerAuth(token)
+        }
+        return response.requireBody()
+    }
+
+    private fun resolveBaseUrl(override: String?): String =
+        ApiConfig.normalizeBaseUrl(override ?: apiConfig.defaultBaseUrl)
+}

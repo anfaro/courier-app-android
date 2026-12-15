@@ -60,6 +60,23 @@ class SessionStore @Inject constructor(
         _session.value = null
     }
 
+    fun updateUserProfile(
+        name: String? = null,
+        rate: Int? = null,
+        targetSystem: Boolean? = null,
+        getGeocode: Boolean? = null,
+    ) {
+        val current = _session.value ?: return
+        val user = current.user.copy(
+            name = name?.takeIf { it.isNotBlank() } ?: current.user.name,
+            rate = rate ?: current.user.rate,
+            targetSystem = targetSystem ?: current.user.targetSystem,
+            getGeocode = getGeocode ?: current.user.getGeocode,
+        )
+        if (user == current.user) return
+        save(current.copy(user = user))
+    }
+
     private fun readSession(): Session? {
         val token = runCatching { prefs.getString(KEY_TOKEN, null) }.getOrNull() ?: return null
         val baseUrl = prefs.getString(KEY_BASE_URL, null) ?: return null

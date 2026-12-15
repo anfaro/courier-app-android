@@ -2,6 +2,7 @@ package com.anfaro.courier.core.network.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 data class LoginRequest(
@@ -44,4 +45,67 @@ data class MobileProfileDto(
     val rate: Int? = null,
     val targetSystem: Boolean? = null,
     val getGeocode: Boolean? = null,
+    val version: Int? = null,
+    val updatedAt: String? = null,
+)
+
+@Serializable
+data class MeResponse(
+    val user: MobileProfileDto,
+    val serverTime: String? = null,
+)
+
+@Serializable
+data class PullChangeDto(
+    val seq: Long = 0,
+    val entity: String,
+    val entityId: String,
+    val op: String = "upsert",
+    val data: JsonObject? = null,
+    val timestamp: String? = null,
+)
+
+@Serializable
+data class PullResponse(
+    val mode: String = "incremental",
+    val cursor: Long = 0,
+    val hasMore: Boolean = false,
+    val serverTime: String? = null,
+    val changes: List<PullChangeDto> = emptyList(),
+)
+
+@Serializable
+data class PushMutationDto(
+    @SerialName("clientMutationId") val clientMutationId: String,
+    val type: String,
+    val entityId: String? = null,
+    val payload: JsonObject? = null,
+    val baseVersion: Int? = null,
+)
+
+@Serializable
+data class PushRequest(
+    val mutations: List<PushMutationDto>,
+)
+
+@Serializable
+data class PushResultDto(
+    val clientMutationId: String,
+    val type: String? = null,
+    val entity: String? = null,
+    val entityId: String? = null,
+    val status: String,
+    val data: JsonObject? = null,
+    val version: Int? = null,
+    val error: String? = null,
+    val code: String? = null,
+    val current: JsonObject? = null,
+    val extra: JsonObject? = null,
+    val replayed: Boolean? = null,
+)
+
+@Serializable
+data class PushResponse(
+    val results: List<PushResultDto> = emptyList(),
+    val serverTime: String? = null,
 )
