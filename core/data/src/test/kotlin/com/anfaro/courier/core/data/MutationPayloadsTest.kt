@@ -3,6 +3,9 @@ package com.anfaro.courier.core.data
 import com.anfaro.courier.core.data.sync.MutationPayloads
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.database.entity.CustomerEntity
+import com.anfaro.courier.core.database.entity.IncomingEntity
+import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
+import com.anfaro.courier.core.database.entity.SessionEntity
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
@@ -13,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 class MutationPayloadsTest {
     @Test
@@ -67,6 +71,62 @@ class MutationPayloadsTest {
         assertEquals(2500, payload["rate"]?.jsonPrimitive?.intOrNull)
         assertEquals(false, payload["targetSystem"]?.jsonPrimitive?.booleanOrNull)
         assertEquals(true, payload["getGeocode"]?.jsonPrimitive?.booleanOrNull)
+    }
+
+    @Test
+    fun `session payload omits server derived totals`() {
+        val payload = MutationPayloads.session(
+            SessionEntity(
+                id = "SESS001",
+                userId = "USER001",
+                date = "2026-02-01",
+                totalPackages = "9",
+                deliveredPackages = "4",
+                finalized = true,
+            ),
+        )
+        assertEquals("SESS001", payload["id"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("2026-02-01", payload["date"]?.jsonPrimitive?.contentOrNull)
+        assertEquals(true, payload["finalized"]?.jsonPrimitive?.booleanOrNull)
+        assertNull(payload["totalPackages"])
+        assertNull(payload["deliveredPackages"])
+    }
+
+    @Test
+    fun `incoming payload serializes time as iso instant and packages`() {
+        val millis = Instant.parse("2026-02-01T02:30:00.000Z").toEpochMilli()
+        val payload = MutationPayloads.incoming(
+            IncomingEntity(
+                id = "INC0001",
+                sessionId = "SESS001",
+                time = millis,
+                packages = "5",
+            ),
+        )
+        assertEquals("INC0001", payload["id"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("SESS001", payload["sessionId"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("2026-02-01T02:30:00Z", payload["time"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("5", payload["packages"]?.jsonPrimitive?.contentOrNull)
+    }
+
+    @Test
+    fun `session delivery payload includes references packages and status`() {
+        val payload = MutationPayloads.sessionDelivery(
+            SessionDeliveryEntity(
+                id = "DEL0001",
+                sessionId = "SESS001",
+                incomingId = "INC0001",
+                customerId = "CUST001",
+                packages = "2",
+                status = "delivered",
+            ),
+        )
+        assertEquals("DEL0001", payload["id"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("SESS001", payload["sessionId"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("INC0001", payload["incomingId"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("CUST001", payload["customerId"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("2", payload["packages"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("delivered", payload["status"]?.jsonPrimitive?.contentOrNull)
     }
 
     @Test

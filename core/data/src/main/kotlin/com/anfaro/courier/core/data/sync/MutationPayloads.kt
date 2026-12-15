@@ -2,6 +2,9 @@ package com.anfaro.courier.core.data.sync
 
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.database.entity.CustomerEntity
+import com.anfaro.courier.core.database.entity.IncomingEntity
+import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
+import com.anfaro.courier.core.database.entity.SessionEntity
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -9,6 +12,7 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.time.Instant
 
 private fun JsonObjectBuilder.putNullable(key: String, value: String?) {
     if (value == null) put(key, JsonNull) else put(key, value)
@@ -47,6 +51,32 @@ object MutationPayloads {
         put("rate", rate)
         put("targetSystem", targetSystem)
         put("getGeocode", getGeocode)
+    }
+
+    /**
+     * Session totals are derived by the backend from deliveries, so the client
+     * only sends identity, date, and finalized flag.
+     */
+    fun session(entity: SessionEntity): JsonObject = buildJsonObject {
+        put("id", entity.id)
+        put("date", entity.date)
+        put("finalized", entity.finalized)
+    }
+
+    fun incoming(entity: IncomingEntity): JsonObject = buildJsonObject {
+        put("id", entity.id)
+        put("sessionId", entity.sessionId)
+        put("time", Instant.ofEpochMilli(entity.time).toString())
+        put("packages", entity.packages)
+    }
+
+    fun sessionDelivery(entity: SessionDeliveryEntity): JsonObject = buildJsonObject {
+        put("id", entity.id)
+        put("sessionId", entity.sessionId)
+        put("incomingId", entity.incomingId)
+        put("customerId", entity.customerId)
+        put("packages", entity.packages)
+        put("status", entity.status)
     }
 
     fun deleteById(id: String): JsonObject = buildJsonObject {

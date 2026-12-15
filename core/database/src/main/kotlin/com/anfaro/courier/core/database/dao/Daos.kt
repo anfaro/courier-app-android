@@ -216,6 +216,9 @@ interface SessionDao {
     fun observeCount(): Flow<Int>
 
     @Query("SELECT * FROM sessions WHERE id = :id LIMIT 1")
+    fun observeById(id: String): Flow<SessionEntity?>
+
+    @Query("SELECT * FROM sessions WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): SessionEntity?
 
     @Upsert
@@ -251,11 +254,35 @@ interface SessionDao {
     @Query("SELECT * FROM incomings WHERE sessionId = :sessionId ORDER BY createdAt DESC")
     suspend fun incomingsForSession(sessionId: String): List<IncomingEntity>
 
+    @Query("SELECT * FROM incomings WHERE sessionId = :sessionId ORDER BY time ASC, createdAt ASC")
+    fun observeIncomingsForSession(sessionId: String): Flow<List<IncomingEntity>>
+
+    @Query("SELECT * FROM session_deliveries WHERE sessionId = :sessionId ORDER BY createdAt ASC")
+    fun observeDeliveriesForSession(sessionId: String): Flow<List<SessionDeliveryEntity>>
+
+    @Query("SELECT * FROM session_deliveries WHERE incomingId = :incomingId ORDER BY createdAt ASC")
+    fun observeDeliveriesForIncoming(incomingId: String): Flow<List<SessionDeliveryEntity>>
+
+    @Query("SELECT * FROM session_deliveries WHERE sessionId = :sessionId")
+    suspend fun deliveriesForSession(sessionId: String): List<SessionDeliveryEntity>
+
+    @Query("SELECT * FROM session_deliveries WHERE incomingId = :incomingId")
+    suspend fun deliveriesForIncoming(incomingId: String): List<SessionDeliveryEntity>
+
     @Query("DELETE FROM incomings WHERE id = :id")
     suspend fun deleteIncomingById(id: String)
 
     @Query("DELETE FROM session_deliveries WHERE id = :id")
     suspend fun deleteDeliveryById(id: String)
+
+    @Query("DELETE FROM session_deliveries WHERE incomingId = :incomingId")
+    suspend fun deleteDeliveriesForIncoming(incomingId: String)
+
+    @Query("DELETE FROM session_deliveries WHERE sessionId = :sessionId")
+    suspend fun deleteDeliveriesForSession(sessionId: String)
+
+    @Query("DELETE FROM incomings WHERE sessionId = :sessionId")
+    suspend fun deleteIncomingsForSession(sessionId: String)
 
     @Query("DELETE FROM incomings")
     suspend fun clearIncomings()
@@ -287,7 +314,7 @@ interface SavedRouteDao {
 
 @Dao
 interface OutboxDao {
-    @Query("SELECT * FROM outbox_mutations WHERE status = 'PENDING' ORDER BY createdAt ASC")
+    @Query("SELECT * FROM outbox_mutations WHERE status = 'PENDING' ORDER BY createdAt ASC, rowid ASC")
     suspend fun pending(): List<OutboxMutationEntity>
 
     @Query("SELECT COUNT(*) FROM outbox_mutations WHERE status = 'PENDING'")
@@ -299,14 +326,45 @@ interface OutboxDao {
     @Query("SELECT COUNT(*) FROM outbox_mutations WHERE status != 'PENDING'")
     fun observeIssueCount(): Flow<Int>
 
+    @Query(
+        """
+        SELECT * FROM outbox_mutations
+        WHERE entityId = :entityId AND status = 'PENDING'
+        ORDER BY createdAt ASC, rowid ASC
+        LIMIT 1
+        """,
+    )
+    suspend fun getPendingForEntity(entityId: String): OutboxMutationEntity?
+
     @Upsert
     suspend fun upsert(mutation: OutboxMutationEntity)
+
+    @Query(
+        """
+        UPDATE outbox_mutations
+        SET type = :type,
+            payloadJson = :payloadJson,
+            baseVersion = :baseVersion,
+            updatedAt = :updatedAt
+        WHERE id = :id
+        """,
+    )
+    suspend fun updatePending(
+        id: String,
+        type: String,
+        payloadJson: String,
+        baseVersion: Int?,
+        updatedAt: Long,
+    )
 
     @Query("DELETE FROM outbox_mutations WHERE id = :id")
     suspend fun deleteById(id: String)
 
     @Query("DELETE FROM outbox_mutations WHERE entityId = :entityId AND status = 'PENDING'")
     suspend fun deletePendingForEntity(entityId: String)
+
+    @Query("DELETE FROM outbox_mutations WHERE entityId IN (:entityIds) AND status = 'PENDING'")
+    suspend fun deletePendingForEntities(entityIds: List<String>)
 
     @Query("DELETE FROM outbox_mutations")
     suspend fun clear()

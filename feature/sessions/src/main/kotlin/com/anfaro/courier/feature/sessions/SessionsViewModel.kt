@@ -1,0 +1,209 @@
+package com.anfaro.courier.feature.sessions
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.anfaro.courier.core.data.auth.SessionStore
+import com.anfaro.courier.core.data.repository.CustomerRepository
+import com.anfaro.courier.core.data.repository.PackageAssignment
+import com.anfaro.courier.core.data.repository.SessionRepository
+import com.anfaro.courier.core.database.entity.CustomerEntity
+import com.anfaro.courier.core.database.entity.IncomingEntity
+import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
+import com.anfaro.courier.core.database.entity.SessionEntity
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class IncomingSummary(
+    val incoming: IncomingEntity,
+    val totalPackages: Int,
+    val deliveredPackages: Int,
+    val deliveryCount: Int,
+)
+
+data class DeliveryItem(
+    val delivery: SessionDeliveryEntity,
+    val customerName: String,
+    val customerAddress: String,
+)
+
+data class SessionDetailUiState(
+    val session: SessionEntity? = null,
+    val incomings: List<IncomingSummary> = emptyList(),
+    val deliveriesByIncoming: Map<String, List<DeliveryItem>> = emptyMap(),
+    val customers: List<CustomerEntity> = emptyList(),
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class SessionsViewModel @Inject constructor(
+    private val sessionRepository: SessionRepository,
+    customerRepository: CustomerRepository,
+    sessionStore: SessionStore,
+) : ViewModel() {
+    val sessions: StateFlow<List<SessionEntity>> = sessionRepository.observeSessions()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
+    val isSuperAdmin: StateFlow<Boolean> = sessionStore.session
+        .map { it?.user?.role == "superadmin" }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
+        )
+
+    private val _selectedSessionId = MutableStateFlow<String?>(null)
+    val selectedSessionId: StateFlow<String?> = _selectedSessionId.asStateFlow()
+
+    private val _selectedIncomingId = MutableStateFlow<String?>(null)
+    val selectedIncomingId: StateFlow<String?> = _selectedIncomingId.asStateFlow()
+
+    private val customers: Flow<List<CustomerEntity>> =
+        customerRepository.observeCustomers("", null)
+
+    val sessionDetail: StateFlow<SessionDetailUiState> = _selectedSessionId
+        .flatMapLatest { id ->
+            if (id == null) {
+                flowOf(SessionDetailUiState())
+            } else {
+                combine(
+                    sessionRepository.observeSession(id),
+                    sessionRepository.observeIncomings(id),
+                    sessionRepository.observeDeliveries(id),
+                    customers,
+                ) { session, incomings, deliveries, customers ->
+                    val customerById = customers.associateBy { it.id }
+                    val deliveriesByIncoming = deliveries.groupBy { it.incomingId }
+                    val summaries = incomings.map { incoming ->
+                        val incomingDeliveries = deliveriesByIncoming[incoming.id].orEmpty()
+                        IncomingSummary(
+                            incoming = incoming,
+                            totalPackages = incomingDeliveries.sumOf { packagesOf(it) },
+                            deliveredPackages = incomingDeliveries
+                                .filter { it.status == SessionRepository.STATUS_DELIVERED }
+                                .sumOf { packagesOf(it) },
+                            deliveryCount = incomingDeliveries.size,
+                        )
+                    }
+                    val detailByDeliveryId = deliveries.associate { delivery ->
+                        val customer = customerById[delivery.customerId]
+                        delivery.id to DeliveryItem(
+                            delivery = delivery,
+                            customerName = customer?.name ?: delivery.customerId,
+                            customerAddress = customer?.address.orEmpty(),
+                        )
+                    }
+                    SessionDetailUiState(
+                        session = session,
+                        incomings = summaries,
+                        deliveriesByIncoming = deliveriesByIncoming.mapValues { (_, list) ->
+                            list.mapNotNull { detailByDeliveryId[it.id] }
+                        },
+                        customers = customers,
+                    )
+                }
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = SessionDetailUiState(),
+        )
+
+    fun openSession(id: String) {
+        _selectedIncomingId.value = null
+        _selectedSessionId.value = id
+    }
+
+    fun closeSession() {
+        _selectedIncomingId.value = null
+        _selectedSessionId.value = null
+    }
+
+    fun openIncoming(id: String) {
+        _selectedIncomingId.value = id
+    }
+
+    fun closeIncoming() {
+        _selectedIncomingId.value = null
+    }
+
+    fun createSession(date: String, onResult: (Result<String>) -> Unit) =
+        launchResult(onResult) { sessionRepository.createSession(date) }
+
+    fun updateSessionDate(id: String, date: String, onResult: (Result<Unit>) -> Unit) =
+        launchResult(onResult) { sessionRepository.updateSessionDate(id, date) }
+
+    fun setFinalized(id: String, finalized: Boolean, onResult: (Result<Unit>) -> Unit) =
+        launchResult(onResult) { sessionRepository.setFinalized(id, finalized) }
+
+    fun deleteSession(id: String, onResult: (Result<Unit>) -> Unit) =
+        launchResult(onResult) { sessionRepository.deleteSession(id) }
+
+    fun addIncoming(
+        sessionId: String,
+        timeMillis: Long,
+        assignments: List<PackageAssignment>,
+        onResult: (Result<String>) -> Unit,
+    ) = launchResult(onResult) {
+        sessionRepository.addIncoming(sessionId, timeMillis, assignments)
+    }
+
+    fun updateIncomingTime(
+        incomingId: String,
+        timeMillis: Long,
+        onResult: (Result<Unit>) -> Unit,
+    ) = launchResult(onResult) {
+        sessionRepository.updateIncomingTime(incomingId, timeMillis)
+    }
+
+    fun deleteIncoming(incomingId: String, onResult: (Result<Unit>) -> Unit) =
+        launchResult(onResult) { sessionRepository.deleteIncoming(incomingId) }
+
+    fun addDeliveries(
+        incomingId: String,
+        assignments: List<PackageAssignment>,
+        onResult: (Result<List<String>>) -> Unit,
+    ) = launchResult(onResult) {
+        sessionRepository.addDeliveries(incomingId, assignments)
+    }
+
+    fun updateDelivery(
+        deliveryId: String,
+        status: String,
+        packages: Int,
+        onResult: (Result<Unit>) -> Unit,
+    ) = launchResult(onResult) {
+        sessionRepository.updateDelivery(deliveryId, status, packages)
+    }
+
+    fun deleteDelivery(deliveryId: String, onResult: (Result<Unit>) -> Unit) =
+        launchResult(onResult) { sessionRepository.deleteDelivery(deliveryId) }
+
+    private fun <T> launchResult(
+        onResult: (Result<T>) -> Unit,
+        block: suspend () -> Result<T>,
+    ) {
+        viewModelScope.launch {
+            onResult(block())
+        }
+    }
+
+    private fun packagesOf(delivery: SessionDeliveryEntity): Int =
+        delivery.packages.toIntOrNull() ?: 0
+}

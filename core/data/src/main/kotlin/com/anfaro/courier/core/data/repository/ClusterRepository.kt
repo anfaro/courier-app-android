@@ -46,7 +46,7 @@ class ClusterRepository @Inject constructor(
                 serverVersion = 0,
             )
             clusterDao.upsert(finalEntity)
-            outboxWriter.enqueue(
+            outboxWriter.enqueueUpsert(
                 type = "cluster.upsert",
                 entityId = finalId,
                 payload = MutationPayloads.cluster(finalEntity),
@@ -63,7 +63,7 @@ class ClusterRepository @Inject constructor(
             val existing = clusterDao.getById(id)
             clusterDao.deleteById(id)
             clusterDao.deleteLinksForCluster(id)
-            outboxDao.deletePendingForEntity(id)
+            outboxDao.deletePendingForEntities(listOf(id))
             outboxWriter.enqueue(
                 type = "cluster.delete",
                 entityId = id,

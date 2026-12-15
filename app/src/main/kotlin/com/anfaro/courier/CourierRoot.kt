@@ -1,12 +1,9 @@
 package com.anfaro.courier
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
@@ -30,20 +27,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.feature.auth.LoginRoute
 import com.anfaro.courier.feature.clusters.ClustersRoute
 import com.anfaro.courier.feature.customers.CustomersRoute
 import com.anfaro.courier.feature.home.HomeRoute
+import com.anfaro.courier.feature.sessions.SessionsRoute
 import com.anfaro.courier.feature.settings.SettingsRoute
 
 private enum class MainTab(
@@ -138,59 +133,9 @@ private fun MainScaffold(onLogout: () -> Unit) {
             when (selectedTab) {
                 MainTab.Home -> HomeRoute()
                 MainTab.Customers -> CustomersRoute()
-                MainTab.Sessions -> SessionsPlaceholder()
+                MainTab.Sessions -> SessionsRoute()
                 MainTab.Clusters -> ClustersRoute()
                 MainTab.Settings -> SettingsRoute()
-            }
-        }
-    }
-}
-
-@Composable
-private fun SessionsPlaceholder() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CourierCard(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(28.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier = Modifier.size(64.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Route,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(44.dp),
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.nav_sessions),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-                Text(
-                    text = stringResource(R.string.placeholder_sessions_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                Text(
-                    text = stringResource(R.string.placeholder_sessions_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
             }
         }
     }

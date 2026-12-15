@@ -38,4 +38,31 @@ class OutboxWriter @Inject constructor(
         syncScheduler.enqueueImmediate()
         return id
     }
+
+    /**
+     * Enqueues an upsert while coalescing edits into an already pending upsert
+     * for the same entity. Updating in place preserves the original insertion
+     * order (and clientMutationId) so dependency ordering such as
+     * session -> incoming -> delivery stays intact while offline.
+     */
+    suspend fun enqueueUpsert(
+        type: String,
+        entityId: String,
+        payload: JsonObject,
+        baseVersion: Int? = null,
+    ): String {
+        val pending = outboxDao.getPendingForEntity(entityId)
+        if (pending != null && pending.type.endsWith(".upsert")) {
+            outboxDao.updatePending(
+                id = pending.id,
+                type = type,
+                payloadJson = payload.toString(),
+                baseVersion = baseVersion,
+                updatedAt = System.currentTimeMillis(),
+            )
+            syncScheduler.enqueueImmediate()
+            return pending.id
+        }
+        return enqueue(type = type, entityId = entityId, payload = payload, baseVersion = baseVersion)
+    }
 }

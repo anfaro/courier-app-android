@@ -1,0 +1,1861 @@
+package com.anfaro.courier.feature.sessions
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anfaro.courier.core.data.repository.PackageAssignment
+import com.anfaro.courier.core.data.repository.SessionRepository
+import com.anfaro.courier.core.database.entity.CustomerEntity
+import com.anfaro.courier.core.database.entity.SessionEntity
+import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.EmptyState
+import com.anfaro.courier.core.designsystem.components.SectionHeader
+import com.anfaro.courier.core.designsystem.components.StatusPill
+import com.anfaro.courier.core.designsystem.theme.DangerRed
+import com.anfaro.courier.core.designsystem.theme.SuccessGreen
+import com.anfaro.courier.core.designsystem.theme.WarningAmber
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+private val DELIVERY_STATUSES = listOf(
+    SessionRepository.STATUS_PENDING,
+    SessionRepository.STATUS_DELIVERED,
+    SessionRepository.STATUS_RETURNED,
+    SessionRepository.STATUS_RESCHEDULED,
+)
+
+@Composable
+fun SessionsRoute(viewModel: SessionsViewModel = hiltViewModel()) {
+    val sessions by viewModel.sessions.collectAsStateWithLifecycle()
+    val selectedSessionId by viewModel.selectedSessionId.collectAsStateWithLifecycle()
+    val selectedIncomingId by viewModel.selectedIncomingId.collectAsStateWithLifecycle()
+    val detail by viewModel.sessionDetail.collectAsStateWithLifecycle()
+    val isSuperAdmin by viewModel.isSuperAdmin.collectAsStateWithLifecycle()
+
+    var showNewSessionDialog by rememberSaveable { mutableStateOf(false) }
+
+    BackHandler(enabled = selectedIncomingId != null) { viewModel.closeIncoming() }
+    BackHandler(enabled = selectedIncomingId == null && selectedSessionId != null) {
+        viewModel.closeSession()
+    }
+
+    when {
+        selectedSessionId == null -> {
+            SessionsListScreen(
+                sessions = sessions,
+                onOpenSession = viewModel::openSession,
+                onAddSession = { showNewSessionDialog = true },
+            )
+            if (showNewSessionDialog) {
+                SessionDateDialog(
+                    title = stringResource(R.string.session_new_title),
+                    initialDate = LocalDate.now().toString(),
+                    confirmLabel = stringResource(R.string.session_create),
+                    onDismiss = { showNewSessionDialog = false },
+                    onConfirm = { date, onResult ->
+                        viewModel.createSession(date) { result ->
+                            onResult(result.map { Unit })
+                            if (result.isSuccess) showNewSessionDialog = false
+                        }
+                    },
+                )
+            }
+        }
+
+        selectedIncomingId != null -> {
+            val summary = detail.incomings.firstOrNull { it.incoming.id == selectedIncomingId }
+            if (summary != null) {
+                IncomingDetailScreen(
+                    session = detail.session,
+                    summary = summary,
+                    deliveries = detail.deliveriesByIncoming[summary.incoming.id].orEmpty(),
+                    customers = detail.customers,
+                    canEdit = detail.session?.let { !it.finalized || isSuperAdmin } ?: false,
+                    onBack = viewModel::closeIncoming,
+                    onEditTime = { millis, onResult ->
+                        viewModel.updateIncomingTime(summary.incoming.id, millis, onResult)
+                    },
+                    onDelete = { onResult ->
+                        viewModel.deleteIncoming(summary.incoming.id) { result ->
+                            onResult(result)
+                            if (result.isSuccess) viewModel.closeIncoming()
+                        }
+                    },
+                    onAddDeliveries = { assignments, onResult ->
+                        viewModel.addDeliveries(summary.incoming.id, assignments, onResult)
+                    },
+                    onUpdateDelivery = { deliveryId, status, packages, onResult ->
+                        viewModel.updateDelivery(deliveryId, status, packages, onResult)
+                    },
+                    onDeleteDelivery = { deliveryId, onResult ->
+                        viewModel.deleteDelivery(deliveryId, onResult)
+                    },
+                )
+            } else if (detail.session == null) {
+                LoadingScreen()
+            } else {
+                LaunchedEffect(selectedIncomingId) { viewModel.closeIncoming() }
+            }
+        }
+
+        else -> {
+            val session = detail.session
+            if (session == null) {
+                LoadingScreen()
+            } else {
+                SessionDetailScreen(
+                    session = session,
+                    incomings = detail.incomings,
+                    customers = detail.customers,
+                    canEdit = !session.finalized || isSuperAdmin,
+                    isSuperAdmin = isSuperAdmin,
+                    onBack = viewModel::closeSession,
+                    onOpenIncoming = viewModel::openIncoming,
+                    onEditDate = { date, onResult ->
+                        viewModel.updateSessionDate(session.id, date, onResult)
+                    },
+                    onFinalize = { finalized, onResult ->
+                        viewModel.setFinalized(session.id, finalized, onResult)
+                    },
+                    onDeleteSession = { onResult ->
+                        viewModel.deleteSession(session.id) { result ->
+                            onResult(result)
+                            if (result.isSuccess) viewModel.closeSession()
+                        }
+                    },
+                    onAddIncoming = { millis, assignments, onResult ->
+                        viewModel.addIncoming(session.id, millis, assignments, onResult)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadingScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+private fun SessionsListScreen(
+    sessions: List<SessionEntity>,
+    onOpenSession: (String) -> Unit,
+    onAddSession: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (sessions.isEmpty()) {
+                item {
+                    CourierCard(modifier = Modifier.fillMaxWidth()) {
+                        EmptyState(
+                            title = stringResource(R.string.session_empty_title),
+                            body = stringResource(R.string.session_empty_body),
+                        )
+                    }
+                }
+            } else {
+                items(sessions, key = { it.id }) { session ->
+                    SessionCard(
+                        session = session,
+                        onClick = { onOpenSession(session.id) },
+                    )
+                }
+            }
+        }
+
+        FloatingActionButton(
+            onClick = onAddSession,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Add,
+                contentDescription = stringResource(R.string.cd_session_add),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SessionCard(
+    session: SessionEntity,
+    onClick: () -> Unit,
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    val total = session.totalPackages.toIntOrNull() ?: 0
+    val delivered = session.deliveredPackages.toIntOrNull() ?: 0
+    val progress = if (total > 0) {
+        (delivered.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val percent = (progress * 100).roundToInt()
+
+    CourierCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = formatSessionDate(session.date, locale),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(R.string.session_summary, total, delivered),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (session.finalized) {
+                    StatusPill(text = stringResource(R.string.session_finalized_badge))
+                }
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.session_progress_percent, percent),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionDetailScreen(
+    session: SessionEntity,
+    incomings: List<IncomingSummary>,
+    customers: List<CustomerEntity>,
+    canEdit: Boolean,
+    isSuperAdmin: Boolean,
+    onBack: () -> Unit,
+    onOpenIncoming: (String) -> Unit,
+    onEditDate: (String, (Result<Unit>) -> Unit) -> Unit,
+    onFinalize: (Boolean, (Result<Unit>) -> Unit) -> Unit,
+    onDeleteSession: ((Result<Unit>) -> Unit) -> Unit,
+    onAddIncoming: (Long, List<PackageAssignment>, (Result<String>) -> Unit) -> Unit,
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    var showEditDate by remember { mutableStateOf(false) }
+    var showFinalizeConfirm by remember { mutableStateOf(false) }
+    var showUnfinalizeConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showAddIncoming by remember { mutableStateOf(false) }
+    var actionInProgress by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val genericError = stringResource(R.string.session_error_generic)
+
+    val total = session.totalPackages.toIntOrNull() ?: 0
+    val delivered = session.deliveredPackages.toIntOrNull() ?: 0
+    val progress = if (total > 0) {
+        (delivered.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val percent = (progress * 100).roundToInt()
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = stringResource(R.string.cd_session_back),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = formatSessionDate(session.date, locale),
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(R.string.session_summary, total, delivered),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (session.finalized) {
+                    StatusPill(text = stringResource(R.string.session_finalized_badge))
+                }
+                if (canEdit) {
+                    IconButton(onClick = { showEditDate = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = stringResource(R.string.cd_session_edit_date),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (session.finalized) {
+                    if (isSuperAdmin) {
+                        TextButton(
+                            onClick = { showUnfinalizeConfirm = true },
+                            enabled = !actionInProgress,
+                        ) {
+                            Text(stringResource(R.string.session_unfinalize))
+                        }
+                    }
+                } else {
+                    TextButton(
+                        onClick = { showFinalizeConfirm = true },
+                        enabled = !actionInProgress,
+                    ) {
+                        Text(stringResource(R.string.session_finalize))
+                    }
+                }
+                if (canEdit) {
+                    TextButton(
+                        onClick = { showDeleteConfirm = true },
+                        enabled = !actionInProgress,
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.session_delete))
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item {
+                    CourierCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.session_summary, total, delivered),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    text = stringResource(R.string.session_progress_percent, percent),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    SectionHeader(title = stringResource(R.string.session_incomings_title))
+                }
+
+                if (incomings.isEmpty()) {
+                    item {
+                        CourierCard(modifier = Modifier.fillMaxWidth()) {
+                            EmptyState(
+                                title = stringResource(R.string.incoming_empty_title),
+                                body = stringResource(R.string.incoming_empty_body),
+                            )
+                        }
+                    }
+                } else {
+                    items(incomings, key = { it.incoming.id }) { summary ->
+                        IncomingCard(
+                            summary = summary,
+                            onClick = { onOpenIncoming(summary.incoming.id) },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (canEdit) {
+            FloatingActionButton(
+                onClick = { showAddIncoming = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = stringResource(R.string.cd_session_add_incoming),
+                )
+            }
+        }
+    }
+
+    if (showEditDate) {
+        SessionDateDialog(
+            title = stringResource(R.string.session_edit_date_title),
+            initialDate = session.date,
+            confirmLabel = stringResource(R.string.session_save),
+            onDismiss = { showEditDate = false },
+            onConfirm = { date, onResult ->
+                onEditDate(date) { result ->
+                    onResult(result)
+                    if (result.isSuccess) showEditDate = false
+                }
+            },
+        )
+    }
+
+    if (showAddIncoming) {
+        AddIncomingDialog(
+            sessionDate = session.date,
+            customers = customers,
+            onDismiss = { showAddIncoming = false },
+            onConfirm = { millis, assignments, onResult ->
+                onAddIncoming(millis, assignments) { result ->
+                    onResult(result)
+                    if (result.isSuccess) showAddIncoming = false
+                }
+            },
+        )
+    }
+
+    if (showFinalizeConfirm) {
+        AlertDialog(
+            onDismissRequest = { showFinalizeConfirm = false },
+            title = { Text(stringResource(R.string.session_finalize_title)) },
+            text = { Text(stringResource(R.string.session_finalize_body)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !actionInProgress,
+                    onClick = {
+                        showFinalizeConfirm = false
+                        actionInProgress = true
+                        onFinalize(true) { result ->
+                            actionInProgress = false
+                            result.onFailure { message = it.message ?: genericError }
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.session_finalize))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFinalizeConfirm = false }) {
+                    Text(stringResource(R.string.session_cancel))
+                }
+            },
+        )
+    }
+
+    if (showUnfinalizeConfirm) {
+        AlertDialog(
+            onDismissRequest = { showUnfinalizeConfirm = false },
+            title = { Text(stringResource(R.string.session_unfinalize_title)) },
+            text = { Text(stringResource(R.string.session_unfinalize_body)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !actionInProgress,
+                    onClick = {
+                        showUnfinalizeConfirm = false
+                        actionInProgress = true
+                        onFinalize(false) { result ->
+                            actionInProgress = false
+                            result.onFailure { message = it.message ?: genericError }
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.session_unfinalize))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUnfinalizeConfirm = false }) {
+                    Text(stringResource(R.string.session_cancel))
+                }
+            },
+        )
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text(stringResource(R.string.session_delete_title)) },
+            text = { Text(stringResource(R.string.session_delete_body)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !actionInProgress,
+                    onClick = {
+                        showDeleteConfirm = false
+                        actionInProgress = true
+                        onDeleteSession { result ->
+                            actionInProgress = false
+                            result.onFailure { message = it.message ?: genericError }
+                        }
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.session_delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text(stringResource(R.string.session_cancel))
+                }
+            },
+        )
+    }
+
+    message?.let { text ->
+        AlertDialog(
+            onDismissRequest = { message = null },
+            title = { Text(text) },
+            confirmButton = {
+                TextButton(onClick = { message = null }) {
+                    Text(stringResource(R.string.session_ok))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun IncomingCard(
+    summary: IncomingSummary,
+    onClick: () -> Unit,
+) {
+    val progress = if (summary.totalPackages > 0) {
+        (summary.deliveredPackages.toFloat() / summary.totalPackages.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    CourierCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = formatTime(summary.incoming.time),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.incoming_summary,
+                            summary.deliveredPackages,
+                            summary.totalPackages,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.incoming_delivery_count, summary.deliveryCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun IncomingDetailScreen(
+    session: SessionEntity?,
+    summary: IncomingSummary,
+    deliveries: List<DeliveryItem>,
+    customers: List<CustomerEntity>,
+    canEdit: Boolean,
+    onBack: () -> Unit,
+    onEditTime: (Long, (Result<Unit>) -> Unit) -> Unit,
+    onDelete: ((Result<Unit>) -> Unit) -> Unit,
+    onAddDeliveries: (List<PackageAssignment>, (Result<List<String>>) -> Unit) -> Unit,
+    onUpdateDelivery: (String, String, Int, (Result<Unit>) -> Unit) -> Unit,
+    onDeleteDelivery: (String, (Result<Unit>) -> Unit) -> Unit,
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    var showEditTime by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showAddDeliveries by remember { mutableStateOf(false) }
+    var editingDelivery by remember { mutableStateOf<DeliveryItem?>(null) }
+    var actionInProgress by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val genericError = stringResource(R.string.session_error_generic)
+
+    val progress = if (summary.totalPackages > 0) {
+        (summary.deliveredPackages.toFloat() / summary.totalPackages.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = stringResource(R.string.cd_session_back),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = formatTime(summary.incoming.time),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    if (session != null) {
+                        Text(
+                            text = formatSessionDate(session.date, locale),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (canEdit) {
+                    IconButton(onClick = { showEditTime = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = stringResource(R.string.cd_session_edit_incoming),
+                        )
+                    }
+                    IconButton(onClick = { showDeleteConfirm = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = stringResource(R.string.cd_session_delete),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item {
+                    CourierCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.incoming_summary,
+                                    summary.deliveredPackages,
+                                    summary.totalPackages,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.incoming_delivery_count,
+                                    summary.deliveryCount,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    SectionHeader(title = stringResource(R.string.session_deliveries_title))
+                }
+
+                if (deliveries.isEmpty()) {
+                    item {
+                        CourierCard(modifier = Modifier.fillMaxWidth()) {
+                            EmptyState(
+                                title = stringResource(R.string.delivery_empty_title),
+                                body = stringResource(R.string.delivery_empty_body),
+                            )
+                        }
+                    }
+                } else {
+                    items(deliveries, key = { it.delivery.id }) { item ->
+                        DeliveryCard(
+                            item = item,
+                            canEdit = canEdit,
+                            onClick = { if (canEdit) editingDelivery = item },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (canEdit) {
+            FloatingActionButton(
+                onClick = { showAddDeliveries = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = stringResource(R.string.cd_session_add_deliveries),
+                )
+            }
+        }
+    }
+
+    if (showEditTime) {
+        TimeEditDialog(
+            title = stringResource(R.string.incoming_time_title),
+            initialTime = formatTime(summary.incoming.time),
+            onDismiss = { showEditTime = false },
+            onConfirm = { timeText, onResult ->
+                val sessionDate = session?.date
+                val millis = sessionDate?.let { parseSessionDateTime(it, timeText) }
+                if (millis == null) {
+                    onResult(Result.failure(IllegalArgumentException("Invalid time")))
+                } else {
+                    onEditTime(millis) { result ->
+                        onResult(result)
+                        if (result.isSuccess) showEditTime = false
+                    }
+                }
+            },
+        )
+    }
+
+    if (showAddDeliveries) {
+        AddDeliveriesDialog(
+            customers = customers,
+            onDismiss = { showAddDeliveries = false },
+            onConfirm = { assignments, onResult ->
+                onAddDeliveries(assignments) { result ->
+                    onResult(result)
+                    if (result.isSuccess) showAddDeliveries = false
+                }
+            },
+        )
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text(stringResource(R.string.incoming_delete_title)) },
+            text = { Text(stringResource(R.string.incoming_delete_body)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !actionInProgress,
+                    onClick = {
+                        showDeleteConfirm = false
+                        actionInProgress = true
+                        onDelete { result ->
+                            actionInProgress = false
+                            result.onFailure { message = it.message ?: genericError }
+                        }
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.session_delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text(stringResource(R.string.session_cancel))
+                }
+            },
+        )
+    }
+
+    editingDelivery?.let { item ->
+        DeliveryEditDialog(
+            item = item,
+            onDismiss = { editingDelivery = null },
+            onSave = { status, packages, onResult ->
+                onUpdateDelivery(item.delivery.id, status, packages) { result ->
+                    onResult(result)
+                    if (result.isSuccess) editingDelivery = null
+                }
+            },
+            onDelete = { onResult ->
+                onDeleteDelivery(item.delivery.id) { result ->
+                    onResult(result)
+                    if (result.isSuccess) editingDelivery = null
+                }
+            },
+        )
+    }
+
+    message?.let { text ->
+        AlertDialog(
+            onDismissRequest = { message = null },
+            title = { Text(text) },
+            confirmButton = {
+                TextButton(onClick = { message = null }) {
+                    Text(stringResource(R.string.session_ok))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DeliveryCard(
+    item: DeliveryItem,
+    canEdit: Boolean,
+    onClick: () -> Unit,
+) {
+    val packages = item.delivery.packages.toIntOrNull() ?: 0
+    CourierCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = canEdit, onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = item.customerName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    DeliveryStatusPill(item.delivery.status)
+                }
+                if (item.customerAddress.isNotBlank()) {
+                    Text(
+                        text = item.customerAddress,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.session_delivery_packages, packages),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (canEdit) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = stringResource(R.string.cd_session_edit_delivery),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeliveryStatusPill(status: String) {
+    when (status) {
+        SessionRepository.STATUS_DELIVERED -> StatusPill(
+            text = stringResource(R.string.delivery_status_delivered),
+            containerColor = SuccessGreen.copy(alpha = 0.15f),
+            contentColor = SuccessGreen,
+        )
+        SessionRepository.STATUS_RETURNED -> StatusPill(
+            text = stringResource(R.string.delivery_status_returned),
+            containerColor = DangerRed.copy(alpha = 0.15f),
+            contentColor = DangerRed,
+        )
+        SessionRepository.STATUS_RESCHEDULED -> StatusPill(
+            text = stringResource(R.string.delivery_status_rescheduled),
+            containerColor = WarningAmber.copy(alpha = 0.15f),
+            contentColor = WarningAmber,
+        )
+        else -> StatusPill(text = stringResource(R.string.delivery_status_pending))
+    }
+}
+
+@Composable
+private fun DeliveryEditDialog(
+    item: DeliveryItem,
+    onDismiss: () -> Unit,
+    onSave: (String, Int, (Result<Unit>) -> Unit) -> Unit,
+    onDelete: ((Result<Unit>) -> Unit) -> Unit,
+) {
+    var status by remember(item.delivery.id) { mutableStateOf(item.delivery.status) }
+    var packages by remember(item.delivery.id) {
+        mutableStateOf((item.delivery.packages.toIntOrNull() ?: 1).coerceAtLeast(1))
+    }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val genericError = stringResource(R.string.session_error_generic)
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text(stringResource(R.string.delivery_edit_title)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = item.customerName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (item.customerAddress.isNotBlank()) {
+                        Text(
+                            text = item.customerAddress,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.delivery_status_label),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    DELIVERY_STATUSES.forEach { option ->
+                        FilterChip(
+                            selected = status == option,
+                            onClick = { status = option; error = null },
+                            label = { Text(deliveryStatusText(option)) },
+                            enabled = !saving,
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.delivery_packages_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    PackageStepper(
+                        packages = packages,
+                        min = 1,
+                        enabled = !saving,
+                        onChange = { packages = it; error = null },
+                    )
+                }
+
+                val currentError = error
+                if (!currentError.isNullOrBlank()) {
+                    Text(
+                        text = currentError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+
+                TextButton(
+                    onClick = { confirmDelete = true },
+                    enabled = !saving,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.delivery_delete))
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (saving) return@Button
+                    saving = true
+                    error = null
+                    onSave(status, packages) { result ->
+                        saving = false
+                        result.onFailure { error = it.message ?: genericError }
+                    }
+                },
+                enabled = !saving,
+            ) {
+                if (saving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Text(stringResource(R.string.delivery_save))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) {
+                Text(stringResource(R.string.session_cancel))
+            }
+        },
+    )
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.delivery_delete_title)) },
+            text = { Text(stringResource(R.string.delivery_delete_body)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !saving,
+                    onClick = {
+                        confirmDelete = false
+                        saving = true
+                        error = null
+                        onDelete { result ->
+                            saving = false
+                            result.onFailure { error = it.message ?: genericError }
+                        }
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.session_delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmDelete = false },
+                    enabled = !saving,
+                ) {
+                    Text(stringResource(R.string.session_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun deliveryStatusText(status: String): String = stringResource(
+    when (status) {
+        SessionRepository.STATUS_DELIVERED -> R.string.delivery_status_delivered
+        SessionRepository.STATUS_RETURNED -> R.string.delivery_status_returned
+        SessionRepository.STATUS_RESCHEDULED -> R.string.delivery_status_rescheduled
+        else -> R.string.delivery_status_pending
+    },
+)
+
+@Composable
+private fun SessionDateDialog(
+    title: String,
+    initialDate: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String, (Result<Unit>) -> Unit) -> Unit,
+) {
+    var dateText by rememberSaveable(initialDate) { mutableStateOf(initialDate) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val genericError = stringResource(R.string.session_error_generic)
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = dateText,
+                    onValueChange = { dateText = it; error = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.session_date_label)) },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                )
+                val currentError = error
+                if (!currentError.isNullOrBlank()) {
+                    Text(
+                        text = currentError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (saving) return@Button
+                    saving = true
+                    error = null
+                    onConfirm(dateText) { result ->
+                        saving = false
+                        result.onFailure { error = it.message ?: genericError }
+                    }
+                },
+                enabled = !saving,
+            ) {
+                if (saving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Text(confirmLabel)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) {
+                Text(stringResource(R.string.session_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun TimeEditDialog(
+    title: String,
+    initialTime: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String, (Result<Unit>) -> Unit) -> Unit,
+) {
+    var timeText by rememberSaveable(initialTime) { mutableStateOf(initialTime) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val genericError = stringResource(R.string.session_error_generic)
+    val invalidTime = stringResource(R.string.incoming_time_invalid)
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = timeText,
+                    onValueChange = { timeText = it; error = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.incoming_time_label)) },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                )
+                val currentError = error
+                if (!currentError.isNullOrBlank()) {
+                    Text(
+                        text = currentError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (saving) return@Button
+                    if (runCatching {
+                            LocalTime.parse(timeText.trim(), TIME_FORMATTER)
+                        }.isFailure
+                    ) {
+                        error = invalidTime
+                        return@Button
+                    }
+                    saving = true
+                    error = null
+                    onConfirm(timeText.trim()) { result ->
+                        saving = false
+                        result.onFailure { error = it.message ?: genericError }
+                    }
+                },
+                enabled = !saving,
+            ) {
+                if (saving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Text(stringResource(R.string.session_save))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) {
+                Text(stringResource(R.string.session_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun AddIncomingDialog(
+    sessionDate: String,
+    customers: List<CustomerEntity>,
+    onDismiss: () -> Unit,
+    onConfirm: (Long, List<PackageAssignment>, (Result<String>) -> Unit) -> Unit,
+) {
+    var timeText by rememberSaveable {
+        mutableStateOf(LocalTime.now().format(TIME_FORMATTER))
+    }
+    var assignments by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val genericError = stringResource(R.string.session_error_generic)
+    val invalidTime = stringResource(R.string.incoming_time_invalid)
+    val needCustomer = stringResource(R.string.session_assignment_need_one)
+
+    Dialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.incoming_new_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onDismiss, enabled = !saving) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.cd_session_close),
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = timeText,
+                    onValueChange = { timeText = it; error = null },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    label = { Text(stringResource(R.string.incoming_time_label)) },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                )
+
+                if (customers.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.incoming_no_customers),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    CustomerAssignmentPicker(
+                        customers = customers,
+                        assignments = assignments,
+                        onAssignmentsChange = { assignments = it; error = null },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    )
+                }
+
+                val currentError = error
+                if (!currentError.isNullOrBlank()) {
+                    Text(
+                        text = currentError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onDismiss, enabled = !saving) {
+                        Text(stringResource(R.string.session_cancel))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (saving) return@Button
+                            val millis = parseSessionDateTime(sessionDate, timeText)
+                            if (millis == null) {
+                                error = invalidTime
+                                return@Button
+                            }
+                            val selected = assignments
+                                .filterValues { it > 0 }
+                                .map { (customerId, packages) ->
+                                    PackageAssignment(customerId = customerId, packages = packages)
+                                }
+                            if (selected.isEmpty()) {
+                                error = needCustomer
+                                return@Button
+                            }
+                            saving = true
+                            error = null
+                            onConfirm(millis, selected) { result ->
+                                saving = false
+                                result.onFailure { error = it.message ?: genericError }
+                            }
+                        },
+                        enabled = !saving,
+                    ) {
+                        if (saving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Text(stringResource(R.string.incoming_add))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddDeliveriesDialog(
+    customers: List<CustomerEntity>,
+    onDismiss: () -> Unit,
+    onConfirm: (List<PackageAssignment>, (Result<List<String>>) -> Unit) -> Unit,
+) {
+    var assignments by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val genericError = stringResource(R.string.session_error_generic)
+    val needCustomer = stringResource(R.string.session_assignment_need_one)
+
+    Dialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.delivery_add_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onDismiss, enabled = !saving) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.cd_session_close),
+                        )
+                    }
+                }
+
+                if (customers.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.incoming_no_customers),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    CustomerAssignmentPicker(
+                        customers = customers,
+                        assignments = assignments,
+                        onAssignmentsChange = { assignments = it; error = null },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    )
+                }
+
+                val currentError = error
+                if (!currentError.isNullOrBlank()) {
+                    Text(
+                        text = currentError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onDismiss, enabled = !saving) {
+                        Text(stringResource(R.string.session_cancel))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (saving) return@Button
+                            val selected = assignments
+                                .filterValues { it > 0 }
+                                .map { (customerId, packages) ->
+                                    PackageAssignment(customerId = customerId, packages = packages)
+                                }
+                            if (selected.isEmpty()) {
+                                error = needCustomer
+                                return@Button
+                            }
+                            saving = true
+                            error = null
+                            onConfirm(selected) { result ->
+                                saving = false
+                                result.onFailure { error = it.message ?: genericError }
+                            }
+                        },
+                        enabled = !saving,
+                    ) {
+                        if (saving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Text(stringResource(R.string.delivery_add))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerAssignmentPicker(
+    customers: List<CustomerEntity>,
+    assignments: Map<String, Int>,
+    onAssignmentsChange: (Map<String, Int>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val filtered = remember(customers, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) {
+            customers
+        } else {
+            customers.filter { customer ->
+                customer.name.lowercase().contains(q) ||
+                    customer.address.lowercase().contains(q) ||
+                    customer.phoneNumber.orEmpty().lowercase().contains(q)
+            }
+        }
+    }
+    val selectedCustomers = assignments.count { it.value > 0 }
+    val selectedPackages = assignments.values.sumOf { it.coerceAtLeast(0) }
+
+    Column(modifier = modifier) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = MaterialTheme.shapes.medium,
+            placeholder = { Text(stringResource(R.string.session_assignment_search_hint)) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = stringResource(R.string.cd_session_search),
+                )
+            },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.cd_session_clear_search),
+                        )
+                    }
+                }
+            },
+        )
+        Text(
+            text = stringResource(
+                R.string.session_assignment_selected,
+                selectedCustomers,
+                selectedPackages,
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        if (filtered.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.session_assignment_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 8.dp),
+            ) {
+                items(filtered, key = { it.id }) { customer ->
+                    val count = assignments[customer.id] ?: 0
+                    CustomerAssignmentRow(
+                        customer = customer,
+                        count = count,
+                        onDecrease = {
+                            val next = assignments.toMutableMap()
+                            if (count <= 1) next.remove(customer.id) else next[customer.id] = count - 1
+                            onAssignmentsChange(next)
+                        },
+                        onIncrease = {
+                            val next = assignments.toMutableMap()
+                            next[customer.id] = count + 1
+                            onAssignmentsChange(next)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerAssignmentRow(
+    customer: CustomerEntity,
+    count: Int,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = customer.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (customer.address.isNotBlank()) {
+                    Text(
+                        text = customer.address,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            PackageStepper(
+                packages = count,
+                min = 0,
+                onChange = { next ->
+                    if (next < count) onDecrease() else onIncrease()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PackageStepper(
+    packages: Int,
+    min: Int,
+    enabled: Boolean = true,
+    onChange: (Int) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        IconButton(
+            onClick = { if (packages > min) onChange(packages - 1) },
+            enabled = enabled && packages > min,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Remove,
+                contentDescription = stringResource(R.string.cd_session_decrease),
+            )
+        }
+        Text(
+            text = packages.toString(),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(28.dp),
+        )
+        IconButton(
+            onClick = { onChange(packages + 1) },
+            enabled = enabled,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Add,
+                contentDescription = stringResource(R.string.cd_session_increase),
+            )
+        }
+    }
+}
+
+private fun formatTime(millis: Long): String =
+    Instant.ofEpochMilli(millis)
+        .atZone(ZoneId.systemDefault())
+        .format(TIME_FORMATTER)
+
+private fun formatSessionDate(date: String, locale: Locale): String {
+    val parsed = runCatching { LocalDate.parse(date) }.getOrNull() ?: return date
+    return parsed.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy", locale))
+}
+
+private fun parseSessionDateTime(date: String, timeText: String): Long? {
+    val time = runCatching { LocalTime.parse(timeText.trim(), TIME_FORMATTER) }.getOrNull()
+        ?: return null
+    val day = runCatching { LocalDate.parse(date) }.getOrNull() ?: return null
+    return day.atTime(time)
+        .atZone(ZoneId.systemDefault())
+        .toInstant()
+        .toEpochMilli()
+}

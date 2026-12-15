@@ -1,0 +1,479 @@
+package com.anfaro.courier.core.data.repository
+
+import com.anfaro.courier.core.data.auth.SessionStore
+import com.anfaro.courier.core.data.sync.MutationPayloads
+import com.anfaro.courier.core.data.sync.OutboxWriter
+import com.anfaro.courier.core.data.util.IdGenerator
+import com.anfaro.courier.core.database.dao.OutboxDao
+import com.anfaro.courier.core.database.dao.SessionDao
+import com.anfaro.courier.core.database.entity.IncomingEntity
+import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
+import com.anfaro.courier.core.database.entity.SessionEntity
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class PackageAssignment(
+    val customerId: String,
+    val packages: Int,
+)
+
+@Singleton
+class SessionRepository @Inject constructor(
+    private val sessionDao: SessionDao,
+    private val outboxDao: OutboxDao,
+    private val outboxWriter: OutboxWriter,
+    private val sessionStore: SessionStore,
+) {
+    fun observeSessions(): Flow<List<SessionEntity>> = sessionDao.observeAll()
+
+    fun observeSession(id: String): Flow<SessionEntity?> = sessionDao.observeById(id)
+
+    fun observeIncomings(sessionId: String): Flow<List<IncomingEntity>> =
+        sessionDao.observeIncomingsForSession(sessionId)
+
+    fun observeDeliveries(sessionId: String): Flow<List<SessionDeliveryEntity>> =
+        sessionDao.observeDeliveriesForSession(sessionId)
+
+    suspend fun getSession(id: String): SessionEntity? = sessionDao.getById(id)
+
+    suspend fun getIncoming(id: String): IncomingEntity? = sessionDao.getIncomingById(id)
+
+    suspend fun getDelivery(id: String): SessionDeliveryEntity? = sessionDao.getDeliveryById(id)
+
+    suspend fun incomingsForSession(sessionId: String): List<IncomingEntity> =
+        sessionDao.incomingsForSession(sessionId)
+
+    suspend fun deliveriesForIncoming(incomingId: String): List<SessionDeliveryEntity> =
+        sessionDao.deliveriesForIncoming(incomingId)
+
+    suspend fun createSession(dateRaw: String): Result<String> {
+        val date = dateRaw.trim()
+        if (!isValidDate(date)) {
+            return Result.failure(IllegalArgumentException("Date must be YYYY-MM-DD"))
+        }
+        val userId = sessionStore.session.value?.user?.id
+            ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val now = System.currentTimeMillis()
+            val entity = SessionEntity(
+                id = IdGenerator.newId(),
+                userId = userId,
+                date = date,
+                totalPackages = "0",
+                deliveredPackages = "0",
+                finalized = false,
+                createdAt = now,
+                updatedAt = now,
+            )
+            sessionDao.upsert(entity)
+            outboxWriter.enqueueUpsert(
+                type = "session.upsert",
+                entityId = entity.id,
+                payload = MutationPayloads.session(entity),
+                baseVersion = null,
+            )
+            Result.success(entity.id)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateSessionDate(id: String, dateRaw: String): Result<Unit> {
+        val date = dateRaw.trim()
+        if (!isValidDate(date)) {
+            return Result.failure(IllegalArgumentException("Date must be YYYY-MM-DD"))
+        }
+        val existing = sessionDao.getById(id)
+            ?: return Result.failure(IllegalStateException("Session not found"))
+        if (!canEdit(existing)) {
+            return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        if (existing.date == date) return Result.success(Unit)
+        return try {
+            val updated = existing.copy(
+                date = date,
+                updatedAt = System.currentTimeMillis(),
+                serverVersion = existing.serverVersion,
+            )
+            sessionDao.upsert(updated)
+            outboxWriter.enqueueUpsert(
+                type = "session.upsert",
+                entityId = updated.id,
+                payload = MutationPayloads.session(updated),
+                baseVersion = existing.serverVersion.takeIf { it > 0 },
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun setFinalized(id: String, finalized: Boolean): Result<Unit> {
+        val existing = sessionDao.getById(id)
+            ?: return Result.failure(IllegalStateException("Session not found"))
+        if (existing.finalized == finalized) return Result.success(Unit)
+        if (existing.finalized && !finalized && !isSuperAdmin()) {
+            return Result.failure(IllegalStateException("Only superadmin can unfinalize"))
+        }
+        if (!existing.finalized && !canEdit(existing)) {
+            return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        return try {
+            val updated = existing.copy(
+                finalized = finalized,
+                updatedAt = System.currentTimeMillis(),
+                serverVersion = existing.serverVersion,
+            )
+            sessionDao.upsert(updated)
+            outboxWriter.enqueueUpsert(
+                type = "session.upsert",
+                entityId = updated.id,
+                payload = MutationPayloads.session(updated),
+                baseVersion = existing.serverVersion.takeIf { it > 0 },
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteSession(id: String): Result<Unit> {
+        val existing = sessionDao.getById(id)
+            ?: return Result.failure(IllegalStateException("Session not found"))
+        if (!canEdit(existing)) {
+            return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        return try {
+            val incomingIds = sessionDao.incomingsForSession(id).map { it.id }
+            val deliveryIds = sessionDao.deliveriesForSession(id).map { it.id }
+            sessionDao.deleteDeliveriesForSession(id)
+            sessionDao.deleteIncomingsForSession(id)
+            sessionDao.deleteById(id)
+            outboxDao.deletePendingForEntities(
+                (listOf(id) + incomingIds + deliveryIds).distinct(),
+            )
+            outboxWriter.enqueue(
+                type = "session.delete",
+                entityId = id,
+                payload = MutationPayloads.deleteById(id),
+                baseVersion = existing.serverVersion.takeIf { it > 0 },
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun addIncoming(
+        sessionId: String,
+        timeMillis: Long,
+        assignments: List<PackageAssignment>,
+    ): Result<String> {
+        if (timeMillis <= 0) {
+            return Result.failure(IllegalArgumentException("Incoming time is required"))
+        }
+        if (assignments.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Add at least one customer"))
+        }
+        if (assignments.any { it.customerId.isBlank() || it.packages < 1 }) {
+            return Result.failure(IllegalArgumentException("Packages must be at least 1"))
+        }
+        val session = sessionDao.getById(sessionId)
+            ?: return Result.failure(IllegalStateException("Session not found"))
+        if (!canEdit(session)) {
+            return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        return try {
+            val now = System.currentTimeMillis()
+            val incomingId = IdGenerator.newId()
+            val totalPackages = assignments.sumOf { it.packages }
+            val incoming = IncomingEntity(
+                id = incomingId,
+                sessionId = sessionId,
+                time = timeMillis,
+                packages = totalPackages.toString(),
+                createdAt = now,
+                serverVersion = 0,
+            )
+            sessionDao.upsertIncoming(incoming)
+            outboxWriter.enqueueUpsert(
+                type = "incoming.upsert",
+                entityId = incomingId,
+                payload = MutationPayloads.incoming(incoming),
+                baseVersion = null,
+            )
+            val deliveries = assignments.map { assignment ->
+                SessionDeliveryEntity(
+                    id = IdGenerator.newId(),
+                    sessionId = sessionId,
+                    incomingId = incomingId,
+                    customerId = assignment.customerId,
+                    packages = assignment.packages.toString(),
+                    status = STATUS_PENDING,
+                    createdAt = now,
+                    serverVersion = 0,
+                )
+            }
+            sessionDao.upsertDeliveries(deliveries)
+            deliveries.forEach { delivery ->
+                outboxWriter.enqueueUpsert(
+                    type = "session_delivery.upsert",
+                    entityId = delivery.id,
+                    payload = MutationPayloads.sessionDelivery(delivery),
+                    baseVersion = null,
+                )
+            }
+            recalcSessionTotals(sessionId)
+            Result.success(incomingId)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateIncomingTime(id: String, timeMillis: Long): Result<Unit> {
+        if (timeMillis <= 0) {
+            return Result.failure(IllegalArgumentException("Incoming time is required"))
+        }
+        val existing = sessionDao.getIncomingById(id)
+            ?: return Result.failure(IllegalStateException("Incoming not found"))
+        val session = sessionDao.getById(existing.sessionId)
+            ?: return Result.failure(IllegalStateException("Session not found"))
+        if (!canEdit(session)) {
+            return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        if (existing.time == timeMillis) return Result.success(Unit)
+        return try {
+            val updated = existing.copy(time = timeMillis)
+            sessionDao.upsertIncoming(updated)
+            outboxWriter.enqueueUpsert(
+                type = "incoming.upsert",
+                entityId = updated.id,
+                payload = MutationPayloads.incoming(updated),
+                baseVersion = existing.serverVersion.takeIf { it > 0 },
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteIncoming(id: String): Result<Unit> {
+        val existing = sessionDao.getIncomingById(id)
+            ?: return Result.failure(IllegalStateException("Incoming not found"))
+        val session = sessionDao.getById(existing.sessionId)
+            ?: return Result.failure(IllegalStateException("Session not found"))
+        if (!canEdit(session)) {
+            return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        return try {
+            val deliveryIds = sessionDao.deliveriesForIncoming(id).map { it.id }
+            sessionDao.deleteDeliveriesForIncoming(id)
+            sessionDao.deleteIncomingById(id)
+            outboxDao.deletePendingForEntities((listOf(id) + deliveryIds).distinct())
+            outboxWriter.enqueue(
+                type = "incoming.delete",
+                entityId = id,
+                payload = MutationPayloads.deleteById(id),
+                baseVersion = existing.serverVersion.takeIf { it > 0 },
+            )
+            recalcSessionTotals(existing.sessionId)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun addDeliveries(
+        incomingId: String,
+        assignments: List<PackageAssignment>,
+    ): Result<List<String>> {
+        if (assignments.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Add at least one customer"))
+        }
+        if (assignments.any { it.customerId.isBlank() || it.packages < 1 }) {
+            return Result.failure(IllegalArgumentException("Packages must be at least 1"))
+        }
+        val incoming = sessionDao.getIncomingById(incomingId)
+            ?: return Result.failure(IllegalStateException("Incoming not found"))
+        val session = sessionDao.getById(incoming.sessionId)
+            ?: return Result.failure(IllegalStateException("Session not found"))
+        if (!canEdit(session)) {
+            return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        return try {
+            val now = System.currentTimeMillis()
+            val deliveries = assignments.map { assignment ->
+                SessionDeliveryEntity(
+                    id = IdGenerator.newId(),
+                    sessionId = incoming.sessionId,
+                    incomingId = incomingId,
+                    customerId = assignment.customerId,
+                    packages = assignment.packages.toString(),
+                    status = STATUS_PENDING,
+                    createdAt = now,
+                    serverVersion = 0,
+                )
+            }
+            sessionDao.upsertDeliveries(deliveries)
+            deliveries.forEach { delivery ->
+                outboxWriter.enqueueUpsert(
+                    type = "session_delivery.upsert",
+                    entityId = delivery.id,
+                    payload = MutationPayloads.sessionDelivery(delivery),
+                    baseVersion = null,
+                )
+            }
+            syncIncomingPackages(incoming)
+            recalcSessionTotals(incoming.sessionId)
+            Result.success(deliveries.map { it.id })
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateDelivery(
+        id: String,
+        status: String,
+        packages: Int,
+    ): Result<Unit> {
+        if (status !in ALLOWED_STATUSES) {
+            return Result.failure(IllegalArgumentException("Invalid delivery status"))
+        }
+        if (packages < 1) {
+            return Result.failure(IllegalArgumentException("Packages must be at least 1"))
+        }
+        val existing = sessionDao.getDeliveryById(id)
+            ?: return Result.failure(IllegalStateException("Delivery not found"))
+        val session = sessionDao.getById(existing.sessionId)
+            ?: return Result.failure(IllegalStateException("Session not found"))
+        if (!canEdit(session)) {
+            return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        val packagesText = packages.toString()
+        if (existing.status == status && existing.packages == packagesText) {
+            return Result.success(Unit)
+        }
+        return try {
+            val updated = existing.copy(status = status, packages = packagesText)
+            sessionDao.upsertDelivery(updated)
+            outboxWriter.enqueueUpsert(
+                type = "session_delivery.upsert",
+                entityId = updated.id,
+                payload = MutationPayloads.sessionDelivery(updated),
+                baseVersion = existing.serverVersion.takeIf { it > 0 },
+            )
+            val incoming = sessionDao.getIncomingById(existing.incomingId)
+            if (incoming != null) {
+                syncIncomingPackages(incoming)
+            }
+            recalcSessionTotals(existing.sessionId)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteDelivery(id: String): Result<Unit> {
+        val existing = sessionDao.getDeliveryById(id)
+            ?: return Result.failure(IllegalStateException("Delivery not found"))
+        val session = sessionDao.getById(existing.sessionId)
+            ?: return Result.failure(IllegalStateException("Session not found"))
+        if (!canEdit(session)) {
+            return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        return try {
+            val incoming = sessionDao.getIncomingById(existing.incomingId)
+            sessionDao.deleteDeliveryById(id)
+            outboxDao.deletePendingForEntities(listOf(id))
+            outboxWriter.enqueue(
+                type = "session_delivery.delete",
+                entityId = id,
+                payload = MutationPayloads.deleteById(id),
+                baseVersion = existing.serverVersion.takeIf { it > 0 },
+            )
+            recalcSessionTotals(existing.sessionId)
+            if (incoming != null) {
+                val remainingPackages = sessionDao.deliveriesForIncoming(incoming.id)
+                    .sumOf { it.packages.toIntOrNull() ?: 0 }
+                val updatedIncoming = incoming.copy(packages = remainingPackages.toString())
+                sessionDao.upsertIncoming(updatedIncoming)
+                // The server decrements incoming packages when it processes a
+                // synced delivery delete and bumps the incoming version. Drop
+                // any older pending incoming edit and append this compensating
+                // full upsert after the delete, without baseVersion, so it
+                // cannot conflict with that server-side version bump.
+                outboxDao.deletePendingForEntity(incoming.id)
+                outboxWriter.enqueue(
+                    type = "incoming.upsert",
+                    entityId = incoming.id,
+                    payload = MutationPayloads.incoming(updatedIncoming),
+                    baseVersion = null,
+                )
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun syncIncomingPackages(incoming: IncomingEntity) {
+        val total = sessionDao.deliveriesForIncoming(incoming.id)
+            .sumOf { it.packages.toIntOrNull() ?: 0 }
+        val packagesText = total.toString()
+        if (incoming.packages == packagesText) return
+        val updated = incoming.copy(packages = packagesText)
+        sessionDao.upsertIncoming(updated)
+        outboxWriter.enqueueUpsert(
+            type = "incoming.upsert",
+            entityId = updated.id,
+            payload = MutationPayloads.incoming(updated),
+            baseVersion = incoming.serverVersion.takeIf { it > 0 },
+        )
+    }
+
+    private suspend fun recalcSessionTotals(sessionId: String) {
+        val session = sessionDao.getById(sessionId) ?: return
+        val deliveries = sessionDao.deliveriesForSession(sessionId)
+        val total = deliveries.sumOf { it.packages.toIntOrNull() ?: 0 }
+        val delivered = deliveries
+            .filter { it.status == STATUS_DELIVERED }
+            .sumOf { it.packages.toIntOrNull() ?: 0 }
+        val totalText = total.toString()
+        val deliveredText = delivered.toString()
+        if (session.totalPackages != totalText || session.deliveredPackages != deliveredText) {
+            sessionDao.upsert(
+                session.copy(
+                    totalPackages = totalText,
+                    deliveredPackages = deliveredText,
+                ),
+            )
+        }
+    }
+
+    private fun canEdit(session: SessionEntity): Boolean =
+        !session.finalized || isSuperAdmin()
+
+    private fun isSuperAdmin(): Boolean =
+        sessionStore.session.value?.user?.role == "superadmin"
+
+    private fun isValidDate(date: String): Boolean {
+        if (!DATE_REGEX.matches(date)) return false
+        return runCatching { LocalDate.parse(date) }.isSuccess
+    }
+
+    companion object {
+        const val STATUS_PENDING = "pending"
+        const val STATUS_DELIVERED = "delivered"
+        const val STATUS_RETURNED = "returned"
+        const val STATUS_RESCHEDULED = "rescheduled"
+        val ALLOWED_STATUSES = setOf(
+            STATUS_PENDING,
+            STATUS_DELIVERED,
+            STATUS_RETURNED,
+            STATUS_RESCHEDULED,
+        )
+        private val DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+    }
+}

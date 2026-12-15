@@ -93,6 +93,7 @@ dependencies {
     implementation(project(":feature:home"))
     implementation(project(":feature:customers"))
     implementation(project(":feature:clusters"))
+    implementation(project(":feature:sessions"))
     implementation(project(":feature:settings"))
 
     implementation(platform(libs.compose.bom))

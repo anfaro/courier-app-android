@@ -57,7 +57,7 @@ class SettingsRepository @Inject constructor(
                 targetSystem = finalEntity.targetSystem,
                 getGeocode = finalEntity.getGeocode,
             )
-            outboxWriter.enqueue(
+            outboxWriter.enqueueUpsert(
                 type = "profile.upsert",
                 entityId = finalEntity.id,
                 payload = MutationPayloads.profile(

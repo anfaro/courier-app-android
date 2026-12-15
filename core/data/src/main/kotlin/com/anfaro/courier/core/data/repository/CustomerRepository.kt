@@ -69,7 +69,7 @@ class CustomerRepository @Inject constructor(
             )
             customerDao.upsert(finalEntity)
             replaceLinks(finalEntity.id, clusterIds)
-            outboxWriter.enqueue(
+            outboxWriter.enqueueUpsert(
                 type = "customer.upsert",
                 entityId = finalEntity.id,
                 payload = MutationPayloads.customer(finalEntity, clusterIds),
@@ -101,7 +101,7 @@ class CustomerRepository @Inject constructor(
             customerDao.deleteById(id)
             clusterDao.deleteLinksForCustomer(id)
             visitDao.deleteForCustomer(id)
-            outboxDao.deletePendingForEntity(id)
+            outboxDao.deletePendingForEntities(listOf(id))
             outboxWriter.enqueue(
                 type = "customer.delete",
                 entityId = id,
