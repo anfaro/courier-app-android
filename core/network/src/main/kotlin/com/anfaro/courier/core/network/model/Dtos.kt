@@ -141,3 +141,9 @@ data class OsrmRouteDto(
 data class OsrmGeometryDto(
     val coordinates: List<List<Double>> = emptyList(),
 )
+
+@Serializable
+data class UploadResponse(
+    val message: String? = null,
+    val url: String? = null,
+)

@@ -28,6 +28,7 @@
     <string name="cd_customer_close">Tutup</string>
 
     <string name="customer_visit_history">Riwayat Kunjungan</string>
+    <string name="customer_house_photos">Foto Rumah</string>
     <string name="customer_check_in">Check In</string>
     <string name="customer_check_out">Check Out</string>
     <string name="customer_visit_recorded">Kunjungan tercatat!</string>

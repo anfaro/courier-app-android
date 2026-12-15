@@ -8,6 +8,8 @@
     <string name="nav_settings">Pengaturan</string>
     <string name="cd_logout">Keluar</string>
     <string name="cd_open_map">Buka perencana rute</string>
+    <string name="cd_open_gallery">Buka galeri rumah</string>
+    <string name="nav_gallery">Galeri Rumah</string>
     <string name="cd_map_back">Kembali</string>
     <string name="nav_map">Perencana Rute</string>
     <string name="placeholder_sessions_title">Sesi pengiriman</string>

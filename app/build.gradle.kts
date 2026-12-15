@@ -96,6 +96,7 @@ dependencies {
     implementation(project(":feature:sessions"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:map"))
+    implementation(project(":feature:gallery"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

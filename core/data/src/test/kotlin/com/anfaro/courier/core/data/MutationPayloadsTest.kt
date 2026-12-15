@@ -1,6 +1,8 @@
 package com.anfaro.courier.core.data
 
 import com.anfaro.courier.core.data.sync.MutationPayloads
+import com.anfaro.courier.core.data.sync.housePhotoUrls
+import com.anfaro.courier.core.data.sync.sanitizePhotoUrls
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.CustomerVisitEntity
@@ -44,6 +46,60 @@ class MutationPayloadsTest {
         assertNull(payload["accessInfo"]?.let { if (it is JsonNull) null else it.jsonPrimitive?.contentOrNull })
         val clusterIds = payload["clusterIds"]!!.jsonArray.map { it.jsonPrimitive.content }
         assertEquals(listOf("CLUS001", "CLUS002"), clusterIds)
+        assertTrue(payload["housePictureUrl"] is JsonNull)
+        assertEquals(emptyList<String>(), payload["housePictures"]!!.jsonArray.map { it.jsonPrimitive.content })
+    }
+
+    @Test
+    fun `customer payload includes house pictures and primary url fallback`() {
+        val withPhotos = MutationPayloads.customer(
+            entity = CustomerEntity(
+                id = "CUST001",
+                name = "Ani",
+                address = "Street 1",
+                housePictureUrl = null,
+                housePicturesJson = "[\"https://cdn.example.com/a.webp\",\"https://cdn.example.com/b.webp\"]",
+            ),
+            clusterIds = emptyList(),
+        )
+        assertEquals(
+            "https://cdn.example.com/a.webp",
+            withPhotos["housePictureUrl"]?.jsonPrimitive?.contentOrNull,
+        )
+        assertEquals(
+            listOf("https://cdn.example.com/a.webp", "https://cdn.example.com/b.webp"),
+            withPhotos["housePictures"]!!.jsonArray.map { it.jsonPrimitive.content },
+        )
+
+        val primaryOnly = CustomerEntity(
+            id = "CUST002",
+            name = "Budi",
+            address = "Street 2",
+            housePictureUrl = "https://cdn.example.com/only.webp",
+            housePicturesJson = null,
+        )
+        assertEquals(listOf("https://cdn.example.com/only.webp"), housePhotoUrls(primaryOnly))
+        assertEquals(
+            listOf("https://cdn.example.com/only.webp"),
+            MutationPayloads.customer(primaryOnly, emptyList())["housePictures"]!!
+                .jsonArray.map { it.jsonPrimitive.content },
+        )
+    }
+
+    @Test
+    fun `sanitizePhotoUrls keeps http urls trimmed and distinct`() {
+        assertEquals(
+            listOf("https://cdn.example.com/a.webp", "http://cdn.example.com/b.webp"),
+            sanitizePhotoUrls(
+                listOf(
+                    " https://cdn.example.com/a.webp ",
+                    "",
+                    "ftp://cdn.example.com/x.webp",
+                    "https://cdn.example.com/a.webp",
+                    "http://cdn.example.com/b.webp",
+                ),
+            ),
+        )
     }
 
     @Test

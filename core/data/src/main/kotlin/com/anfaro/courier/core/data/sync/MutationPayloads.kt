@@ -7,6 +7,7 @@ import com.anfaro.courier.core.database.entity.IncomingEntity
 import com.anfaro.courier.core.database.entity.SavedRouteEntity
 import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -20,14 +21,63 @@ private fun JsonObjectBuilder.putNullable(key: String, value: String?) {
     if (value == null) put(key, JsonNull) else put(key, value)
 }
 
+/**
+ * Parses a customer's house photo URLs from its stored JSON array, falling
+ * back to the primary URL when the array is missing/empty. Mirrors the
+ * backend `parseHousePictures` helper.
+ */
+fun housePhotoUrls(entity: CustomerEntity): List<String> {
+    val raw = entity.housePicturesJson
+    if (!raw.isNullOrBlank()) {
+        val parsed = runCatching {
+            Json.parseToJsonElement(raw) as? JsonArray
+        }.getOrNull()
+        val urls = parsed?.mapNotNull { element ->
+            (element as? JsonPrimitive)
+                ?.takeIf { it.isString }
+                ?.content
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        }.orEmpty()
+        if (urls.isNotEmpty()) return urls
+    }
+    val primary = entity.housePictureUrl?.trim()?.takeIf { it.isNotEmpty() }
+    return if (primary != null) listOf(primary) else emptyList()
+}
+
+/** Keeps only http(s) URLs, trims, and de-duplicates preserving order (backend parity). */
+fun sanitizePhotoUrls(urls: List<String>): List<String> {
+    val seen = LinkedHashSet<String>()
+    for (url in urls) {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) continue
+        if (!trimmed.startsWith("http://", ignoreCase = true) &&
+            !trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            continue
+        }
+        seen.add(trimmed)
+    }
+    return seen.toList()
+}
+
+fun housePhotoUrlsJson(urls: List<String>): String? =
+    if (urls.isEmpty()) null else JsonArray(urls.map { JsonPrimitive(it) }).toString()
+
 object MutationPayloads {
     fun customer(entity: CustomerEntity, clusterIds: List<String>): JsonObject = buildJsonObject {
+        val photos = housePhotoUrls(entity)
         put("id", entity.id)
         put("name", entity.name)
         putNullable("phoneNumber", entity.phoneNumber)
         put("address", entity.address)
         putNullable("latitude", entity.latitude)
         putNullable("longitude", entity.longitude)
+        putNullable("housePictureUrl", entity.housePictureUrl ?: photos.firstOrNull())
+        put(
+            "housePictures",
+            JsonArray(photos.map { JsonPrimitive(it) }),
+        )
         putNullable("landmark", entity.landmark)
         putNullable("accessInfo", entity.accessInfo)
         putNullable("notes", entity.notes)

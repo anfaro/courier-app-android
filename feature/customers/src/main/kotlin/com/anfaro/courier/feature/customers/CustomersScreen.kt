@@ -73,12 +73,23 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun CustomersRoute(viewModel: CustomersViewModel = hiltViewModel()) {
+fun CustomersRoute(
+    openCustomerId: String? = null,
+    onOpenCustomerConsumed: () -> Unit = {},
+    viewModel: CustomersViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val editor by viewModel.editorState.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val visits by viewModel.visits.collectAsStateWithLifecycle()
     val activeVisit by viewModel.activeVisit.collectAsStateWithLifecycle()
+
+    LaunchedEffect(openCustomerId) {
+        if (!openCustomerId.isNullOrBlank()) {
+            viewModel.openCustomer(openCustomerId)
+            onOpenCustomerConsumed()
+        }
+    }
 
     CustomersScreen(
         state = state,
@@ -457,6 +468,38 @@ private fun CustomerEditorDialog(
                                         onClick = { onToggleCluster(cluster.id) },
                                         label = { Text(cluster.name) },
                                     )
+                                }
+                            }
+                        }
+
+                        val existingCustomer = state.existing
+                        if (existingCustomer != null) {
+                            val photos = com.anfaro.courier.core.data.sync.housePhotoUrls(existingCustomer)
+                                .filter { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
+                            if (photos.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = stringResource(R.string.customer_house_photos),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    photos.take(12).forEach { url ->
+                                        Surface(
+                                            modifier = Modifier.size(72.dp),
+                                            shape = MaterialTheme.shapes.medium,
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                        ) {
+                                            coil3.compose.AsyncImage(
+                                                model = url,
+                                                contentDescription = null,
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

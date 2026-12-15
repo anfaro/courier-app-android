@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -41,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.feature.auth.LoginRoute
 import com.anfaro.courier.feature.clusters.ClustersRoute
 import com.anfaro.courier.feature.customers.CustomersRoute
+import com.anfaro.courier.feature.gallery.GalleryRoute
 import com.anfaro.courier.feature.home.HomeRoute
 import com.anfaro.courier.feature.map.MapRoute
 import com.anfaro.courier.feature.sessions.SessionsRoute
@@ -75,10 +77,15 @@ private fun MainScaffold(onLogout: () -> Unit) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.Home) }
     var showMap by rememberSaveable { mutableStateOf(false) }
     var pendingMapCustomerIds by remember { mutableStateOf<List<String>?>(null) }
+    var showGallery by rememberSaveable { mutableStateOf(false) }
+    var pendingGalleryCustomerId by remember { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = showMap) {
         showMap = false
         pendingMapCustomerIds = null
+    }
+    BackHandler(enabled = showGallery) {
+        showGallery = false
     }
 
     Scaffold(
@@ -89,6 +96,7 @@ private fun MainScaffold(onLogout: () -> Unit) {
                     Text(
                         text = when {
                             showMap -> stringResource(R.string.nav_map)
+                            showGallery -> stringResource(R.string.nav_gallery)
                             selectedTab == MainTab.Home -> stringResource(R.string.app_name)
                             else -> stringResource(selectedTab.labelRes)
                         },
@@ -96,10 +104,11 @@ private fun MainScaffold(onLogout: () -> Unit) {
                     )
                 },
                 navigationIcon = {
-                    if (showMap) {
+                    if (showMap || showGallery) {
                         IconButton(
                             onClick = {
                                 showMap = false
+                                showGallery = false
                                 pendingMapCustomerIds = null
                             },
                         ) {
@@ -111,7 +120,7 @@ private fun MainScaffold(onLogout: () -> Unit) {
                     }
                 },
                 actions = {
-                    if (!showMap) {
+                    if (!showMap && !showGallery) {
                         IconButton(
                             onClick = {
                                 pendingMapCustomerIds = null
@@ -121,6 +130,14 @@ private fun MainScaffold(onLogout: () -> Unit) {
                             Icon(
                                 imageVector = Icons.Outlined.Map,
                                 contentDescription = stringResource(R.string.cd_open_map),
+                            )
+                        }
+                        IconButton(
+                            onClick = { showGallery = true },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PhotoLibrary,
+                                contentDescription = stringResource(R.string.cd_open_gallery),
                             )
                         }
                     }
@@ -137,7 +154,7 @@ private fun MainScaffold(onLogout: () -> Unit) {
             )
         },
         bottomBar = {
-            if (!showMap) {
+            if (!showMap && !showGallery) {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
                 tonalElevation = 4.dp,
@@ -177,10 +194,22 @@ private fun MainScaffold(onLogout: () -> Unit) {
                     preselectedCustomerIds = pendingMapCustomerIds,
                     modifier = Modifier.fillMaxSize(),
                 )
+            } else if (showGallery) {
+                GalleryRoute(
+                    onOpenCustomerProfile = { customerId ->
+                        pendingGalleryCustomerId = customerId
+                        showGallery = false
+                        selectedTab = MainTab.Customers
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
             } else {
                 when (selectedTab) {
                     MainTab.Home -> HomeRoute()
-                    MainTab.Customers -> CustomersRoute()
+                    MainTab.Customers -> CustomersRoute(
+                        openCustomerId = pendingGalleryCustomerId,
+                        onOpenCustomerConsumed = { pendingGalleryCustomerId = null },
+                    )
                     MainTab.Sessions -> SessionsRoute(
                         onOpenMap = { customerIds ->
                             pendingMapCustomerIds = customerIds
