@@ -1,6 +1,7 @@
 package com.anfaro.courier.feature.map
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -1148,6 +1149,9 @@ private fun Context.hasLocationPermission(): Boolean {
     return fine || coarse
 }
 
+// Permission is verified via hasLocationPermission() (ContextCompat.checkSelfPermission)
+// before any LocationManager call below; lint does not trace the helper.
+@SuppressLint("MissingPermission")
 private fun fetchCurrentLocation(
     context: Context,
     onFound: (RouteCoordinate) -> Unit,
