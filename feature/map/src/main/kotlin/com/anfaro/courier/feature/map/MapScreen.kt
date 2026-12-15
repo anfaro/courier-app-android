@@ -1129,7 +1129,10 @@ private fun fitCamera(map: MapLibreMap, points: List<RouteCoordinate>) {
         minLng -= 0.01
         maxLng += 0.01
     }
-    val bounds = LatLngBounds(maxLat, maxLng, minLat, minLng)
+    val bounds = LatLngBounds.Builder()
+        .include(LatLng(maxLat, maxLng))
+        .include(LatLng(minLat, minLng))
+        .build()
     map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 64))
 }
 
