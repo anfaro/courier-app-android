@@ -23,7 +23,11 @@ val hasReleaseKeystore = !keystorePath.isNullOrBlank() && file(keystorePath).exi
 
 android {
     namespace = "com.anfaro.courier"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.anfaro.courier"
