@@ -366,13 +366,16 @@ class AdminViewModel @Inject constructor(
     }
 
     fun prepareRestore(bytes: ByteArray) {
-        adminRepository.prepareRestore(bytes)
-            .onSuccess { preview ->
-                _state.update { it.copy(restorePreview = preview) }
+        viewModelScope.launch {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                adminRepository.prepareRestore(bytes)
             }
-            .onFailure { error ->
+            result.onSuccess { preview ->
+                _state.update { it.copy(restorePreview = preview) }
+            }.onFailure { error ->
                 _state.update { it.copy(message = error.message ?: "Invalid backup file") }
             }
+        }
     }
 
     fun dismissRestorePreview() {

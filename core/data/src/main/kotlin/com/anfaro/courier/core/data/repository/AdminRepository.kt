@@ -25,7 +25,7 @@ data class RestorePreview(
 }
 
 /** Parses CSV text with quoted-field support; returns rows of fields. */
-internal fun parseCsv(text: String): List<List<String>> {
+fun parseCsv(text: String): List<List<String>> {
     val rows = mutableListOf<List<String>>()
     var row = mutableListOf<String>()
     val field = StringBuilder()
@@ -69,7 +69,7 @@ internal fun parseCsv(text: String): List<List<String>> {
 }
 
 /** Converts CSV text (header row first) into JSON objects for bulk customer import. */
-internal fun customersCsvToRows(text: String): Result<List<JsonObject>> {
+fun customersCsvToRows(text: String): Result<List<JsonObject>> {
     val rows = runCatching { parseCsv(text) }.getOrElse { return Result.failure(it) }
     if (rows.size < 2) {
         return Result.failure(IllegalArgumentException("CSV needs a header row and at least one data row"))
@@ -94,7 +94,7 @@ internal fun customersCsvToRows(text: String): Result<List<JsonObject>> {
 }
 
 /** Serializes JSON rows to CSV with proper quoting. Nulls become empty fields. */
-internal fun rowsToCsv(rows: List<JsonObject>): String {
+fun rowsToCsv(rows: List<JsonObject>): String {
     if (rows.isEmpty()) return ""
     val headers = rows.first().keys.toList()
     val lines = mutableListOf(headers.joinToString(",") { csvField(it) })
@@ -122,7 +122,7 @@ private fun csvField(value: String): String =
     }
 
 /** Decompresses gzip backup bytes when needed and extracts the `.data` object. */
-internal fun inspectBackupBytes(bytes: ByteArray): Result<RestorePreview> {
+fun inspectBackupBytes(bytes: ByteArray): Result<RestorePreview> {
     return try {
         val isGzip = bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
         val text = if (isGzip) {
