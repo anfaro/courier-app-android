@@ -9,6 +9,8 @@
     <string name="cd_logout">Log out</string>
     <string name="cd_open_map">Open route planner</string>
     <string name="cd_open_gallery">Open house gallery</string>
+    <string name="cd_open_admin">Open admin hub</string>
+    <string name="nav_admin">Admin Hub</string>
     <string name="nav_gallery">House Gallery</string>
     <string name="cd_map_back">Back</string>
     <string name="nav_map">Route Planner</string>

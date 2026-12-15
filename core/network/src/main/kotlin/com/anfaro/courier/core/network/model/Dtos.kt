@@ -147,3 +147,176 @@ data class UploadResponse(
     val message: String? = null,
     val url: String? = null,
 )
+
+@Serializable
+data class AdminMessageResponse(
+    val message: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class HealthStatDto(
+    val label: String = "",
+    val value: Long = 0,
+    val icon: String? = null,
+)
+
+@Serializable
+data class HealthResponse(
+    val stats: List<HealthStatDto> = emptyList(),
+)
+
+@Serializable
+data class AdminUserDto(
+    val id: String,
+    val name: String = "",
+    val email: String = "",
+    val role: String = "courier",
+    val isActive: Boolean? = null,
+)
+
+@Serializable
+data class AdminUsersResponse(
+    val users: List<AdminUserDto> = emptyList(),
+)
+
+@Serializable
+data class UserPerformanceUserDto(
+    val id: String = "",
+    val name: String = "",
+    val email: String = "",
+    val role: String = "courier",
+    val rate: Int? = null,
+)
+
+@Serializable
+data class UserPerformanceDeliveryDto(
+    val totalSessions: Int = 0,
+    val totalAssigned: Int = 0,
+    val totalDelivered: Int = 0,
+    val deliveryRate: Double = 0.0,
+)
+
+@Serializable
+data class DailyBreakdownDto(
+    val date: String = "",
+    val delivered: Int = 0,
+    val earnings: Long = 0,
+)
+
+@Serializable
+data class UserPerformanceEarningsDto(
+    val totalEarnings: Long = 0,
+    val ratePerPackage: Int = 0,
+    val cutoffStart: String? = null,
+    val cutoffEnd: String? = null,
+    val dailyBreakdown: List<DailyBreakdownDto> = emptyList(),
+)
+
+@Serializable
+data class RecentVisitDto(
+    val id: String = "",
+    val customerName: String? = null,
+    val visitedAt: String? = null,
+    val checkedOutAt: String? = null,
+)
+
+@Serializable
+data class UserPerformanceVisitsDto(
+    val totalVisits: Int = 0,
+    val recentVisits: List<RecentVisitDto> = emptyList(),
+)
+
+@Serializable
+data class RecentSessionDto(
+    val id: String = "",
+    val date: String = "",
+    val totalPackages: Int = 0,
+    val deliveredPackages: Int = 0,
+    val finalized: Boolean = false,
+)
+
+@Serializable
+data class UserPerformanceResponse(
+    val user: UserPerformanceUserDto = UserPerformanceUserDto(),
+    val delivery: UserPerformanceDeliveryDto = UserPerformanceDeliveryDto(),
+    val earnings: UserPerformanceEarningsDto = UserPerformanceEarningsDto(),
+    val visits: UserPerformanceVisitsDto = UserPerformanceVisitsDto(),
+    val recentSessions: List<RecentSessionDto> = emptyList(),
+)
+
+@Serializable
+data class DatabaseTableStatDto(
+    val table_name: String = "",
+    val row_count: Long = 0,
+)
+
+@Serializable
+data class DatabaseStatsResponse(
+    val tables: List<DatabaseTableStatDto> = emptyList(),
+    val totalRows: Long = 0,
+)
+
+@Serializable
+data class LogStatsBucketDto(
+    val today: Int = 0,
+    val week: Int = 0,
+    val total: Int = 0,
+)
+
+@Serializable
+data class LogStatsResponse(
+    val activity: LogStatsBucketDto = LogStatsBucketDto(),
+    val errors: LogStatsBucketDto = LogStatsBucketDto(),
+    val access: LogStatsBucketDto = LogStatsBucketDto(),
+)
+
+@Serializable
+data class AdminLogEntryDto(
+    val timestamp: String? = null,
+    val createdAt: String? = null,
+    val level: String? = null,
+    val category: String? = null,
+    val message: String? = null,
+    val action: String? = null,
+    val userName: String? = null,
+    val details: String? = null,
+)
+
+@Serializable
+data class AdminLogsResponse(
+    val logs: List<AdminLogEntryDto> = emptyList(),
+    val hasMore: Boolean = false,
+    val page: Int = 0,
+    val pageSize: Int = 50,
+    val total: Int = 0,
+)
+
+@Serializable
+data class MaintenanceRequest(
+    val action: String,
+    val table: String? = null,
+)
+
+@Serializable
+data class BulkImportResponse(
+    val message: String? = null,
+    val customers: List<JsonObject> = emptyList(),
+)
+
+@Serializable
+data class ExportRowsResponse(
+    val customers: List<JsonObject> = emptyList(),
+    val clusters: List<JsonObject> = emptyList(),
+)
+
+@Serializable
+data class RestoreRequest(
+    val data: JsonObject,
+    val truncate: Boolean = false,
+)
+
+@Serializable
+data class WipeRequest(
+    val confirmCode: String,
+)

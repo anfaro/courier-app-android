@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anfaro.courier.feature.admin.AdminRoute
 import com.anfaro.courier.feature.auth.LoginRoute
 import com.anfaro.courier.feature.clusters.ClustersRoute
 import com.anfaro.courier.feature.customers.CustomersRoute
@@ -64,7 +66,10 @@ fun CourierRoot(viewModel: AppViewModel = hiltViewModel()) {
     val session by viewModel.session.collectAsStateWithLifecycle()
     Crossfade(targetState = session != null, label = "auth-state") { loggedIn ->
         if (loggedIn) {
-            MainScaffold(onLogout = viewModel::logout)
+            MainScaffold(
+                onLogout = viewModel::logout,
+                isSuperAdmin = session?.user?.role == "superadmin",
+            )
         } else {
             LoginRoute()
         }
@@ -73,12 +78,16 @@ fun CourierRoot(viewModel: AppViewModel = hiltViewModel()) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainScaffold(onLogout: () -> Unit) {
+private fun MainScaffold(
+    onLogout: () -> Unit,
+    isSuperAdmin: Boolean,
+) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.Home) }
     var showMap by rememberSaveable { mutableStateOf(false) }
     var pendingMapCustomerIds by remember { mutableStateOf<List<String>?>(null) }
     var showGallery by rememberSaveable { mutableStateOf(false) }
     var pendingGalleryCustomerId by remember { mutableStateOf<String?>(null) }
+    var showAdmin by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = showMap) {
         showMap = false
@@ -86,6 +95,9 @@ private fun MainScaffold(onLogout: () -> Unit) {
     }
     BackHandler(enabled = showGallery) {
         showGallery = false
+    }
+    BackHandler(enabled = showAdmin) {
+        showAdmin = false
     }
 
     Scaffold(
@@ -97,6 +109,7 @@ private fun MainScaffold(onLogout: () -> Unit) {
                         text = when {
                             showMap -> stringResource(R.string.nav_map)
                             showGallery -> stringResource(R.string.nav_gallery)
+                            showAdmin -> stringResource(R.string.nav_admin)
                             selectedTab == MainTab.Home -> stringResource(R.string.app_name)
                             else -> stringResource(selectedTab.labelRes)
                         },
@@ -104,11 +117,12 @@ private fun MainScaffold(onLogout: () -> Unit) {
                     )
                 },
                 navigationIcon = {
-                    if (showMap || showGallery) {
+                    if (showMap || showGallery || showAdmin) {
                         IconButton(
                             onClick = {
                                 showMap = false
                                 showGallery = false
+                                showAdmin = false
                                 pendingMapCustomerIds = null
                             },
                         ) {
@@ -120,7 +134,7 @@ private fun MainScaffold(onLogout: () -> Unit) {
                     }
                 },
                 actions = {
-                    if (!showMap && !showGallery) {
+                    if (!showMap && !showGallery && !showAdmin) {
                         IconButton(
                             onClick = {
                                 pendingMapCustomerIds = null
@@ -140,6 +154,16 @@ private fun MainScaffold(onLogout: () -> Unit) {
                                 contentDescription = stringResource(R.string.cd_open_gallery),
                             )
                         }
+                        if (isSuperAdmin) {
+                            IconButton(
+                                onClick = { showAdmin = true },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AdminPanelSettings,
+                                    contentDescription = stringResource(R.string.cd_open_admin),
+                                )
+                            }
+                        }
                     }
                     IconButton(onClick = onLogout) {
                         Icon(
@@ -154,7 +178,7 @@ private fun MainScaffold(onLogout: () -> Unit) {
             )
         },
         bottomBar = {
-            if (!showMap && !showGallery) {
+            if (!showMap && !showGallery && !showAdmin) {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
                 tonalElevation = 4.dp,
@@ -203,6 +227,8 @@ private fun MainScaffold(onLogout: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
+            } else if (showAdmin) {
+                AdminRoute(modifier = Modifier.fillMaxSize())
             } else {
                 when (selectedTab) {
                     MainTab.Home -> HomeRoute()
