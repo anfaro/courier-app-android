@@ -37,8 +37,8 @@ class MediaApi @Inject constructor(
                     key = "file",
                     value = bytes,
                     headers = headersOf(
-                        HttpHeaders.ContentType to contentType,
-                        HttpHeaders.ContentDisposition to "filename=\"$filename\"",
+                        HttpHeaders.ContentType to listOf(contentType),
+                        HttpHeaders.ContentDisposition to listOf("filename=\"$filename\""),
                     ),
                 )
             },
