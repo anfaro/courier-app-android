@@ -57,7 +57,10 @@ fun parseCsv(text: String): List<List<String>> {
             when (c) {
                 '"' -> if (field.isEmpty()) inQuotes = true else field.append(c)
                 ',' -> endField()
-                '\r' -> if (i + 1 < text.length && text[i + 1] == '\n') i++
+                '\r' -> {
+                    endRow()
+                    if (i + 1 < text.length && text[i + 1] == '\n') i++
+                }
                 '\n' -> endRow()
                 else -> field.append(c)
             }
