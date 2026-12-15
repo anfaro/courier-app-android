@@ -242,7 +242,7 @@ class AdminRepository @Inject constructor(
             if (e.statusCode != 401) {
                 Result.failure(e)
             } else {
-                runCatching {
+                try {
                     val refreshed = syncApi.refresh(token = session.token, baseUrl = session.baseUrl)
                     val mergedUser = session.user.copy(
                         name = refreshed.user.name.ifBlank { session.user.name },
@@ -258,13 +258,9 @@ class AdminRepository @Inject constructor(
                         expiresAt = refreshed.expiresAt ?: session.expiresAt,
                     )
                     sessionStore.save(newSession)
-                    call(newSession)
-                }.recoverCatching { refreshError ->
-                    if (refreshError is ApiException && refreshError.statusCode == 401) {
-                        Result.failure(refreshError)
-                    } else {
-                        throw refreshError
-                    }
+                    Result.success(call(newSession))
+                } catch (refreshError: Exception) {
+                    Result.failure(refreshError)
                 }
             }
         } catch (e: Exception) {
