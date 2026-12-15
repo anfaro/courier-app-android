@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kurir</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_customers">Pelanggan</string>
+    <string name="nav_sessions">Sesi</string>
+    <string name="nav_clusters">Klaster</string>
+    <string name="cd_logout">Keluar</string>
+    <string name="placeholder_customers_title">Modul pelanggan</string>
+    <string name="placeholder_customers_body">Direktori pelanggan offline, foto, kunjungan, dan peta akan segera hadir.</string>
+    <string name="placeholder_sessions_title">Sesi pengiriman</string>
+    <string name="placeholder_sessions_body">Sesi harian, paket masuk, dan pelacakan pengiriman akan segera hadir.</string>
+    <string name="placeholder_clusters_title">Modul klaster</string>
+    <string name="placeholder_clusters_body">Kelompokkan pelanggan berdasarkan area dan rute. Modul ini akan segera hadir.</string>
+</resources>

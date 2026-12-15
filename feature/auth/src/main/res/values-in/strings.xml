@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_app_name">Kurir</string>
+    <string name="auth_super_app">Super App</string>
+    <string name="auth_tagline">Teman kurir untuk pelanggan, pengiriman, dan penghasilan.</string>
+    <string name="auth_welcome">Selamat datang kembali</string>
+    <string name="auth_subtitle">Masuk untuk melanjutkan ke ruang kerja Anda.</string>
+    <string name="auth_identifier_label">Email atau nama pengguna</string>
+    <string name="auth_password_label">Kata sandi</string>
+    <string name="auth_show_password">Tampilkan kata sandi</string>
+    <string name="auth_hide_password">Sembunyikan kata sandi</string>
+    <string name="auth_sign_in">Masuk</string>
+    <string name="auth_signing_in">Sedang masuk…</string>
+    <string name="auth_server_settings">Pengaturan server</string>
+    <string name="auth_server_url_label">URL server</string>
+    <string name="auth_server_url_hint">Gunakan server yang dikonfigurasi jika kosong</string>
+    <string name="auth_footer">Akun dikelola oleh administrator Anda.</string>
+</resources>

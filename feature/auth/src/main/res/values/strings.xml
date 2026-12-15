@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_app_name">Courier</string>
+    <string name="auth_super_app">Super App</string>
+    <string name="auth_tagline">Your courier companion for customers, deliveries, and earnings.</string>
+    <string name="auth_welcome">Welcome back</string>
+    <string name="auth_subtitle">Sign in to continue to your workspace.</string>
+    <string name="auth_identifier_label">Email or username</string>
+    <string name="auth_password_label">Password</string>
+    <string name="auth_show_password">Show password</string>
+    <string name="auth_hide_password">Hide password</string>
+    <string name="auth_sign_in">Sign in</string>
+    <string name="auth_signing_in">Signing in…</string>
+    <string name="auth_server_settings">Server settings</string>
+    <string name="auth_server_url_label">Server URL</string>
+    <string name="auth_server_url_hint">Uses the configured server when empty</string>
+    <string name="auth_footer">Accounts are managed by your administrator.</string>
+</resources>

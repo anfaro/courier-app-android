@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_greeting_morning">Selamat pagi</string>
+    <string name="home_greeting_afternoon">Selamat siang</string>
+    <string name="home_greeting_evening">Selamat malam</string>
+    <string name="home_hero_label">Ruang kerja kurir</string>
+    <string name="home_stat_customers">Pelanggan</string>
+    <string name="home_stat_clusters">Klaster</string>
+    <string name="home_stat_visits">Kunjungan</string>
+    <string name="home_stat_sessions">Sesi</string>
+    <string name="home_sync_title">Siap offline</string>
+    <string name="home_sync_body">Ruang kerja Anda tersimpan di perangkat ini dan akan tersinkron otomatis saat koneksi tersedia.</string>
+    <string name="home_pending_changes">%1$d perubahan menunggu sinkronisasi</string>
+    <string name="home_no_pending_changes">Semua sudah tersinkron</string>
+    <string name="home_section_overview">Ringkasan</string>
+    <string name="home_section_status">Status sinkronisasi</string>
+    <string name="home_section_activity">Kunjungan terbaru</string>
+    <string name="home_recent_visits_empty_title">Belum ada kunjungan</string>
+    <string name="home_recent_visits_empty_body">Kunjungan pelanggan yang Anda catat akan muncul di sini.</string>
+    <string name="home_role_admin">Superadmin</string>
+    <string name="home_role_courier">Kurir</string>
+</resources>

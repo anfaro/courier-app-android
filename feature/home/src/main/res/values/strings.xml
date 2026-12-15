@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <string name="home_hero_label">Courier workspace</string>
+    <string name="home_stat_customers">Customers</string>
+    <string name="home_stat_clusters">Clusters</string>
+    <string name="home_stat_visits">Visits</string>
+    <string name="home_stat_sessions">Sessions</string>
+    <string name="home_sync_title">Offline-ready</string>
+    <string name="home_sync_body">Your workspace is stored on this device and will sync automatically when a connection is available.</string>
+    <string name="home_pending_changes">%1$d changes waiting to sync</string>
+    <string name="home_no_pending_changes">Everything is synced</string>
+    <string name="home_section_overview">Overview</string>
+    <string name="home_section_status">Sync status</string>
+    <string name="home_section_activity">Recent visits</string>
+    <string name="home_recent_visits_empty_title">No visits recorded yet</string>
+    <string name="home_recent_visits_empty_body">Customer visits you record will show up here.</string>
+    <string name="home_role_admin">Superadmin</string>
+    <string name="home_role_courier">Courier</string>
+</resources>
