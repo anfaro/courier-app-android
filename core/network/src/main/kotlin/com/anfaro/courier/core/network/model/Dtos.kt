@@ -109,3 +109,35 @@ data class PushResponse(
     val results: List<PushResultDto> = emptyList(),
     val serverTime: String? = null,
 )
+
+@Serializable
+data class ResolveMapRequest(
+    val url: String,
+)
+
+@Serializable
+data class ResolveMapResponse(
+    val lat: String? = null,
+    val lng: String? = null,
+    val error: String? = null,
+    val message: String? = null,
+)
+
+@Serializable
+data class OsrmRouteResponse(
+    val code: String? = null,
+    val routes: List<OsrmRouteDto> = emptyList(),
+    val message: String? = null,
+)
+
+@Serializable
+data class OsrmRouteDto(
+    val distance: Double = 0.0,
+    val duration: Double = 0.0,
+    val geometry: OsrmGeometryDto? = null,
+)
+
+@Serializable
+data class OsrmGeometryDto(
+    val coordinates: List<List<Double>> = emptyList(),
+)

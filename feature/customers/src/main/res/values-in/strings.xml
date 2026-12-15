@@ -26,4 +26,20 @@
     <string name="cd_customer_clear_search">Hapus pencarian</string>
     <string name="cd_customer_edit">Ubah pelanggan</string>
     <string name="cd_customer_close">Tutup</string>
+
+    <string name="customer_visit_history">Riwayat Kunjungan</string>
+    <string name="customer_check_in">Check In</string>
+    <string name="customer_check_out">Check Out</string>
+    <string name="customer_visit_recorded">Kunjungan tercatat!</string>
+    <string name="customer_checked_in">Sedang berkunjung</string>
+    <string name="customer_checked_out">Check Out berhasil!</string>
+    <string name="customer_visit_notes">Catatan Kunjungan (opsional)</string>
+    <string name="customer_visit_notes_placeholder">Catatan tentang kunjungan ini…</string>
+    <string name="customer_last_visited">Terakhir dikunjungi</string>
+    <string name="customer_visited_by">oleh</string>
+    <string name="customer_duration">Durasi</string>
+    <string name="customer_no_visits">Belum ada kunjungan</string>
+    <string name="customer_check_in_failed">Gagal check in</string>
+    <string name="customer_check_out_failed">Gagal check out</string>
+    <string name="cd_customer_visit_history">Riwayat kunjungan</string>
 </resources>

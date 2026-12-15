@@ -1,0 +1,1259 @@
+package com.anfaro.courier.feature.map
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.PointF
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.List
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anfaro.courier.core.database.entity.SavedRouteEntity
+import com.anfaro.courier.core.designsystem.components.EmptyState
+import com.anfaro.courier.core.network.RouteCoordinate
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.concurrent.Executors
+import kotlin.math.max
+import kotlin.math.min
+
+private const val CUSTOMERS_SOURCE = "courier-customers"
+private const val START_SOURCE = "courier-start"
+private const val ROUTE_SOURCE = "courier-route"
+private const val ROUTE_LAYER = "courier-route-layer"
+private const val UNSELECTED_LAYER = "courier-unselected-layer"
+private const val SELECTED_LAYER = "courier-selected-layer"
+private const val START_LAYER = "courier-start-layer"
+
+private val MAP_STYLE_JSON = """
+    {
+      "version": 8,
+      "name": "Courier OSM",
+      "sources": {
+        "osm": {
+          "type": "raster",
+          "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+          "tileSize": 256,
+          "attribution": "© OpenStreetMap contributors"
+        }
+      },
+      "layers": [
+        {
+          "id": "osm",
+          "type": "raster",
+          "source": "osm"
+        }
+      ]
+    }
+""".trimIndent()
+
+@Composable
+fun MapRoute(
+    preselectedCustomerIds: List<String>? = null,
+    modifier: Modifier = Modifier,
+    viewModel: MapViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    LaunchedEffect(preselectedCustomerIds) {
+        viewModel.applyPreselectedIds(preselectedCustomerIds)
+    }
+
+    val permissionDeniedMessage = stringResource(R.string.map_location_permission)
+    val locationFailedMessage = stringResource(R.string.map_location_failed)
+    var hasLocationPermission by remember {
+        mutableStateOf(context.hasLocationPermission())
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        hasLocationPermission = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            context.hasLocationPermission()
+        if (!hasLocationPermission) {
+            viewModel.showMessage(permissionDeniedMessage)
+        }
+    }
+
+    fun locate() {
+        if (!context.hasLocationPermission()) {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+            return
+        }
+        viewModel.setLocating(true)
+        fetchCurrentLocation(
+            context = context,
+            onFound = { coordinate -> viewModel.setMyLocation(coordinate) },
+            onError = {
+                viewModel.setLocating(false)
+                viewModel.showMessage(locationFailedMessage)
+            },
+        )
+    }
+
+    MapScreen(
+        state = state,
+        modifier = modifier,
+        onToggleCustomer = viewModel::toggleCustomer,
+        onSelectAllFiltered = viewModel::selectAllFiltered,
+        onDeselectAll = viewModel::deselectAll,
+        onClusterFilterChange = viewModel::setClusterFilter,
+        onShowCustomerList = { viewModel.setShowCustomerList(it) },
+        onShowSavedRoutes = { viewModel.setShowSavedRoutes(it) },
+        onMyLocation = { locate() },
+        onStartLinkChange = viewModel::onStartLinkChange,
+        onClearStart = viewModel::clearStart,
+        onCalculate = viewModel::calculateRoute,
+        onClearRoute = viewModel::clearRoute,
+        onOpenSaveDialog = { viewModel.setShowSaveDialog(true) },
+        onDismissSaveDialog = { viewModel.setShowSaveDialog(false) },
+        onSaveNameChange = viewModel::onSaveNameChange,
+        onSaveRoute = viewModel::saveRoute,
+        onLoadRoute = viewModel::loadRoute,
+        onDeleteSavedRoute = viewModel::deleteSavedRoute,
+        onDismissMessage = viewModel::dismissMessage,
+    )
+}
+
+@Composable
+private fun MapScreen(
+    state: MapUiState,
+    modifier: Modifier = Modifier,
+    onToggleCustomer: (String) -> Unit,
+    onSelectAllFiltered: () -> Unit,
+    onDeselectAll: () -> Unit,
+    onClusterFilterChange: (String?) -> Unit,
+    onShowCustomerList: (Boolean) -> Unit,
+    onShowSavedRoutes: (Boolean) -> Unit,
+    onMyLocation: () -> Unit,
+    onStartLinkChange: (String) -> Unit,
+    onClearStart: () -> Unit,
+    onCalculate: () -> Unit,
+    onClearRoute: () -> Unit,
+    onOpenSaveDialog: () -> Unit,
+    onDismissSaveDialog: () -> Unit,
+    onSaveNameChange: (String) -> Unit,
+    onSaveRoute: () -> Unit,
+    onLoadRoute: (SavedRouteEntity) -> Unit,
+    onDeleteSavedRoute: (String) -> Unit,
+    onDismissMessage: () -> Unit,
+) {
+    var clusterMenuExpanded by remember { mutableStateOf(false) }
+    val selectedClusterName = state.clusters
+        .firstOrNull { it.id == state.clusterFilterId }?.name
+
+    state.message?.let { message ->
+        LaunchedEffect(message) {
+            kotlinx.coroutines.delay(3_500L)
+            onDismissMessage()
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 2.dp,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = { clusterMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = selectedClusterName
+                                ?: stringResource(R.string.map_all_customers, state.filteredCustomers.size),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("▼")
+                    }
+                    DropdownMenu(
+                        expanded = clusterMenuExpanded,
+                        onDismissRequest = { clusterMenuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(stringResource(R.string.map_all_customers, state.customers.size))
+                            },
+                            onClick = {
+                                onClusterFilterChange(null)
+                                clusterMenuExpanded = false
+                            },
+                        )
+                        state.clusters.forEach { cluster ->
+                            DropdownMenuItem(
+                                text = { Text(cluster.name) },
+                                onClick = {
+                                    onClusterFilterChange(cluster.id)
+                                    clusterMenuExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+                IconButton(
+                    onClick = { onShowCustomerList(true) },
+                    modifier = if (state.showCustomerList) {
+                        Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                    } else {
+                        Modifier
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.List,
+                        contentDescription = stringResource(R.string.cd_map_customer_list),
+                    )
+                }
+                IconButton(
+                    onClick = { onShowSavedRoutes(true) },
+                    modifier = if (state.showSavedRoutes) {
+                        Modifier.background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
+                    } else {
+                        Modifier
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.BookmarkBorder,
+                        contentDescription = stringResource(R.string.cd_map_saved_routes),
+                    )
+                }
+                IconButton(
+                    onClick = onMyLocation,
+                    enabled = !state.isLocating,
+                ) {
+                    if (state.isLocating) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.MyLocation,
+                            contentDescription = stringResource(R.string.cd_map_my_location),
+                        )
+                    }
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            CourierMapView(
+                customers = state.filteredCustomers,
+                selectedIds = state.selectedIds,
+                start = state.startCoordinate,
+                route = state.routeCoordinates,
+                cameraRequest = state.cameraRequest,
+                onCustomerTap = onToggleCustomer,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            if (state.customers.isEmpty()) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 24.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 4.dp,
+                ) {
+                    Text(
+                        text = stringResource(R.string.map_no_customers),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+
+            state.message?.let { message ->
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(12.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    shadowElevation = 4.dp,
+                ) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.map_start_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = state.startLink,
+                onValueChange = onStartLinkChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                placeholder = {
+                    val start = state.startCoordinate
+                    Text(
+                        text = if (start != null) {
+                            stringResource(
+                                R.string.map_start_coords,
+                                start.latitude,
+                                start.longitude,
+                            )
+                        } else {
+                            stringResource(R.string.map_start_hint)
+                        },
+                    )
+                },
+                trailingIcon = {
+                    when {
+                        state.isResolvingStart -> CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        state.startCoordinate != null && state.startLink.isEmpty() -> IconButton(
+                            onClick = onClearStart,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.cd_map_clear_start),
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                },
+            )
+
+            state.routeStats?.let { stats ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        RouteStatColumn(
+                            label = stringResource(R.string.map_distance),
+                            value = formatDistanceKm(stats.distanceMeters),
+                        )
+                        RouteStatColumn(
+                            label = stringResource(R.string.map_duration),
+                            value = formatRouteDuration(stats.durationSeconds),
+                        )
+                        RouteStatColumn(
+                            label = stringResource(R.string.map_etc),
+                            value = stats.completionTimeLabel,
+                        )
+                    }
+                }
+            }
+
+            Button(
+                onClick = onCalculate,
+                enabled = state.selectedFiltered.isNotEmpty() && !state.isCalculating,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (state.isCalculating) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.map_calculating))
+                } else {
+                    Text(stringResource(R.string.map_calculate_count, state.selectedFiltered.size))
+                }
+            }
+
+            if (state.routeCoordinates.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = onOpenSaveDialog,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.map_save_route))
+                    }
+                    OutlinedButton(
+                        onClick = onClearRoute,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.map_clear),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (state.showCustomerList) {
+        CustomerListDialog(
+            state = state,
+            onToggleCustomer = onToggleCustomer,
+            onSelectAllFiltered = onSelectAllFiltered,
+            onDeselectAll = onDeselectAll,
+            onDismiss = { onShowCustomerList(false) },
+        )
+    }
+
+    if (state.showSavedRoutes) {
+        SavedRoutesDialog(
+            routes = state.savedRoutes,
+            onLoad = onLoadRoute,
+            onDelete = onDeleteSavedRoute,
+            onDismiss = { onShowSavedRoutes(false) },
+        )
+    }
+
+    if (state.showSaveDialog) {
+        SaveRouteDialog(
+            name = state.saveName,
+            isSaving = state.isSavingRoute,
+            onNameChange = onSaveNameChange,
+            onDismiss = onDismissSaveDialog,
+            onSave = onSaveRoute,
+        )
+    }
+}
+
+@Composable
+private fun RouteStatColumn(label: String, value: String) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+private fun CustomerListDialog(
+    state: MapUiState,
+    onToggleCustomer: (String) -> Unit,
+    onSelectAllFiltered: () -> Unit,
+    onDeselectAll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.map_selected_count, state.selectedIds.size),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Row {
+                        TextButton(onClick = onSelectAllFiltered) {
+                            Text(stringResource(R.string.map_select_all))
+                        }
+                        TextButton(onClick = onDeselectAll) {
+                            Text(stringResource(R.string.map_select_none))
+                        }
+                        TextButton(onClick = onDismiss) {
+                            Text(stringResource(R.string.map_cancel))
+                        }
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    items(state.filteredCustomers, key = { it.customer.id }) { item ->
+                        val selected = item.customer.id in state.selectedIds
+                        val orderIndex = state.routeOrderIds.indexOf(item.customer.id)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggleCustomer(item.customer.id) }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Checkbox(
+                                checked = selected,
+                                onCheckedChange = { onToggleCustomer(item.customer.id) },
+                            )
+                            Surface(
+                                modifier = Modifier.size(36.dp),
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = if (orderIndex >= 0) {
+                                            (orderIndex + 1).toString()
+                                        } else {
+                                            item.customer.name.firstOrNull()?.uppercase() ?: "?"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.customer.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (item.customer.address.isNotBlank()) {
+                                    Text(
+                                        text = item.customer.address,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (orderIndex >= 0) {
+                                    Text(
+                                        text = stringResource(R.string.map_route_order, orderIndex + 1),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedRoutesDialog(
+    routes: List<SavedRouteEntity>,
+    onLoad: (SavedRouteEntity) -> Unit,
+    onDelete: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.map_saved_routes),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = routes.size.toString(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (routes.isEmpty()) {
+                    EmptyState(
+                        title = stringResource(R.string.map_no_saved_routes),
+                        body = "",
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(routes, key = { it.id }) { route ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onLoad(route) }
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(36.dp),
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = route.name.firstOrNull()?.uppercase() ?: "?",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = route.name.ifBlank { "Untitled" },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = route.createdAt?.let { formatSavedRouteDate(it) } ?: "-",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = stringResource(R.string.cd_map_load_route),
+                                )
+                                IconButton(onClick = { onDelete(route.id) }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Delete,
+                                        contentDescription = stringResource(R.string.cd_map_delete_route),
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SaveRouteDialog(
+    name: String,
+    isSaving: Boolean,
+    onNameChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = {
+            if (!isSaving) onDismiss()
+        },
+        title = { Text(stringResource(R.string.map_save_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.map_save_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = onNameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    label = { Text(stringResource(R.string.map_save_name_label)) },
+                    placeholder = { Text(stringResource(R.string.map_save_name_hint)) },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank() && !isSaving,
+                onClick = onSave,
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.map_save_action))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                enabled = !isSaving,
+                onClick = onDismiss,
+            ) {
+                Text(stringResource(R.string.map_cancel))
+            }
+        },
+    )
+}
+
+private class MapHolder(val mapView: MapView) {
+    var map: MapLibreMap? = null
+    var styleReady: Boolean = false
+    var lastCameraNonce: Long = -1L
+    var lastCustomersKey: String? = null
+    var lastRouteKey: String? = null
+    var lastStartKey: String? = null
+    var onCustomerTap: (String) -> Unit = {}
+    var pendingCustomers: List<MapCustomer> = emptyList()
+    var pendingSelectedIds: Set<String> = emptySet()
+    var pendingStart: RouteCoordinate? = null
+    var pendingRoute: List<RouteCoordinate> = emptyList()
+    var pendingCameraRequest: MapCameraRequest? = null
+}
+
+@Composable
+private fun CourierMapView(
+    customers: List<MapCustomer>,
+    selectedIds: Set<String>,
+    start: RouteCoordinate?,
+    route: List<RouteCoordinate>,
+    cameraRequest: MapCameraRequest?,
+    onCustomerTap: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val holder = remember {
+        runCatching { MapLibre.getInstance(context.applicationContext) }
+        val mapView = MapView(context)
+        mapView.onCreate(Bundle())
+        MapHolder(mapView).also { created ->
+            created.pendingCustomers = customers
+            created.pendingSelectedIds = selectedIds
+            created.pendingStart = start
+            created.pendingRoute = route
+            created.pendingCameraRequest = cameraRequest
+            mapView.getMapAsync { map ->
+                created.map = map
+                map.uiSettings.setCompassEnabled(true)
+                map.uiSettings.setAttributionEnabled(true)
+                map.setMinZoomPreference(3.0)
+                map.setMaxZoomPreference(19.0)
+                map.addOnMapClickListener { latLng ->
+                    val screenPoint: PointF = map.projection.toScreenLocation(latLng)
+                    val features = runCatching {
+                        map.queryRenderedFeatures(screenPoint, SELECTED_LAYER, UNSELECTED_LAYER)
+                    }.getOrDefault(emptyList())
+                    val feature = features.firstOrNull() ?: return@addOnMapClickListener false
+                    val customerId = feature.getStringProperty("customerId")
+                        ?: feature.properties()?.get("customerId")?.takeIf { it.isJsonPrimitive }?.asString
+                    if (customerId.isNullOrBlank()) {
+                        false
+                    } else {
+                        created.onCustomerTap(customerId)
+                        true
+                    }
+                }
+                map.setStyle(Style.Builder().fromJson(MAP_STYLE_JSON)) { style ->
+                    addCourierLayers(style)
+                    created.styleReady = true
+                    updateMapData(
+                        created,
+                        created.pendingCustomers,
+                        created.pendingSelectedIds,
+                        created.pendingStart,
+                        created.pendingRoute,
+                    )
+                    val request = created.pendingCameraRequest
+                    if (request != null) {
+                        applyCameraRequest(created, map, request)
+                    } else if (created.lastCameraNonce < 0L) {
+                        val initialPoints = created.pendingRoute.ifEmpty {
+                            created.pendingCustomers.map { it.coordinate }
+                        }
+                        if (initialPoints.isNotEmpty()) {
+                            fitCamera(map, initialPoints)
+                        } else {
+                            map.moveCamera(
+                                CameraUpdateFactory.newLatLngZoom(LatLng(-6.2088, 106.8456), 11.0),
+                            )
+                        }
+                        created.lastCameraNonce = 0L
+                    }
+                }
+            }
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, holder.mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> holder.mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> holder.mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> holder.mapView.onPause()
+                Lifecycle.Event.ON_STOP -> holder.mapView.onStop()
+                Lifecycle.Event.ON_DESTROY -> holder.mapView.onDestroy()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { holder.mapView.onDestroy() }
+        }
+    }
+
+    AndroidView(
+        factory = { holder.mapView },
+        modifier = modifier,
+        update = { _ ->
+            holder.onCustomerTap = onCustomerTap
+            holder.pendingCustomers = customers
+            holder.pendingSelectedIds = selectedIds
+            holder.pendingStart = start
+            holder.pendingRoute = route
+            holder.pendingCameraRequest = cameraRequest
+            val map = holder.map
+            if (map != null && holder.styleReady) {
+                updateMapData(holder, customers, selectedIds, start, route)
+                cameraRequest?.let { request -> applyCameraRequest(holder, map, request) }
+            }
+        },
+    )
+}
+
+private fun addCourierLayers(style: Style) {
+    if (style.getSource(CUSTOMERS_SOURCE) == null) {
+        style.addSource(
+            GeoJsonSource(CUSTOMERS_SOURCE, FeatureCollection.fromFeatures(emptyList())),
+        )
+    }
+    if (style.getSource(START_SOURCE) == null) {
+        style.addSource(
+            GeoJsonSource(START_SOURCE, FeatureCollection.fromFeatures(emptyList())),
+        )
+    }
+    if (style.getSource(ROUTE_SOURCE) == null) {
+        style.addSource(
+            GeoJsonSource(ROUTE_SOURCE, FeatureCollection.fromFeatures(emptyList())),
+        )
+    }
+    if (style.getLayer(ROUTE_LAYER) == null) {
+        style.addLayer(
+            LineLayer(ROUTE_LAYER, ROUTE_SOURCE).withProperties(
+                PropertyFactory.lineColor(Color.parseColor("#0A2FFF")),
+                PropertyFactory.lineWidth(6f),
+                PropertyFactory.lineOpacity(0.85f),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            ),
+        )
+    }
+    if (style.getLayer(UNSELECTED_LAYER) == null) {
+        val layer = CircleLayer(UNSELECTED_LAYER, CUSTOMERS_SOURCE)
+        layer.setFilter(Expression.eq(Expression.get("selected"), false))
+        layer.withProperties(
+            PropertyFactory.circleRadius(8f),
+            PropertyFactory.circleColor(Color.parseColor("#9CA3AF")),
+            PropertyFactory.circleStrokeWidth(2f),
+            PropertyFactory.circleStrokeColor(Color.WHITE),
+        )
+        style.addLayer(layer)
+    }
+    if (style.getLayer(SELECTED_LAYER) == null) {
+        val layer = CircleLayer(SELECTED_LAYER, CUSTOMERS_SOURCE)
+        layer.setFilter(Expression.eq(Expression.get("selected"), true))
+        layer.withProperties(
+            PropertyFactory.circleRadius(11f),
+            PropertyFactory.circleColor(Color.parseColor("#0A2FFF")),
+            PropertyFactory.circleStrokeWidth(3f),
+            PropertyFactory.circleStrokeColor(Color.WHITE),
+        )
+        style.addLayer(layer)
+    }
+    if (style.getLayer(START_LAYER) == null) {
+        style.addLayer(
+            CircleLayer(START_LAYER, START_SOURCE).withProperties(
+                PropertyFactory.circleRadius(11f),
+                PropertyFactory.circleColor(Color.parseColor("#16A34A")),
+                PropertyFactory.circleStrokeWidth(3f),
+                PropertyFactory.circleStrokeColor(Color.WHITE),
+            ),
+        )
+    }
+}
+
+private fun updateMapData(
+    holder: MapHolder,
+    customers: List<MapCustomer>,
+    selectedIds: Set<String>,
+    start: RouteCoordinate?,
+    route: List<RouteCoordinate>,
+) {
+    val style = holder.map?.style ?: return
+
+    val customersKey = customers.joinToString(separator = ";") { item ->
+        "${item.customer.id}:${item.customer.id in selectedIds}"
+    }
+    if (customersKey != holder.lastCustomersKey) {
+        holder.lastCustomersKey = customersKey
+        val features = customers.map { item ->
+            val feature = Feature.fromGeometry(
+                Point.fromLngLat(item.coordinate.longitude, item.coordinate.latitude),
+            )
+            feature.addStringProperty("customerId", item.customer.id)
+            feature.addBooleanProperty("selected", item.customer.id in selectedIds)
+            feature
+        }
+        style.getSourceAs<GeoJsonSource>(CUSTOMERS_SOURCE)?.setGeoJson(
+            FeatureCollection.fromFeatures(features),
+        )
+    }
+
+    val startKey = start?.let { "${it.latitude},${it.longitude}" } ?: ""
+    if (startKey != holder.lastStartKey) {
+        holder.lastStartKey = startKey
+        val collection = if (start == null) {
+            FeatureCollection.fromFeatures(emptyList())
+        } else {
+            val feature = Feature.fromGeometry(
+                Point.fromLngLat(start.longitude, start.latitude),
+            )
+            feature.addStringProperty("kind", "start")
+            FeatureCollection.fromFeature(feature)
+        }
+        style.getSourceAs<GeoJsonSource>(START_SOURCE)?.setGeoJson(collection)
+    }
+
+    val routeKey = route.joinToString(separator = ";") { "${it.latitude},${it.longitude}" }
+    if (routeKey != holder.lastRouteKey) {
+        holder.lastRouteKey = routeKey
+        val collection = if (route.size < 2) {
+            FeatureCollection.fromFeatures(emptyList())
+        } else {
+            val feature = Feature.fromGeometry(
+                LineString.fromLngLats(
+                    route.map { Point.fromLngLat(it.longitude, it.latitude) },
+                ),
+            )
+            FeatureCollection.fromFeature(feature)
+        }
+        style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(collection)
+    }
+}
+
+private fun applyCameraRequest(holder: MapHolder, map: MapLibreMap, request: MapCameraRequest) {
+    if (request.nonce == holder.lastCameraNonce) return
+    holder.lastCameraNonce = request.nonce
+    when (request) {
+        is MapCameraRequest.Center -> map.animateCamera(
+            CameraUpdateFactory.newLatLngZoom(
+                LatLng(request.point.latitude, request.point.longitude),
+                15.0,
+            ),
+        )
+        is MapCameraRequest.Fit -> fitCamera(map, request.points)
+    }
+}
+
+private fun fitCamera(map: MapLibreMap, points: List<RouteCoordinate>) {
+    if (points.isEmpty()) return
+    if (points.size == 1) {
+        val point = points.first()
+        map.animateCamera(
+            CameraUpdateFactory.newLatLngZoom(LatLng(point.latitude, point.longitude), 15.0),
+        )
+        return
+    }
+    var minLat = points.first().latitude
+    var maxLat = points.first().latitude
+    var minLng = points.first().longitude
+    var maxLng = points.first().longitude
+    points.forEach { point ->
+        minLat = min(minLat, point.latitude)
+        maxLat = max(maxLat, point.latitude)
+        minLng = min(minLng, point.longitude)
+        maxLng = max(maxLng, point.longitude)
+    }
+    if (minLat == maxLat) {
+        minLat -= 0.01
+        maxLat += 0.01
+    }
+    if (minLng == maxLng) {
+        minLng -= 0.01
+        maxLng += 0.01
+    }
+    val bounds = LatLngBounds(maxLat, maxLng, minLat, minLng)
+    map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 64))
+}
+
+private fun Context.hasLocationPermission(): Boolean {
+    val fine = ContextCompat.checkSelfPermission(
+        this,
+        Manifest.permission.ACCESS_FINE_LOCATION,
+    ) == PackageManager.PERMISSION_GRANTED
+    val coarse = ContextCompat.checkSelfPermission(
+        this,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+    ) == PackageManager.PERMISSION_GRANTED
+    return fine || coarse
+}
+
+private fun fetchCurrentLocation(
+    context: Context,
+    onFound: (RouteCoordinate) -> Unit,
+    onError: () -> Unit,
+) {
+    val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+    if (locationManager == null) {
+        onError()
+        return
+    }
+    if (!context.hasLocationPermission()) {
+        onError()
+        return
+    }
+
+    fun locationToCoordinate(location: Location): RouteCoordinate =
+        RouteCoordinate(latitude = location.latitude, longitude = location.longitude)
+
+    val lastKnown = listOf(
+        LocationManager.GPS_PROVIDER,
+        LocationManager.NETWORK_PROVIDER,
+        LocationManager.PASSIVE_PROVIDER,
+    ).firstNotNullOfOrNull { provider ->
+        runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull()
+    }
+    if (lastKnown != null) {
+        onFound(locationToCoordinate(lastKnown))
+        return
+    }
+
+    val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+    var finished = false
+    val listener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            if (!finished) {
+                finished = true
+                runCatching { locationManager.removeUpdates(this) }
+                onFound(locationToCoordinate(location))
+            }
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+
+        override fun onProviderEnabled(provider: String) = Unit
+
+        override fun onProviderDisabled(provider: String) {
+            if (!finished) {
+                finished = true
+                onError()
+            }
+        }
+    }
+
+    try {
+        val provider = providers.firstOrNull { provider ->
+            runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false)
+        } ?: LocationManager.PASSIVE_PROVIDER
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            locationManager.getCurrentLocation(
+                provider,
+                null,
+                Executors.newSingleThreadExecutor(),
+            ) { location ->
+                if (!finished) {
+                    finished = true
+                    if (location != null) {
+                        onFound(locationToCoordinate(location))
+                    } else {
+                        try {
+                            locationManager.requestSingleUpdate(
+                                provider,
+                                listener,
+                                Looper.getMainLooper(),
+                            )
+                        } catch (_: Exception) {
+                            onError()
+                        }
+                    }
+                }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            locationManager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+        }
+    } catch (_: Exception) {
+        if (!finished) {
+            finished = true
+            onError()
+        }
+    }
+}
+
+private val SAVED_ROUTE_DATE_FORMATTER: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("id-ID"))
+
+private fun formatSavedRouteDate(millis: Long): String =
+    Instant.ofEpochMilli(millis)
+        .atZone(ZoneId.of("Asia/Jakarta"))
+        .format(SAVED_ROUTE_DATE_FORMATTER)
+
+private fun formatDistanceKm(meters: Double): String {
+    val km = meters / 1000.0
+    return String.format(Locale.getDefault(), "%.1f km", km)
+}
+
+private fun formatRouteDuration(totalSeconds: Double): String {
+    val seconds = totalSeconds.toLong().coerceAtLeast(0L)
+    val hours = seconds / 3600L
+    val minutes = (seconds % 3600L) / 60L
+    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
+}

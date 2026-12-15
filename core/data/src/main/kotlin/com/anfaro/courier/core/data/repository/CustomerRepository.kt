@@ -98,10 +98,11 @@ class CustomerRepository @Inject constructor(
     suspend fun delete(id: String): Result<Unit> {
         return try {
             val existing = customerDao.getById(id)
+            val visitIds = visitDao.getForCustomer(id).map { it.id }
             customerDao.deleteById(id)
             clusterDao.deleteLinksForCustomer(id)
             visitDao.deleteForCustomer(id)
-            outboxDao.deletePendingForEntities(listOf(id))
+            outboxDao.deletePendingForEntities((listOf(id) + visitIds).distinct())
             outboxWriter.enqueue(
                 type = "customer.delete",
                 entityId = id,

@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -44,7 +45,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,15 +62,23 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.database.entity.ClusterEntity
+import com.anfaro.courier.core.database.entity.CustomerVisitEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.StatusPill
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun CustomersRoute(viewModel: CustomersViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val editor by viewModel.editorState.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val visits by viewModel.visits.collectAsStateWithLifecycle()
+    val activeVisit by viewModel.activeVisit.collectAsStateWithLifecycle()
 
     CustomersScreen(
         state = state,
@@ -81,6 +92,8 @@ fun CustomersRoute(viewModel: CustomersViewModel = hiltViewModel()) {
         CustomerEditorDialog(
             state = editorState,
             clusters = state.clusters,
+            visits = visits,
+            activeVisit = activeVisit,
             onDismiss = viewModel::dismissEditor,
             onNameChange = viewModel::onNameChange,
             onPhoneChange = viewModel::onPhoneChange,
@@ -89,6 +102,8 @@ fun CustomersRoute(viewModel: CustomersViewModel = hiltViewModel()) {
             onAccessInfoChange = viewModel::onAccessInfoChange,
             onNotesChange = viewModel::onNotesChange,
             onToggleCluster = viewModel::toggleClusterSelection,
+            onCheckIn = viewModel::checkIn,
+            onCheckOut = viewModel::checkOut,
             onSave = viewModel::saveCustomer,
             onDelete = viewModel::deleteCustomer,
         )
@@ -297,6 +312,8 @@ private fun CustomerCard(
 private fun CustomerEditorDialog(
     state: CustomerEditorState,
     clusters: List<ClusterEntity>,
+    visits: List<CustomerVisitEntity>,
+    activeVisit: CustomerVisitEntity?,
     onDismiss: () -> Unit,
     onNameChange: (String) -> Unit,
     onPhoneChange: (String) -> Unit,
@@ -305,10 +322,22 @@ private fun CustomerEditorDialog(
     onAccessInfoChange: (String) -> Unit,
     onNotesChange: (String) -> Unit,
     onToggleCluster: (String) -> Unit,
+    onCheckIn: (String, (Result<String>) -> Unit) -> Unit,
+    onCheckOut: (String, (Result<Unit>) -> Unit) -> Unit,
     onSave: () -> Unit,
     onDelete: (String) -> Unit,
 ) {
     var confirmDelete by remember(state.customerId) { mutableStateOf(false) }
+    var showCheckInDialog by remember(state.customerId) { mutableStateOf(false) }
+    var checkInNotes by remember(state.customerId) { mutableStateOf("") }
+    var checkInBusy by remember(state.customerId) { mutableStateOf(false) }
+    var checkOutBusy by remember(state.customerId) { mutableStateOf(false) }
+    var visitMessage by remember(state.customerId) { mutableStateOf<String?>(null) }
+    val visitRecordedText = stringResource(R.string.customer_visit_recorded)
+    val checkedOutText = stringResource(R.string.customer_checked_out)
+    val checkInFailedText = stringResource(R.string.customer_check_in_failed)
+    val checkOutFailedText = stringResource(R.string.customer_check_out_failed)
+    val visitOkText = stringResource(R.string.customer_ok)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -432,6 +461,27 @@ private fun CustomerEditorDialog(
                             }
                         }
 
+                        if (state.isExisting) {
+                            Spacer(Modifier.height(4.dp))
+                            VisitHistorySection(
+                                visits = visits,
+                                activeVisit = activeVisit,
+                                checkOutBusy = checkOutBusy,
+                                onCheckInClick = { showCheckInDialog = true },
+                                onCheckOut = { visit ->
+                                    checkOutBusy = true
+                                    onCheckOut(visit.id) { result ->
+                                        checkOutBusy = false
+                                        result.onSuccess {
+                                            visitMessage = checkedOutText
+                                        }.onFailure { error ->
+                                            visitMessage = error.message ?: checkOutFailedText
+                                        }
+                                    }
+                                },
+                            )
+                        }
+
                         val error = state.error
                         if (!error.isNullOrBlank()) {
                             Text(
@@ -521,4 +571,351 @@ private fun CustomerEditorDialog(
             },
         )
     }
+
+    if (showCheckInDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!checkInBusy) showCheckInDialog = false
+            },
+            title = { Text(stringResource(R.string.customer_check_in)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.customer_visit_notes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = checkInNotes,
+                        onValueChange = { checkInNotes = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                        shape = MaterialTheme.shapes.medium,
+                        placeholder = {
+                            Text(stringResource(R.string.customer_visit_notes_placeholder))
+                        },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !checkInBusy,
+                    onClick = {
+                        checkInBusy = true
+                        onCheckIn(checkInNotes) { result ->
+                            checkInBusy = false
+                            result.onSuccess {
+                                showCheckInDialog = false
+                                checkInNotes = ""
+                                visitMessage = visitRecordedText
+                            }.onFailure { error ->
+                                visitMessage = error.message ?: checkInFailedText
+                            }
+                        }
+                    },
+                ) {
+                    if (checkInBusy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text(stringResource(R.string.customer_check_in))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !checkInBusy,
+                    onClick = {
+                        showCheckInDialog = false
+                        checkInNotes = ""
+                    },
+                ) {
+                    Text(stringResource(R.string.customer_cancel))
+                }
+            },
+        )
+    }
+
+    visitMessage?.let { text ->
+        AlertDialog(
+            onDismissRequest = { visitMessage = null },
+            title = { Text(text) },
+            confirmButton = {
+                TextButton(onClick = { visitMessage = null }) {
+                    Text(visitOkText)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun VisitHistorySection(
+    visits: List<CustomerVisitEntity>,
+    activeVisit: CustomerVisitEntity?,
+    checkOutBusy: Boolean,
+    onCheckInClick: () -> Unit,
+    onCheckOut: (CustomerVisitEntity) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.customer_visit_history),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (activeVisit == null) {
+                TextButton(onClick = onCheckInClick) {
+                    Text(stringResource(R.string.customer_check_in))
+                }
+            }
+        }
+
+        if (activeVisit != null) {
+            ActiveVisitCard(
+                visit = activeVisit,
+                checkOutBusy = checkOutBusy,
+                onCheckOut = { onCheckOut(activeVisit) },
+            )
+        } else {
+            visits.firstOrNull()?.let { lastVisit ->
+                LastVisitCard(visit = lastVisit)
+            }
+        }
+
+        if (visits.isEmpty()) {
+            Text(
+                text = stringResource(R.string.customer_no_visits),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                visits.forEach { visit ->
+                    key(visit.id) {
+                        VisitHistoryRow(visit = visit)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveVisitCard(
+    visit: CustomerVisitEntity,
+    checkOutBusy: Boolean,
+    onCheckOut: () -> Unit,
+) {
+    var now by remember(visit.id) { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(visit.id) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.customer_checked_in),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = formatVisitElapsed(now - visit.visitedAt),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(
+                text = formatVisitDate(visit.visitedAt),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            val notes = visit.notes
+            if (!notes.isNullOrBlank()) {
+                Text(
+                    text = "“$notes”",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Button(
+                onClick = onCheckOut,
+                enabled = !checkOutBusy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (checkOutBusy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                } else {
+                    Text(stringResource(R.string.customer_check_out))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LastVisitCard(visit: CustomerVisitEntity) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = "${stringResource(R.string.customer_last_visited)}: ${formatVisitDate(visit.visitedAt)}",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            val checkedOutAt = visit.checkedOutAt
+            if (checkedOutAt != null) {
+                Text(
+                    text = "${stringResource(R.string.customer_duration)}: ${formatVisitDuration(visit.visitedAt, checkedOutAt)}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            val userName = visit.userName
+            if (!userName.isNullOrBlank()) {
+                Text(
+                    text = "${stringResource(R.string.customer_visited_by)} $userName",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            val notes = visit.notes
+            if (!notes.isNullOrBlank()) {
+                Text(
+                    text = notes,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VisitHistoryRow(visit: CustomerVisitEntity) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Surface(
+                modifier = Modifier.size(32.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = visit.userName?.firstOrNull()?.uppercase() ?: "?",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = formatVisitDate(visit.visitedAt),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                val userName = visit.userName
+                if (!userName.isNullOrBlank()) {
+                    Text(
+                        text = "${stringResource(R.string.customer_visited_by)} $userName",
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val checkedOutAt = visit.checkedOutAt
+                if (checkedOutAt != null) {
+                    Text(
+                        text = "${stringResource(R.string.customer_duration)}: ${formatVisitDuration(visit.visitedAt, checkedOutAt)}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                val notes = visit.notes
+                if (!notes.isNullOrBlank()) {
+                    Text(
+                        text = notes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val VISIT_TIME_FORMATTER: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
+
+private fun formatVisitDate(millis: Long): String =
+    Instant.ofEpochMilli(millis)
+        .atZone(ZoneId.of("Asia/Jakarta"))
+        .format(VISIT_TIME_FORMATTER)
+
+private fun formatVisitElapsed(ms: Long): String {
+    val totalSec = (ms.coerceAtLeast(0L) / 1000L)
+    val hours = totalSec / 3600L
+    val minutes = (totalSec % 3600L) / 60L
+    val seconds = totalSec % 60L
+    return when {
+        hours > 0 -> "${hours}h ${minutes}m ${seconds}s"
+        minutes > 0 -> "${minutes}m ${seconds}s"
+        else -> "${seconds}s"
+    }
+}
+
+private fun formatVisitDuration(visitedAt: Long, checkedOutAt: Long): String {
+    val totalMin = ((checkedOutAt - visitedAt).coerceAtLeast(0L)) / 60_000L
+    if (totalMin < 1L) return "<1m"
+    val hours = totalMin / 60L
+    val minutes = totalMin % 60L
+    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }

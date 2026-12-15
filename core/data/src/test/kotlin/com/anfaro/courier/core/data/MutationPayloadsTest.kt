@@ -3,7 +3,9 @@ package com.anfaro.courier.core.data
 import com.anfaro.courier.core.data.sync.MutationPayloads
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.database.entity.CustomerEntity
+import com.anfaro.courier.core.database.entity.CustomerVisitEntity
 import com.anfaro.courier.core.database.entity.IncomingEntity
+import com.anfaro.courier.core.database.entity.SavedRouteEntity
 import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
 import kotlinx.serialization.json.JsonNull
@@ -127,6 +129,63 @@ class MutationPayloadsTest {
         assertEquals("CUST001", payload["customerId"]?.jsonPrimitive?.contentOrNull)
         assertEquals("2", payload["packages"]?.jsonPrimitive?.contentOrNull)
         assertEquals("delivered", payload["status"]?.jsonPrimitive?.contentOrNull)
+    }
+
+    @Test
+    fun `customer visit payload serializes timestamps, notes and nullable checkout`() {
+        val visitedAt = Instant.parse("2026-02-01T02:30:00.000Z").toEpochMilli()
+        val active = MutationPayloads.customerVisit(
+            CustomerVisitEntity(
+                id = "VIS0001",
+                customerId = "CUST001",
+                visitedAt = visitedAt,
+                checkedOutAt = null,
+                notes = null,
+            ),
+        )
+        assertEquals("VIS0001", active["id"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("CUST001", active["customerId"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("2026-02-01T02:30:00Z", active["visitedAt"]?.jsonPrimitive?.contentOrNull)
+        assertTrue(active["notes"] is JsonNull)
+        assertTrue(active["checkedOutAt"] is JsonNull)
+
+        val checkedOutAt = Instant.parse("2026-02-01T03:00:00.000Z").toEpochMilli()
+        val completed = MutationPayloads.customerVisit(
+            CustomerVisitEntity(
+                id = "VIS0001",
+                customerId = "CUST001",
+                visitedAt = visitedAt,
+                checkedOutAt = checkedOutAt,
+                notes = "Left parcel",
+            ),
+        )
+        assertEquals("2026-02-01T03:00:00Z", completed["checkedOutAt"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("Left parcel", completed["notes"]?.jsonPrimitive?.contentOrNull)
+    }
+
+    @Test
+    fun `saved route payload serializes distinct customer ids and coordinates`() {
+        val payload = MutationPayloads.savedRoute(
+            entity = SavedRouteEntity(
+                id = "ROUTE01",
+                userId = "USER001",
+                name = "Morning route",
+                customerIdsJson = "[]",
+                startLat = "-6.2",
+                startLng = "106.8",
+                endLat = null,
+                endLng = null,
+            ),
+            customerIds = listOf("CUST001", "CUST002", "CUST001"),
+        )
+        assertEquals("ROUTE01", payload["id"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("Morning route", payload["name"]?.jsonPrimitive?.contentOrNull)
+        val ids = payload["customerIds"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(listOf("CUST001", "CUST002"), ids)
+        assertEquals("-6.2", payload["startLat"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("106.8", payload["startLng"]?.jsonPrimitive?.contentOrNull)
+        assertTrue(payload["endLat"] is JsonNull)
+        assertTrue(payload["endLng"] is JsonNull)
     }
 
     @Test

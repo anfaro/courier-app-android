@@ -2,7 +2,9 @@ package com.anfaro.courier.core.data.sync
 
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.database.entity.CustomerEntity
+import com.anfaro.courier.core.database.entity.CustomerVisitEntity
 import com.anfaro.courier.core.database.entity.IncomingEntity
+import com.anfaro.courier.core.database.entity.SavedRouteEntity
 import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
 import kotlinx.serialization.json.JsonArray
@@ -77,6 +79,32 @@ object MutationPayloads {
         put("customerId", entity.customerId)
         put("packages", entity.packages)
         put("status", entity.status)
+    }
+
+    fun customerVisit(entity: CustomerVisitEntity): JsonObject = buildJsonObject {
+        put("id", entity.id)
+        put("customerId", entity.customerId)
+        putNullable("notes", entity.notes)
+        put("visitedAt", Instant.ofEpochMilli(entity.visitedAt).toString())
+        val checkedOutAt = entity.checkedOutAt
+        if (checkedOutAt == null) {
+            put("checkedOutAt", JsonNull)
+        } else {
+            put("checkedOutAt", Instant.ofEpochMilli(checkedOutAt).toString())
+        }
+    }
+
+    fun savedRoute(entity: SavedRouteEntity, customerIds: List<String>): JsonObject = buildJsonObject {
+        put("id", entity.id)
+        put("name", entity.name)
+        put(
+            "customerIds",
+            JsonArray(customerIds.distinct().map { JsonPrimitive(it) }),
+        )
+        putNullable("startLat", entity.startLat)
+        putNullable("startLng", entity.startLng)
+        putNullable("endLat", entity.endLat)
+        putNullable("endLng", entity.endLng)
     }
 
     fun deleteById(id: String): JsonObject = buildJsonObject {

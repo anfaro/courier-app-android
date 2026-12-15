@@ -80,4 +80,5 @@
     <string name="cd_session_clear_search">Clear search</string>
     <string name="cd_session_decrease">Decrease packages</string>
     <string name="cd_session_increase">Increase packages</string>
+    <string name="incoming_view_pending_map">View %1$d pending on map</string>
 </resources>

@@ -185,6 +185,32 @@ interface VisitDao {
     @Query("SELECT * FROM customer_visits ORDER BY visitedAt DESC")
     fun observeAll(): Flow<List<CustomerVisitEntity>>
 
+    @Query("SELECT * FROM customer_visits WHERE customerId = :customerId ORDER BY visitedAt DESC LIMIT 50")
+    fun observeForCustomer(customerId: String): Flow<List<CustomerVisitEntity>>
+
+    @Query("SELECT * FROM customer_visits WHERE customerId = :customerId")
+    suspend fun getForCustomer(customerId: String): List<CustomerVisitEntity>
+
+    @Query(
+        """
+        SELECT * FROM customer_visits
+        WHERE customerId = :customerId AND checkedOutAt IS NULL
+        ORDER BY visitedAt DESC
+        LIMIT 1
+        """,
+    )
+    fun observeActiveForCustomer(customerId: String): Flow<CustomerVisitEntity?>
+
+    @Query(
+        """
+        SELECT * FROM customer_visits
+        WHERE customerId = :customerId AND checkedOutAt IS NULL
+        ORDER BY visitedAt DESC
+        LIMIT 1
+        """,
+    )
+    suspend fun activeForCustomer(customerId: String): CustomerVisitEntity?
+
     @Query("SELECT COUNT(*) FROM customer_visits")
     fun observeCount(): Flow<Int>
 

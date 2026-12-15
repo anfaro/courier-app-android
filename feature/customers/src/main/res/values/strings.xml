@@ -26,4 +26,20 @@
     <string name="cd_customer_clear_search">Clear search</string>
     <string name="cd_customer_edit">Edit customer</string>
     <string name="cd_customer_close">Close</string>
+
+    <string name="customer_visit_history">Visit History</string>
+    <string name="customer_check_in">Check In</string>
+    <string name="customer_check_out">Check Out</string>
+    <string name="customer_visit_recorded">Visit recorded!</string>
+    <string name="customer_checked_in">Checked in</string>
+    <string name="customer_checked_out">Checked out!</string>
+    <string name="customer_visit_notes">Visit Notes (optional)</string>
+    <string name="customer_visit_notes_placeholder">Any notes about this visit…</string>
+    <string name="customer_last_visited">Last visited</string>
+    <string name="customer_visited_by">by</string>
+    <string name="customer_duration">Duration</string>
+    <string name="customer_no_visits">No visits recorded yet</string>
+    <string name="customer_check_in_failed">Failed to check in</string>
+    <string name="customer_check_out_failed">Failed to check out</string>
+    <string name="cd_customer_visit_history">Visit history</string>
 </resources>

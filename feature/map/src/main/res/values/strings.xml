@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_title">Route Planner</string>
+    <string name="map_start_label">Start Point (HQ/Home)</string>
+    <string name="map_start_hint">Paste Google Maps Link or use My Location…</string>
+    <string name="map_start_coords">%1$.4f, %2$.4f</string>
+    <string name="map_calculate">Generate Best Route</string>
+    <string name="map_calculating">Calculating…</string>
+    <string name="map_calculate_count">Generate Best Route (%1$d)</string>
+    <string name="map_distance">Distance</string>
+    <string name="map_duration">Duration</string>
+    <string name="map_etc">ETC</string>
+    <string name="map_clear">Clear Route</string>
+    <string name="map_save_route">Save Route</string>
+    <string name="map_saved_routes">Saved Routes</string>
+    <string name="map_route_saved">Route saved!</string>
+    <string name="map_route_deleted">Route deleted</string>
+    <string name="map_loaded">Loaded: %1$s</string>
+    <string name="map_no_saved_routes">No saved routes yet</string>
+    <string name="map_save_title">Save Current Route</string>
+    <string name="map_save_desc">Give your route a name so you can load it later.</string>
+    <string name="map_save_name_hint">e.g. Tuesday Morning Route</string>
+    <string name="map_save_name_label">Route name</string>
+    <string name="map_selected_count">%1$d selected</string>
+    <string name="map_select_all">All</string>
+    <string name="map_select_none">None</string>
+    <string name="map_all_customers">All Customers (%1$d)</string>
+    <string name="map_no_customers">No customers with pinned locations yet.</string>
+    <string name="map_no_selection">Select customers to plan a route</string>
+    <string name="map_route_fallback">Showing straight-line route</string>
+    <string name="map_resolve_failed">Could not extract coordinates from that link</string>
+    <string name="map_location_permission">Location permission is needed to use My Location</string>
+    <string name="map_location_failed">Could not get location</string>
+    <string name="map_save_action">Save</string>
+    <string name="map_cancel">Cancel</string>
+    <string name="map_route_order">Stop %1$d</string>
+    <string name="cd_map_customer_list">Customer list</string>
+    <string name="cd_map_saved_routes">Saved routes</string>
+    <string name="cd_map_my_location">My location</string>
+    <string name="cd_map_clear_start">Clear start point</string>
+    <string name="cd_map_delete_route">Delete saved route</string>
+    <string name="cd_map_load_route">Load route</string>
+</resources>

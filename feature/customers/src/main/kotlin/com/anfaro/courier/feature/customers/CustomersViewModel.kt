@@ -4,17 +4,23 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anfaro.courier.core.data.repository.ClusterRepository
 import com.anfaro.courier.core.data.repository.CustomerRepository
+import com.anfaro.courier.core.data.repository.VisitRepository
 import com.anfaro.courier.core.data.util.IdGenerator
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.database.entity.CustomerEntity
+import com.anfaro.courier.core.database.entity.CustomerVisitEntity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -54,6 +60,7 @@ data class CustomerEditorState(
 class CustomersViewModel @Inject constructor(
     private val customerRepository: CustomerRepository,
     clusterRepository: ClusterRepository,
+    private val visitRepository: VisitRepository,
 ) : ViewModel() {
     private val searchQuery = MutableStateFlow("")
     private val selectedClusterId = MutableStateFlow<String?>(null)
@@ -63,6 +70,30 @@ class CustomersViewModel @Inject constructor(
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val selectedEditorCustomerId: Flow<String?> = _editorState
+        .map { it?.customerId }
+        .distinctUntilChanged()
+
+    val visits: StateFlow<List<CustomerVisitEntity>> = selectedEditorCustomerId
+        .flatMapLatest { customerId ->
+            if (customerId == null) flowOf(emptyList()) else visitRepository.observeVisits(customerId)
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
+    val activeVisit: StateFlow<CustomerVisitEntity?> = selectedEditorCustomerId
+        .flatMapLatest { customerId ->
+            if (customerId == null) flowOf(null) else visitRepository.observeActiveVisit(customerId)
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
 
     private val filteredCustomers = combine(searchQuery, selectedClusterId) { query, clusterId ->
         query to clusterId
@@ -234,6 +265,19 @@ class CustomersViewModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    fun checkIn(notes: String, onResult: (Result<String>) -> Unit) {
+        val customerId = _editorState.value?.customerId ?: return
+        viewModelScope.launch {
+            onResult(visitRepository.checkIn(customerId, notes))
+        }
+    }
+
+    fun checkOut(visitId: String, onResult: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            onResult(visitRepository.checkOut(visitId))
         }
     }
 }

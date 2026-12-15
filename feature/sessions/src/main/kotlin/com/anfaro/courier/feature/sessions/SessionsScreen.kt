@@ -94,7 +94,10 @@ private val DELIVERY_STATUSES = listOf(
 )
 
 @Composable
-fun SessionsRoute(viewModel: SessionsViewModel = hiltViewModel()) {
+fun SessionsRoute(
+    onOpenMap: (List<String>) -> Unit = {},
+    viewModel: SessionsViewModel = hiltViewModel(),
+) {
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val selectedSessionId by viewModel.selectedSessionId.collectAsStateWithLifecycle()
     val selectedIncomingId by viewModel.selectedIncomingId.collectAsStateWithLifecycle()
@@ -159,6 +162,7 @@ fun SessionsRoute(viewModel: SessionsViewModel = hiltViewModel()) {
                     onDeleteDelivery = { deliveryId, onResult ->
                         viewModel.deleteDelivery(deliveryId, onResult)
                     },
+                    onOpenMap = onOpenMap,
                 )
             } else if (detail.session == null) {
                 LoadingScreen()
@@ -732,6 +736,7 @@ private fun IncomingDetailScreen(
     onAddDeliveries: (List<PackageAssignment>, (Result<List<String>>) -> Unit) -> Unit,
     onUpdateDelivery: (String, String, Int, (Result<Unit>) -> Unit) -> Unit,
     onDeleteDelivery: (String, (Result<Unit>) -> Unit) -> Unit,
+    onOpenMap: (List<String>) -> Unit = {},
 ) {
     val locale = LocalConfiguration.current.locales[0]
     var showEditTime by remember { mutableStateOf(false) }
@@ -836,6 +841,21 @@ private fun IncomingDetailScreen(
 
                 item {
                     SectionHeader(title = stringResource(R.string.session_deliveries_title))
+                }
+
+                val pendingCustomerIds = deliveries
+                    .filter { it.delivery.status == SessionRepository.STATUS_PENDING }
+                    .map { it.delivery.customerId }
+                    .distinct()
+                if (pendingCustomerIds.isNotEmpty()) {
+                    item {
+                        Button(
+                            onClick = { onOpenMap(pendingCustomerIds) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.incoming_view_pending_map, pendingCustomerIds.size))
+                        }
+                    }
                 }
 
                 if (deliveries.isEmpty()) {

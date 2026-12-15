@@ -213,6 +213,51 @@ class SyncApiTest {
     }
 
     @Test
+    fun `resolve map link posts url with bearer auth and parses coordinates or backend error`() = runTest {
+        var capturedUrl = ""
+        var capturedAuth: String? = null
+        var calls = 0
+        val engine = MockEngine { request ->
+            calls++
+            capturedUrl = request.url.toString()
+            capturedAuth = request.headers[HttpHeaders.Authorization]
+            if (calls == 1) {
+                respond(
+                    content = """{"lat":"-6.2088","lng":"106.8456"}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+            } else {
+                respond(
+                    content = """{"message":"URL host not allowed"}""",
+                    status = HttpStatusCode.BadRequest,
+                    headers = jsonHeaders(),
+                )
+            }
+        }
+
+        val syncApi = api(engine)
+        val resolved = syncApi.resolveMapLink(
+            token = "secret-token",
+            url = "https://maps.google.com/?q=-6.2088,106.8456",
+            baseUrl = "https://courier.example.com/",
+        )
+
+        assertEquals("Bearer secret-token", capturedAuth)
+        assertEquals("https://courier.example.com/api/resolve-maps", capturedUrl)
+        assertEquals("-6.2088", resolved.lat)
+        assertEquals("106.8456", resolved.lng)
+
+        try {
+            syncApi.resolveMapLink("secret-token", "https://forbidden.example/x")
+            fail("expected ApiException")
+        } catch (e: ApiException) {
+            assertEquals(400, e.statusCode)
+            assertEquals("URL host not allowed", e.message)
+        }
+    }
+
+    @Test
     fun `error responses throw ApiException with backend message or status fallback`() = runTest {
         val engine = MockEngine { request ->
             when (request.url.encodedPath) {

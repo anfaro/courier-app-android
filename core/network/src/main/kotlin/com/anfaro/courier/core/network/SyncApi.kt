@@ -6,6 +6,8 @@ import com.anfaro.courier.core.network.model.PullResponse
 import com.anfaro.courier.core.network.model.PushMutationDto
 import com.anfaro.courier.core.network.model.PushRequest
 import com.anfaro.courier.core.network.model.PushResponse
+import com.anfaro.courier.core.network.model.ResolveMapRequest
+import com.anfaro.courier.core.network.model.ResolveMapResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
@@ -63,6 +65,19 @@ class SyncApi @Inject constructor(
     suspend fun refresh(token: String, baseUrl: String? = null): LoginResponse {
         val response = client.post("${resolveBaseUrl(baseUrl)}api/mobile/refresh") {
             bearerAuth(token)
+        }
+        return response.requireBody()
+    }
+
+    suspend fun resolveMapLink(
+        token: String,
+        url: String,
+        baseUrl: String? = null,
+    ): ResolveMapResponse {
+        val response = client.post("${resolveBaseUrl(baseUrl)}api/resolve-maps") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(ResolveMapRequest(url))
         }
         return response.requireBody()
     }

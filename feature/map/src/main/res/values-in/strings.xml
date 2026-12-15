@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_title">Perencana Rute</string>
+    <string name="map_start_label">Titik Mulai (Pusat/Rumah)</string>
+    <string name="map_start_hint">Tempel tautan Google Maps atau gunakan Lokasi Saya…</string>
+    <string name="map_start_coords">%1$.4f, %2$.4f</string>
+    <string name="map_calculate">Buat Rute Terbaik</string>
+    <string name="map_calculating">Menghitung…</string>
+    <string name="map_calculate_count">Buat Rute Terbaik (%1$d)</string>
+    <string name="map_distance">Jarak</string>
+    <string name="map_duration">Durasi</string>
+    <string name="map_etc">Estimasi Selesai</string>
+    <string name="map_clear">Hapus Rute</string>
+    <string name="map_save_route">Simpan Rute</string>
+    <string name="map_saved_routes">Rute Tersimpan</string>
+    <string name="map_route_saved">Rute disimpan!</string>
+    <string name="map_route_deleted">Rute dihapus</string>
+    <string name="map_loaded">Dimuat: %1$s</string>
+    <string name="map_no_saved_routes">Belum ada rute tersimpan</string>
+    <string name="map_save_title">Simpan Rute Saat Ini</string>
+    <string name="map_save_desc">Beri nama rute Anda agar dapat dimuat kembali nanti.</string>
+    <string name="map_save_name_hint">cth. Rute Selasa Pagi</string>
+    <string name="map_save_name_label">Nama rute</string>
+    <string name="map_selected_count">%1$d dipilih</string>
+    <string name="map_select_all">Semua</string>
+    <string name="map_select_none">Tidak ada</string>
+    <string name="map_all_customers">Semua Pelanggan (%1$d)</string>
+    <string name="map_no_customers">Belum ada pelanggan dengan lokasi tersemat.</string>
+    <string name="map_no_selection">Pilih pelanggan untuk merencanakan rute</string>
+    <string name="map_route_fallback">Menampilkan rute garis lurus</string>
+    <string name="map_resolve_failed">Tidak dapat mengekstrak koordinat dari tautan tersebut</string>
+    <string name="map_location_permission">Izin lokasi diperlukan untuk menggunakan Lokasi Saya</string>
+    <string name="map_location_failed">Tidak dapat memperoleh lokasi</string>
+    <string name="map_save_action">Simpan</string>
+    <string name="map_cancel">Batal</string>
+    <string name="map_route_order">Berhenti %1$d</string>
+    <string name="cd_map_customer_list">Daftar pelanggan</string>
+    <string name="cd_map_saved_routes">Rute tersimpan</string>
+    <string name="cd_map_my_location">Lokasi saya</string>
+    <string name="cd_map_clear_start">Hapus titik mulai</string>
+    <string name="cd_map_delete_route">Hapus rute tersimpan</string>
+    <string name="cd_map_load_route">Muat rute</string>
+</resources>

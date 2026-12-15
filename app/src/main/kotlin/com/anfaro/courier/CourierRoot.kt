@@ -1,14 +1,17 @@
 package com.anfaro.courier
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -38,6 +41,7 @@ import com.anfaro.courier.feature.auth.LoginRoute
 import com.anfaro.courier.feature.clusters.ClustersRoute
 import com.anfaro.courier.feature.customers.CustomersRoute
 import com.anfaro.courier.feature.home.HomeRoute
+import com.anfaro.courier.feature.map.MapRoute
 import com.anfaro.courier.feature.sessions.SessionsRoute
 import com.anfaro.courier.feature.settings.SettingsRoute
 
@@ -68,6 +72,13 @@ fun CourierRoot(viewModel: AppViewModel = hiltViewModel()) {
 @Composable
 private fun MainScaffold(onLogout: () -> Unit) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.Home) }
+    var showMap by rememberSaveable { mutableStateOf(false) }
+    var pendingMapCustomerIds by remember { mutableStateOf<List<String>?>(null) }
+
+    BackHandler(enabled = showMap) {
+        showMap = false
+        pendingMapCustomerIds = null
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -75,15 +86,43 @@ private fun MainScaffold(onLogout: () -> Unit) {
             CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        text = if (selectedTab == MainTab.Home) {
-                            stringResource(R.string.app_name)
-                        } else {
-                            stringResource(selectedTab.labelRes)
+                        text = when {
+                            showMap -> stringResource(R.string.nav_map)
+                            selectedTab == MainTab.Home -> stringResource(R.string.app_name)
+                            else -> stringResource(selectedTab.labelRes)
                         },
                         fontWeight = FontWeight.ExtraBold,
                     )
                 },
+                navigationIcon = {
+                    if (showMap) {
+                        IconButton(
+                            onClick = {
+                                showMap = false
+                                pendingMapCustomerIds = null
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(R.string.cd_map_back),
+                            )
+                        }
+                    }
+                },
                 actions = {
+                    if (!showMap) {
+                        IconButton(
+                            onClick = {
+                                pendingMapCustomerIds = null
+                                showMap = true
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Map,
+                                contentDescription = stringResource(R.string.cd_open_map),
+                            )
+                        }
+                    }
                     IconButton(onClick = onLogout) {
                         Icon(
                             imageVector = Icons.Outlined.Logout,
@@ -97,6 +136,7 @@ private fun MainScaffold(onLogout: () -> Unit) {
             )
         },
         bottomBar = {
+            if (!showMap) {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
                 tonalElevation = 4.dp,
@@ -123,6 +163,7 @@ private fun MainScaffold(onLogout: () -> Unit) {
                     )
                 }
             }
+            }
         },
     ) { innerPadding ->
         Box(
@@ -130,12 +171,24 @@ private fun MainScaffold(onLogout: () -> Unit) {
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            when (selectedTab) {
-                MainTab.Home -> HomeRoute()
-                MainTab.Customers -> CustomersRoute()
-                MainTab.Sessions -> SessionsRoute()
-                MainTab.Clusters -> ClustersRoute()
-                MainTab.Settings -> SettingsRoute()
+            if (showMap) {
+                MapRoute(
+                    preselectedCustomerIds = pendingMapCustomerIds,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                when (selectedTab) {
+                    MainTab.Home -> HomeRoute()
+                    MainTab.Customers -> CustomersRoute()
+                    MainTab.Sessions -> SessionsRoute(
+                        onOpenMap = { customerIds ->
+                            pendingMapCustomerIds = customerIds
+                            showMap = true
+                        },
+                    )
+                    MainTab.Clusters -> ClustersRoute()
+                    MainTab.Settings -> SettingsRoute()
+                }
             }
         }
     }
