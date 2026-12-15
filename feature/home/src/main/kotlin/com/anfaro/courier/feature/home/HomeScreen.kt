@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -48,7 +49,6 @@ import com.anfaro.courier.core.designsystem.theme.BrandIndigo
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun HomeRoute(
@@ -70,9 +70,10 @@ fun HomeScreen(
         now.hour < 18 -> R.string.home_greeting_afternoon
         else -> R.string.home_greeting_evening
     }
-    val dateText = remember {
+    val locale = LocalConfiguration.current.locales[0]
+    val dateText = remember(locale) {
         java.time.ZonedDateTime.now(jakarta).format(
-            DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.getDefault()),
+            DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale),
         )
     }
 
@@ -202,6 +203,7 @@ private fun HeroCard(
     dateText: String,
     roleLabel: String,
 ) {
+    val locale = LocalConfiguration.current.locales[0]
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -218,7 +220,7 @@ private fun HeroCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = dateText.uppercase(Locale.getDefault()),
+                    text = dateText.uppercase(locale),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.8f),
                 )
@@ -246,7 +248,7 @@ private fun HeroCard(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = stringResource(R.string.home_hero_label).uppercase(Locale.getDefault()),
+                text = stringResource(R.string.home_hero_label).uppercase(locale),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = 0.75f),
             )
@@ -262,6 +264,7 @@ private fun StatCard(
     tint: Color,
     modifier: Modifier = Modifier,
 ) {
+    val locale = LocalConfiguration.current.locales[0]
     CourierCard(modifier = modifier) {
         Column(
             modifier = Modifier
@@ -289,7 +292,7 @@ private fun StatCard(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = label.uppercase(Locale.getDefault()),
+                text = label.uppercase(locale),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
