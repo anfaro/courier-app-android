@@ -5,7 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
-import io.ktor.client.request.timeout
+import io.ktor.client.plugins.timeout
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import io.ktor.http.isSuccess
