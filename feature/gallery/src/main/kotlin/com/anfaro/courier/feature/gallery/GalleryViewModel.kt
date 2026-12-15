@@ -63,7 +63,7 @@ internal fun galleryAspectRatio(id: String): Float {
         hash = (hash * 31 + char.code)
     }
     val unsigned = hash.toUInt()
-    return GALLERY_ASPECT_RATIOS[(unsigned % GALLERY_ASPECT_RATIOS.size).toInt()]
+    return GALLERY_ASPECT_RATIOS[(unsigned % GALLERY_ASPECT_RATIOS.size.toUInt()).toInt()]
 }
 
 data class GalleryUiState(

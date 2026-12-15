@@ -10,7 +10,6 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,8 +85,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImagePainter
-import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.SubcomposeAsyncImageContent
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import kotlinx.coroutines.Dispatchers
@@ -509,32 +508,49 @@ private fun GalleryImage(urls: List<String>, modifier: Modifier = Modifier) {
     var index by remember(urls) { mutableIntStateOf(0) }
     var failed by remember(urls) { mutableStateOf(false) }
     val currentUrl = urls.getOrNull(index)
-    val painter = rememberAsyncImagePainter(model = currentUrl)
-
-    LaunchedEffect(painter.state, index, currentUrl) {
-        if (painter.state is AsyncImagePainter.State.Error && currentUrl != null) {
-            if (index < urls.lastIndex) {
-                index++
-            } else {
-                failed = true
-            }
-        }
-    }
 
     Box(
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
         if (currentUrl != null && !failed) {
-            Image(
-                painter = painter,
+            SubcomposeAsyncImage(
+                model = currentUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
+                loading = {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    }
+                },
+                error = {
+                    LaunchedEffect(currentUrl) {
+                        if (index < urls.lastIndex) {
+                            index++
+                        } else {
+                            failed = true
+                        }
+                    }
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Home,
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        )
+                    }
+                },
+                success = {
+                    SubcomposeAsyncImageContent()
+                },
             )
-            if (painter.state is AsyncImagePainter.State.Loading) {
-                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-            }
         } else {
             Icon(
                 imageVector = Icons.Outlined.Home,
