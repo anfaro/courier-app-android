@@ -46,6 +46,7 @@ class MediaApiTest {
             path = request.url.encodedPath
             auth = request.headers[HttpHeaders.Authorization]
             contentType = request.headers[HttpHeaders.ContentType]
+                ?: request.body.contentType?.toString()
             respond(
                 content = """{"message":"File uploaded successfully","url":"https://cdn.example.com/house.webp"}""",
                 status = HttpStatusCode.Created,
