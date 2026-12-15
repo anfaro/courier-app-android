@@ -114,7 +114,3 @@ class CustomerRepository @Inject constructor(
         }
     }
 }
-</｜DSML｜ parameter_path>
-</｜DSML｜ invoke>
-<｜DSML｜ invoke name="write">
-<｜DSML｜ parameter name="path" string="true">/data/data/com.termux/files/home/personal_project/courier-app-android/core/data/src/main/kotlin/com/anfaro/courier/core/data/repository/ClusterRepository.kt
