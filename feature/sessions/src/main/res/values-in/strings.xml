@@ -12,6 +12,7 @@
     <string name="session_back">Kembali</string>
     <string name="session_edit_date_title">Ubah tanggal sesi</string>
     <string name="session_empty_title">Belum ada sesi</string>
+    <string name="session_list_title">Sesi</string>
     <string name="session_empty_body">Buat sesi untuk mulai mencatat paket masuk dan pengiriman.</string>
     <string name="session_finalized_badge">Final</string>
     <string name="session_finalize">Finalkan</string>

@@ -12,6 +12,7 @@
     <string name="session_back">Back</string>
     <string name="session_edit_date_title">Edit session date</string>
     <string name="session_empty_title">No sessions yet</string>
+    <string name="session_list_title">Sessions</string>
     <string name="session_empty_body">Create a session to start recording incoming packages and deliveries.</string>
     <string name="session_finalized_badge">Finalized</string>
     <string name="session_finalize">Finalize</string>

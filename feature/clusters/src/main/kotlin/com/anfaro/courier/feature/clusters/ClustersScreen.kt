@@ -111,6 +111,14 @@ fun ClustersScreen(
             contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item {
+                Text(
+                    text = stringResource(R.string.cluster_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                )
+            }
             if (state.clusters.isEmpty()) {
                 item {
                     CourierCard(modifier = Modifier.fillMaxWidth()) {
