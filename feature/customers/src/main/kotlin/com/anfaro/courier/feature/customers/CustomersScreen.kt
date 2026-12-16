@@ -7,10 +7,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -118,19 +120,58 @@ fun CustomersRoute(
     }
 
     val detailState = detail
-    if (detailState != null) {
-        CustomerDetailScreen(
-            detail = detailState,
-            onBack = viewModel::closeCustomerDetails,
-            onEdit = { viewModel.openCustomer(detailState.customer.id) },
-            onShare = { onResult ->
-                viewModel.shareCustomerLink(detailState.customer.id, onResult)
-            },
-            onOpenCluster = onOpenCluster,
-            onOpenSession = onOpenSession,
-            onCheckOut = viewModel::checkOut,
-        )
-    } else {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val expandedTwoPane = maxWidth >= 840.dp && detailState != null
+        if (expandedTwoPane) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(0.42f)) {
+                    val isSyncingList by viewModel.isSyncing.collectAsStateWithLifecycle()
+                    CustomersScreen(
+                        state = state,
+                        onQueryChange = viewModel::onQueryChange,
+                        onClusterFilterToggle = viewModel::onClusterFilterToggle,
+                        onQuickFilterChange = viewModel::onQuickFilterChange,
+                        onSortChange = viewModel::onSortChange,
+                        onAddCustomer = viewModel::openNewCustomer,
+                        onEditCustomer = viewModel::openCustomer,
+                        onOpenCustomer = viewModel::openCustomerDetails,
+                        isRefreshing = isSyncingList,
+                        onRefresh = viewModel::refreshSync,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(LocalCourierTokens.current.cardBorder.copy(alpha = 0.6f)),
+                )
+                Box(modifier = Modifier.weight(0.58f)) {
+                    CustomerDetailScreen(
+                        detail = detailState!!,
+                        onBack = viewModel::closeCustomerDetails,
+                        onEdit = { viewModel.openCustomer(detailState.customer.id) },
+                        onShare = { onResult ->
+                            viewModel.shareCustomerLink(detailState.customer.id, onResult)
+                        },
+                        onOpenCluster = onOpenCluster,
+                        onOpenSession = onOpenSession,
+                        onCheckOut = viewModel::checkOut,
+                    )
+                }
+            }
+        } else if (detailState != null) {
+            CustomerDetailScreen(
+                detail = detailState,
+                onBack = viewModel::closeCustomerDetails,
+                onEdit = { viewModel.openCustomer(detailState.customer.id) },
+                onShare = { onResult ->
+                    viewModel.shareCustomerLink(detailState.customer.id, onResult)
+                },
+                onOpenCluster = onOpenCluster,
+                onOpenSession = onOpenSession,
+                onCheckOut = viewModel::checkOut,
+            )
+        } else {
         val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
         CustomersScreen(
             state = state,
@@ -144,6 +185,7 @@ fun CustomersRoute(
             isRefreshing = isSyncing,
             onRefresh = viewModel::refreshSync,
         )
+        }
     }
 
     editor?.let { editorState ->
@@ -517,19 +559,20 @@ private fun CustomerEditorDialog(
     val checkOutFailedText = stringResource(R.string.customer_check_out_failed)
     val visitOkText = stringResource(R.string.customer_ok)
 
-    Dialog(
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+    )
+    androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        sheetState = sheetState,
+        dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .statusBarsPadding()
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.94f)
                     .navigationBarsPadding()
                     .imePadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -753,7 +796,6 @@ private fun CustomerEditorDialog(
                     }
                 }
             }
-        }
     }
 
     if (confirmDelete) {

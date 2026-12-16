@@ -82,20 +82,54 @@ fun ClustersRoute(
     }
 
     val detailState = detail
-    if (detailState != null) {
-        ClusterDetailScreen(
-            detail = detailState,
-            onBack = viewModel::closeClusterDetails,
-            onEdit = { viewModel.openEditor(detailState.cluster.cluster) },
-            onOpenCustomer = onOpenCustomer,
-        )
-    } else {
-        ClustersScreen(
-            state = state,
-            onAddCluster = viewModel::openNewCluster,
-            onEditCluster = viewModel::openEditor,
-            onOpenCluster = viewModel::openClusterDetails,
-        )
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val expandedTwoPane = maxWidth >= 840.dp && detailState != null
+        if (expandedTwoPane) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(0.42f)) {
+                    val isSyncingList by viewModel.isSyncing.collectAsStateWithLifecycle()
+                    ClustersScreen(
+                        state = state,
+                        onAddCluster = viewModel::openNewCluster,
+                        onEditCluster = viewModel::openEditor,
+                        onOpenCluster = viewModel::openClusterDetails,
+                        isRefreshing = isSyncingList,
+                        onRefresh = viewModel::refreshSync,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(com.anfaro.courier.core.designsystem.theme.LocalCourierTokens.current.cardBorder.copy(alpha = 0.6f)),
+                )
+                Box(modifier = Modifier.weight(0.58f)) {
+                    ClusterDetailScreen(
+                        detail = detailState!!,
+                        onBack = viewModel::closeClusterDetails,
+                        onEdit = { viewModel.openEditor(detailState.cluster.cluster) },
+                        onOpenCustomer = onOpenCustomer,
+                    )
+                }
+            }
+        } else if (detailState != null) {
+            ClusterDetailScreen(
+                detail = detailState,
+                onBack = viewModel::closeClusterDetails,
+                onEdit = { viewModel.openEditor(detailState.cluster.cluster) },
+                onOpenCustomer = onOpenCustomer,
+            )
+        } else {
+            val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+            ClustersScreen(
+                state = state,
+                onAddCluster = viewModel::openNewCluster,
+                onEditCluster = viewModel::openEditor,
+                onOpenCluster = viewModel::openClusterDetails,
+                isRefreshing = isSyncing,
+                onRefresh = viewModel::refreshSync,
+            )
+        }
     }
 
     editor?.let { editorState ->

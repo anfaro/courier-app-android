@@ -14,8 +14,11 @@ import android.os.Bundle
 import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +80,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.database.entity.SavedRouteEntity
 import com.anfaro.courier.core.designsystem.components.EmptyState
+import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
+import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
 import com.anfaro.courier.core.network.RouteCoordinate
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -387,13 +392,32 @@ private fun MapScreen(
             }
         }
 
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = glassSurfaceColor(alpha = 0.9f),
+            contentColor = LocalCourierTokens.current.textPrimary,
+            border = BorderStroke(1.dp, LocalCourierTokens.current.cardBorder),
+            shadowElevation = 8.dp,
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
+                .heightIn(max = 420.dp)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .width(36.dp)
+                    .height(4.dp)
+                    .background(
+                        LocalCourierTokens.current.textSecondary.copy(alpha = 0.4f),
+                        androidx.compose.foundation.shape.CircleShape,
+                    ),
+            )
             Text(
                 text = stringResource(R.string.map_start_label),
                 style = MaterialTheme.typography.labelSmall,
@@ -498,6 +522,7 @@ private fun MapScreen(
                     }
                     OutlinedButton(
                         onClick = onClearRoute,
+
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(
@@ -507,6 +532,7 @@ private fun MapScreen(
                     }
                 }
             }
+        }
         }
     }
 
