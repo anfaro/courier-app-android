@@ -435,7 +435,7 @@ private fun AppearanceCard() {
                     label = stringResource(R.string.settings_style_md3),
                     desc = stringResource(R.string.settings_style_md3_desc),
                     selected = themeState.style == ThemeStyle.MD3,
-                    onClick = { themeState.setStyle(ThemeStyle.MD3) },
+                    onClick = { themeState.updateStyle(ThemeStyle.MD3) },
                     modifier = Modifier.weight(1f),
                 )
                 ThemeStyleOption(
@@ -443,7 +443,7 @@ private fun AppearanceCard() {
                     label = stringResource(R.string.settings_style_clay),
                     desc = stringResource(R.string.settings_style_clay_desc),
                     selected = themeState.style == ThemeStyle.CLAY,
-                    onClick = { themeState.setStyle(ThemeStyle.CLAY) },
+                    onClick = { themeState.updateStyle(ThemeStyle.CLAY) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -456,7 +456,7 @@ private fun AppearanceCard() {
                     label = stringResource(R.string.settings_style_neu),
                     desc = stringResource(R.string.settings_style_neu_desc),
                     selected = themeState.style == ThemeStyle.NEU,
-                    onClick = { themeState.setStyle(ThemeStyle.NEU) },
+                    onClick = { themeState.updateStyle(ThemeStyle.NEU) },
                     modifier = Modifier.weight(1f),
                 )
                 ThemeStyleOption(
@@ -464,7 +464,7 @@ private fun AppearanceCard() {
                     label = stringResource(R.string.settings_style_cli),
                     desc = stringResource(R.string.settings_style_cli_desc),
                     selected = themeState.style == ThemeStyle.CLI,
-                    onClick = { themeState.setStyle(ThemeStyle.CLI) },
+                    onClick = { themeState.updateStyle(ThemeStyle.CLI) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -484,19 +484,19 @@ private fun AppearanceCard() {
                     ThemeModeOption(
                         label = stringResource(R.string.settings_mode_light),
                         selected = themeState.mode == ThemeMode.LIGHT,
-                        onClick = { themeState.setMode(ThemeMode.LIGHT) },
+                        onClick = { themeState.updateMode(ThemeMode.LIGHT) },
                         modifier = Modifier.weight(1f),
                     )
                     ThemeModeOption(
                         label = stringResource(R.string.settings_mode_dark),
                         selected = themeState.mode == ThemeMode.DARK,
-                        onClick = { themeState.setMode(ThemeMode.DARK) },
+                        onClick = { themeState.updateMode(ThemeMode.DARK) },
                         modifier = Modifier.weight(1f),
                     )
                     ThemeModeOption(
                         label = stringResource(R.string.settings_mode_system),
                         selected = themeState.mode == ThemeMode.SYSTEM,
-                        onClick = { themeState.setMode(ThemeMode.SYSTEM) },
+                        onClick = { themeState.updateMode(ThemeMode.SYSTEM) },
                         modifier = Modifier.weight(1f),
                     )
                 }

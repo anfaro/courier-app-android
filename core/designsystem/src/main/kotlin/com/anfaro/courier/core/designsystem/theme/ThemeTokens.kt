@@ -356,12 +356,12 @@ class CourierThemeState internal constructor(
     var mode by mutableStateOf(initialMode)
         private set
 
-    fun setStyle(newStyle: ThemeStyle) {
+    fun updateStyle(newStyle: ThemeStyle) {
         style = newStyle
         prefs.edit().putString(KEY_STYLE, newStyle.name).apply()
     }
 
-    fun setMode(newMode: ThemeMode) {
+    fun updateMode(newMode: ThemeMode) {
         mode = newMode
         prefs.edit().putString(KEY_MODE, newMode.name).apply()
     }
