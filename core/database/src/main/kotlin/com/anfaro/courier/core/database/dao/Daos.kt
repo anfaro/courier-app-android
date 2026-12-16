@@ -283,6 +283,12 @@ interface SessionDao {
     @Query("SELECT * FROM incomings WHERE sessionId = :sessionId ORDER BY time ASC, createdAt ASC")
     fun observeIncomingsForSession(sessionId: String): Flow<List<IncomingEntity>>
 
+    @Query("SELECT * FROM incomings ORDER BY time ASC, createdAt ASC")
+    fun observeAllIncomings(): Flow<List<IncomingEntity>>
+
+    @Query("SELECT * FROM session_deliveries ORDER BY createdAt ASC")
+    fun observeAllDeliveries(): Flow<List<SessionDeliveryEntity>>
+
     @Query("SELECT * FROM session_deliveries WHERE sessionId = :sessionId ORDER BY createdAt ASC")
     fun observeDeliveriesForSession(sessionId: String): Flow<List<SessionDeliveryEntity>>
 

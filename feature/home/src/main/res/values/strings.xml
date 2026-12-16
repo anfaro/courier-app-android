@@ -73,4 +73,14 @@
     <string name="home_gallery_title">House Gallery</string>
     <string name="home_gallery_subtitle">Browse house photos of every customer.</string>
     <string name="home_add_customer_title">Add Customer</string>
+    <string name="today_next_incoming">Next incoming</string>
+    <string name="today_pending_deliveries">Pending deliveries</string>
+    <string name="today_all_caught_up">All caught up</string>
+    <string name="today_no_pending">No pending deliveries for today.</string>
+    <string name="today_no_deliveries">No deliveries scheduled today.</string>
+    <string name="today_add_incoming">Add incoming</string>
+    <string name="today_open_route">Open route</string>
+    <string name="today_open">Open</string>
+    <string name="today_synced">Synced</string>
+    <string name="today_packages">packages</string>
 </resources>

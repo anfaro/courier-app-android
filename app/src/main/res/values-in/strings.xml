@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">Kurir</string>
     <string name="nav_home">Beranda</string>
+    <string name="nav_today">Hari Ini</string>
+    <string name="customers_segment_customers">Pelanggan</string>
+    <string name="customers_segment_clusters">Klaster</string>
     <string name="nav_customers">Pelanggan</string>
     <string name="nav_sessions">Sesi</string>
     <string name="nav_clusters">Klaster</string>

@@ -908,6 +908,13 @@ private fun IncomingDetailScreen(
                             item = item,
                             canEdit = canEdit,
                             onClick = { if (canEdit) editingDelivery = item },
+                            onQuickStatus = { status ->
+                                onUpdateDelivery(item.delivery.id, status, item.delivery.packages.toIntOrNull() ?: 1) { result ->
+                                    result.onFailure { error ->
+                                        message = error.message ?: genericError
+                                    }
+                                }
+                            },
                         )
                     }
                 }
@@ -1032,6 +1039,7 @@ private fun DeliveryCard(
     item: DeliveryItem,
     canEdit: Boolean,
     onClick: () -> Unit,
+    onQuickStatus: (String) -> Unit = {},
 ) {
     val packages = item.delivery.packages.toIntOrNull() ?: 0
     CourierCard(
@@ -1039,6 +1047,7 @@ private fun DeliveryCard(
             .fillMaxWidth()
             .clickable(enabled = canEdit, onClick = onClick),
     ) {
+      Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1087,7 +1096,61 @@ private fun DeliveryCard(
                 )
             }
         }
+        if (canEdit) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DELIVERY_STATUSES.forEach { status ->
+                    val selected = item.delivery.status == status
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(enabled = !selected) { onQuickStatus(status) },
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        contentColor = if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (selected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                            } else {
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                            },
+                        ),
+                    ) {
+                        Text(
+                            text = stringResource(deliveryStatusTextRes(status)),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        }
+      }
     }
+}
+
+private fun deliveryStatusTextRes(status: String): Int = when (status) {
+    SessionRepository.STATUS_DELIVERED -> R.string.delivery_status_delivered
+    SessionRepository.STATUS_RETURNED -> R.string.delivery_status_returned
+    SessionRepository.STATUS_RESCHEDULED -> R.string.delivery_status_rescheduled
+    else -> R.string.delivery_status_pending
 }
 
 @Composable

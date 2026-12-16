@@ -73,4 +73,14 @@
     <string name="home_gallery_title">Galeri Rumah</string>
     <string name="home_gallery_subtitle">Jelajahi foto rumah setiap pelanggan.</string>
     <string name="home_add_customer_title">Tambah Pelanggan</string>
+    <string name="today_next_incoming">Paket masuk berikutnya</string>
+    <string name="today_pending_deliveries">Pengiriman tertunda</string>
+    <string name="today_all_caught_up">Semua selesai</string>
+    <string name="today_no_pending">Tidak ada pengiriman tertunda hari ini.</string>
+    <string name="today_no_deliveries">Tidak ada pengiriman terjadwal hari ini.</string>
+    <string name="today_add_incoming">Tambah paket masuk</string>
+    <string name="today_open_route">Buka rute</string>
+    <string name="today_open">Buka</string>
+    <string name="today_synced">Tersinkron</string>
+    <string name="today_packages">paket</string>
 </resources>

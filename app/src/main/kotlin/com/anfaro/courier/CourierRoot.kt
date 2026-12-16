@@ -93,14 +93,14 @@ private enum class MainTab(
     val labelRes: Int,
     val icon: ImageVector,
 ) {
-    Home(R.string.nav_home, Icons.Outlined.Home),
+    Today(R.string.nav_today, Icons.Outlined.Home),
+    Deliveries(R.string.nav_sessions, Icons.Outlined.Route),
     Customers(R.string.nav_customers, Icons.Outlined.Groups),
-    Sessions(R.string.nav_sessions, Icons.Outlined.Route),
-    Clusters(R.string.nav_clusters, Icons.Outlined.Hub),
+    Map(R.string.nav_map, Icons.Outlined.Map),
 }
 
 private enum class ShellOverlay {
-    MAP, GALLERY, ADMIN, SETTINGS, EARNINGS, SEARCH,
+    GALLERY, ADMIN, SETTINGS, EARNINGS, SEARCH,
 }
 
 @Composable
@@ -142,7 +142,8 @@ private fun MainScaffold(
     isSuperAdmin: Boolean,
     pendingCount: Int = 0,
 ) {
-    var selectedTab by rememberSaveable { mutableStateOf(MainTab.Home) }
+    var selectedTab by rememberSaveable { mutableStateOf(MainTab.Today) }
+    var customersSegment by rememberSaveable { mutableStateOf(0) }
     var overlay by rememberSaveable { mutableStateOf<ShellOverlay?>(null) }
     var pendingMapCustomerIds by remember { mutableStateOf<List<String>?>(null) }
     var pendingOpenCustomerId by remember { mutableStateOf<String?>(null) }
@@ -171,7 +172,11 @@ private fun MainScaffold(
                     userName = userName,
                     onBack = { closeOverlay() },
                     onSearchClick = { overlay = ShellOverlay.SEARCH },
-                    onMapClick = { overlay = ShellOverlay.MAP },
+                    onMapClick = {
+                        pendingMapCustomerIds = null
+                        overlay = null
+                        selectedTab = MainTab.Map
+                    },
                     onAvatarClick = { showAvatarMenu = true },
                     showMapAction = overlay == null,
                 )
@@ -183,7 +188,7 @@ private fun MainScaffold(
                             CourierBottomNavItem(
                                 label = stringResource(tab.labelRes),
                                 icon = tab.icon,
-                                badgeCount = if (tab == MainTab.Home) pendingCount else 0,
+                                badgeCount = if (tab == MainTab.Today) pendingCount else 0,
                             )
                         },
                         selectedIndex = selectedTab.ordinal,
@@ -199,7 +204,7 @@ private fun MainScaffold(
                         CourierBottomNavItem(
                             label = stringResource(tab.labelRes),
                             icon = tab.icon,
-                            badgeCount = if (tab == MainTab.Home) pendingCount else 0,
+                            badgeCount = if (tab == MainTab.Today) pendingCount else 0,
                         )
                     },
                     selectedIndex = selectedTab.ordinal,
@@ -248,10 +253,6 @@ private fun MainScaffold(
             ) { current ->
                 Box(modifier = Modifier.fillMaxSize()) {
                     when (current) {
-                        ShellOverlay.MAP -> MapRoute(
-                            preselectedCustomerIds = pendingMapCustomerIds,
-                            modifier = Modifier.fillMaxSize(),
-                        )
                         ShellOverlay.GALLERY -> GalleryRoute(
                             onOpenCustomerProfile = { customerId ->
                                 pendingOpenCustomerId = customerId
@@ -271,59 +272,92 @@ private fun MainScaffold(
                             },
                             onOpenCluster = { clusterId ->
                                 pendingOpenClusterId = clusterId
+                                customersSegment = 1
                                 overlay = null
-                                selectedTab = MainTab.Clusters
+                                selectedTab = MainTab.Customers
                             },
                             onOpenSession = { sessionId ->
                                 pendingOpenSessionId = sessionId
                                 overlay = null
-                                selectedTab = MainTab.Sessions
+                                selectedTab = MainTab.Deliveries
                             },
                             onOpenStaff = {
                                 overlay = ShellOverlay.ADMIN
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
-                        MainTab.Home -> HomeRoute(
-                            onOpenSessions = { selectedTab = MainTab.Sessions },
+                        MainTab.Today -> HomeRoute(
+                            onOpenSessions = { selectedTab = MainTab.Deliveries },
                             onAddCustomer = {
                                 pendingOpenNewCustomer = true
+                                customersSegment = 0
                                 selectedTab = MainTab.Customers
                             },
                             onOpenGallery = { overlay = ShellOverlay.GALLERY },
                             onOpenEarnings = { overlay = ShellOverlay.EARNINGS },
-                            onOpenCustomers = { selectedTab = MainTab.Customers },
-                            onOpenClusters = { selectedTab = MainTab.Clusters },
-                        )
-                        MainTab.Customers -> CustomersRoute(
-                            openCustomerId = pendingOpenCustomerId,
-                            onOpenCustomerConsumed = { pendingOpenCustomerId = null },
-                            openNewCustomer = pendingOpenNewCustomer,
-                            onOpenNewCustomerConsumed = { pendingOpenNewCustomer = false },
-                            onOpenCluster = { clusterId ->
-                                pendingOpenClusterId = clusterId
-                                selectedTab = MainTab.Clusters
+                            onOpenCustomers = {
+                                customersSegment = 0
+                                selectedTab = MainTab.Customers
+                            },
+                            onOpenClusters = {
+                                customersSegment = 1
+                                selectedTab = MainTab.Customers
                             },
                             onOpenSession = { sessionId ->
                                 pendingOpenSessionId = sessionId
-                                selectedTab = MainTab.Sessions
+                                selectedTab = MainTab.Deliveries
+                            },
+                            onOpenMap = {
+                                pendingMapCustomerIds = null
+                                selectedTab = MainTab.Map
                             },
                         )
-                        MainTab.Sessions -> SessionsRoute(
+                        MainTab.Customers -> Column(
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            CustomersSegmentControl(
+                                selectedIndex = customersSegment,
+                                onSelect = { customersSegment = it },
+                            )
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                if (customersSegment == 0) {
+                                    CustomersRoute(
+                                        openCustomerId = pendingOpenCustomerId,
+                                        onOpenCustomerConsumed = { pendingOpenCustomerId = null },
+                                        openNewCustomer = pendingOpenNewCustomer,
+                                        onOpenNewCustomerConsumed = { pendingOpenNewCustomer = false },
+                                        onOpenCluster = { clusterId ->
+                                            pendingOpenClusterId = clusterId
+                                            customersSegment = 1
+                                        },
+                                        onOpenSession = { sessionId ->
+                                            pendingOpenSessionId = sessionId
+                                            selectedTab = MainTab.Deliveries
+                                        },
+                                    )
+                                } else {
+                                    ClustersRoute(
+                                        openClusterId = pendingOpenClusterId,
+                                        onOpenClusterConsumed = { pendingOpenClusterId = null },
+                                        onOpenCustomer = { customerId ->
+                                            pendingOpenCustomerId = customerId
+                                            customersSegment = 0
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        MainTab.Deliveries -> SessionsRoute(
                             onOpenMap = { customerIds ->
                                 pendingMapCustomerIds = customerIds
-                                overlay = ShellOverlay.MAP
+                                selectedTab = MainTab.Map
                             },
                             openSessionId = pendingOpenSessionId,
                             onOpenSessionConsumed = { pendingOpenSessionId = null },
                         )
-                        MainTab.Clusters -> ClustersRoute(
-                            openClusterId = pendingOpenClusterId,
-                            onOpenClusterConsumed = { pendingOpenClusterId = null },
-                            onOpenCustomer = { customerId ->
-                                pendingOpenCustomerId = customerId
-                                selectedTab = MainTab.Customers
-                            },
+                        MainTab.Map -> MapRoute(
+                            preselectedCustomerIds = pendingMapCustomerIds,
+                            modifier = Modifier.fillMaxSize(),
                         )
                         else -> HomeRoute()
                     }
@@ -362,6 +396,64 @@ private fun MainScaffold(
                 onLogout()
             },
         )
+    }
+}
+
+@Composable
+private fun CustomersSegmentControl(
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val tokens = LocalCourierTokens.current
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            listOf(
+                stringResource(R.string.customers_segment_customers) to 0,
+                stringResource(R.string.customers_segment_clusters) to 1,
+            ).forEach { (label, index) ->
+                val selected = selectedIndex == index
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(
+                            if (selected) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                Color.Transparent
+                            },
+                        )
+                        .clickable { onSelect(index) }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            tokens.textSecondary
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -507,7 +599,6 @@ private fun GlassHeader(
 }
 
 private fun ShellOverlay.titleRes(): Int = when (this) {
-    ShellOverlay.MAP -> R.string.nav_map
     ShellOverlay.GALLERY -> R.string.nav_gallery
     ShellOverlay.ADMIN -> R.string.nav_admin
     ShellOverlay.SETTINGS -> R.string.nav_settings
