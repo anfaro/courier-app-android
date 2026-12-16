@@ -89,7 +89,7 @@ internal fun applyCustomerListOptions(
                 .thenBy { it.customer.name.lowercase() },
         )
         CustomerSort.OLDEST_VISIT -> filtered.sortedWith(
-            compareBy<CustomerListItem> { latest(it) ?: Long.MAX_VALUE }
+            compareBy<CustomerListItem> { latest(it) ?: Long.MIN_VALUE }
                 .thenBy { it.customer.name.lowercase() },
         )
         CustomerSort.MOST_VISITED -> filtered.sortedWith(
