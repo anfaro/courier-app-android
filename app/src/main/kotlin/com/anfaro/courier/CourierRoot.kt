@@ -172,13 +172,8 @@ private fun MainScaffold(
                     userName = userName,
                     onBack = { closeOverlay() },
                     onSearchClick = { overlay = ShellOverlay.SEARCH },
-                    onMapClick = {
-                        pendingMapCustomerIds = null
-                        overlay = null
-                        selectedTab = MainTab.Map
-                    },
+                    onGalleryClick = { overlay = ShellOverlay.GALLERY },
                     onAvatarClick = { showAvatarMenu = true },
-                    showMapAction = overlay == null,
                 )
             },
             bottomBar = {
@@ -463,9 +458,8 @@ private fun GlassHeader(
     userName: String,
     onBack: () -> Unit,
     onSearchClick: () -> Unit,
-    onMapClick: () -> Unit,
+    onGalleryClick: () -> Unit,
     onAvatarClick: () -> Unit,
-    showMapAction: Boolean,
 ) {
     val tokens = LocalCourierTokens.current
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -555,14 +549,12 @@ private fun GlassHeader(
                             }
                         }
                     }
-                    if (showMapAction) {
-                        IconButton(onClick = onMapClick) {
-                            Icon(
-                                imageVector = Icons.Outlined.Map,
-                                contentDescription = stringResource(R.string.cd_open_map),
-                                tint = tokens.textSecondary,
-                            )
-                        }
+                    IconButton(onClick = onGalleryClick) {
+                        Icon(
+                            imageVector = Icons.Outlined.PhotoLibrary,
+                            contentDescription = stringResource(R.string.cd_open_gallery),
+                            tint = tokens.textSecondary,
+                        )
                     }
                 }
 
