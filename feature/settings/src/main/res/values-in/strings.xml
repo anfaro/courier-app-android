@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_section_profile">Profil</string>
+    <string name="settings_section_appearance">Tampilan</string>
+    <string name="settings_theme_style">Gaya Tema</string>
+    <string name="settings_style_md3">MD3 Ekspresif</string>
+    <string name="settings_style_md3_desc">Kaca buram, cerah</string>
+    <string name="settings_style_clay">Klaymorfisme</string>
+    <string name="settings_style_clay_desc">Tanah liat pastel</string>
+    <string name="settings_style_neu">Neumorfisme</string>
+    <string name="settings_style_neu_desc">Soft UI, matte</string>
+    <string name="settings_style_cli">Terminal CLI</string>
+    <string name="settings_style_cli_desc">Monospace, datar, persegi</string>
+    <string name="settings_mode_light">Terang</string>
+    <string name="settings_mode_dark">Gelap</string>
+    <string name="settings_mode_system">Sistem</string>
     <string name="settings_section_account">Akun</string>
     <string name="settings_section_sync">Sinkronisasi &amp; data offline</string>
     <string name="settings_section_issues">Masalah sinkronisasi</string>

@@ -12,74 +12,42 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.sin
 
-/** True when the current scheme is dark (derived from background luminance). */
-@Composable
-private fun isDarkScheme(): Boolean =
-    MaterialTheme.colorScheme.background.luminance() < 0.5f
-
 /**
  * Translucent "glass" fill for bars and surfaces, meant to sit over
- * [CourierBackground] so the gradient mesh tints through.
+ * [CourierBackground] so the gradient mesh tints through. Uses the active
+ * theme's card color, boosted to at least the requested alpha (the web
+ * MD3 card is rgba white 12% + backdrop blur; we compensate for the lack
+ * of real backdrop blur by raising opacity).
  */
 @Composable
 fun glassSurfaceColor(alpha: Float = 0.62f): Color {
-    val dark = isDarkScheme()
-    return if (dark) {
-        Color(0xFF111827).copy(alpha = alpha)
-    } else {
-        Color.White.copy(alpha = alpha)
-    }
+    val tokens = LocalCourierTokens.current
+    val baseAlpha = maxOf(alpha, tokens.cardBg.alpha)
+    return tokens.cardBg.copy(alpha = baseAlpha)
 }
 
-/** Hairline light border used on glass surfaces. */
+/** Hairline border used on glass surfaces (from the active theme tokens). */
 @Composable
-fun glassBorderColor(): Color {
-    val dark = isDarkScheme()
-    return if (dark) {
-        Color.White.copy(alpha = 0.16f)
-    } else {
-        Color.White.copy(alpha = 0.55f)
-    }
-}
+fun glassBorderColor(): Color = LocalCourierTokens.current.cardBorder
 
 /**
- * App backdrop: a soft vertical gradient topped with slowly drifting,
- * heavily diffused color blobs (primary/indigo/cyan). Glass surfaces drawn
- * on top pick up these hues for the frosted-glass look.
+ * App backdrop mirroring the web BackgroundBlobs component: vivid radial
+ * gradient base + four floating color blobs + neutral contrast scrim.
+ * Blobs/gradient are hidden in Clay/Neu modes, matching the web CSS.
  */
 @Composable
 fun CourierBackground(modifier: Modifier = Modifier) {
-    val dark = isDarkScheme()
-    val background = MaterialTheme.colorScheme.background
-    val baseBrush = if (dark) {
-        Brush.verticalGradient(
-            listOf(
-                background,
-                Color(0xFF0F1B33),
-                Color(0xFF0B1220),
-            ),
-        )
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                Color(0xFFEAF1FF),
-                background,
-                Color(0xFFF1F5FF),
-            ),
-        )
-    }
+    val tokens = LocalCourierTokens.current
 
     val transition = rememberInfiniteTransition(label = "courier-background")
     val phase by transition.animateFloat(
@@ -91,51 +59,80 @@ fun CourierBackground(modifier: Modifier = Modifier) {
         ),
         label = "blob-phase",
     )
-    val driftX = (sin(phase.toDouble()) * 26.0).dp
-    val driftY = (sin(phase.toDouble() * 1.7) * 20.0).dp
+    val driftX = (sin(phase.toDouble()) * 18.0).dp
+    val driftY = (sin(phase.toDouble() * 1.7) * 14.0).dp
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .clipToBounds()
-            .background(baseBrush),
+            .background(tokens.backgroundSolid),
     ) {
-        Blob(
-            color = BrandBlue.copy(alpha = if (dark) 0.34f else 0.28f),
-            sizeDp = 420.dp,
-            offsetX = (-120).dp + driftX,
-            offsetY = (-140).dp + driftY,
-        )
-        Blob(
-            color = BrandCyan.copy(alpha = if (dark) 0.26f else 0.24f),
-            sizeDp = 360.dp,
-            offsetX = 230.dp - driftX,
-            offsetY = (-60).dp - driftY,
-        )
-        Blob(
-            color = BrandIndigo.copy(alpha = if (dark) 0.30f else 0.20f),
-            sizeDp = 460.dp,
-            offsetX = 180.dp + driftY,
-            offsetY = 520.dp - driftX,
-        )
-        Blob(
-            color = BrandBlue.copy(alpha = if (dark) 0.22f else 0.16f),
-            sizeDp = 300.dp,
-            offsetX = (-90).dp - driftY,
-            offsetY = 560.dp + driftX,
-        )
+        if (tokens.showBlobs && tokens.blobs.size >= 4) {
+            // Vivid gradient base (web --backdrop-grad approximation).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                tokens.blobs[0].copy(alpha = tokens.blobs[0].alpha * 0.7f),
+                                Color.Transparent,
+                            ),
+                            center = androidx.compose.ui.geometry.Offset(60f, 0f),
+                            radius = 900f,
+                        ),
+                    ),
+            )
+            Blob(
+                color = tokens.blobs[0],
+                sizeDp = 320.dp,
+                alignment = Alignment.TopStart,
+                offsetX = (-64).dp + driftX,
+                offsetY = (-96).dp + driftY,
+            )
+            Blob(
+                color = tokens.blobs[1],
+                sizeDp = 352.dp,
+                alignment = Alignment.TopEnd,
+                offsetX = 96.dp - driftX,
+                offsetY = 210.dp - driftY,
+            )
+            Blob(
+                color = tokens.blobs[2],
+                sizeDp = 320.dp,
+                alignment = Alignment.BottomStart,
+                offsetX = 90.dp + driftY,
+                offsetY = (-10).dp - driftX,
+            )
+            Blob(
+                color = tokens.blobs[3],
+                sizeDp = 256.dp,
+                alignment = Alignment.BottomEnd,
+                offsetX = 130.dp - driftY,
+                offsetY = (-160).dp + driftX,
+            )
+            // Neutral contrast scrim keeps text readable over the backdrop.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(tokens.scrim),
+            )
+        }
     }
 }
 
 @Composable
 private fun Blob(
     color: Color,
-    sizeDp: Dp,
-    offsetX: Dp,
-    offsetY: Dp,
+    sizeDp: androidx.compose.ui.unit.Dp,
+    alignment: Alignment,
+    offsetX: androidx.compose.ui.unit.Dp,
+    offsetY: androidx.compose.ui.unit.Dp,
 ) {
     Box(
         modifier = Modifier
+            .align(alignment)
             .offset(x = offsetX, y = offsetY)
             .size(sizeDp)
             .background(

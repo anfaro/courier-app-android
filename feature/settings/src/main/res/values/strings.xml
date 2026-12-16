@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_section_profile">Profile</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme_style">Theme Style</string>
+    <string name="settings_style_md3">MD3 Expressive</string>
+    <string name="settings_style_md3_desc">Frosted glass, vibrant</string>
+    <string name="settings_style_clay">Claymorphism</string>
+    <string name="settings_style_clay_desc">Soft clay, pastel</string>
+    <string name="settings_style_neu">Neumorphism</string>
+    <string name="settings_style_neu_desc">Soft UI, matte</string>
+    <string name="settings_style_cli">Terminal CLI</string>
+    <string name="settings_style_cli_desc">Monospace, flat, squared</string>
+    <string name="settings_mode_light">Light</string>
+    <string name="settings_mode_dark">Dark</string>
+    <string name="settings_mode_system">System</string>
     <string name="settings_section_account">Account</string>
     <string name="settings_section_sync">Sync &amp; offline data</string>
     <string name="settings_section_issues">Sync issues</string>

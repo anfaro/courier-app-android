@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.glassBorderColor
 import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
 
@@ -24,6 +25,7 @@ fun CourierCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val tokens = LocalCourierTokens.current
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
@@ -31,8 +33,8 @@ fun CourierCard(
             containerColor = glassSurfaceColor(alpha = 0.66f),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        border = BorderStroke(1.dp, glassBorderColor()),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(tokens.cardBorderWidth, glassBorderColor()),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation),
     ) {
         content()
     }
