@@ -31,13 +31,79 @@ data class CustomerListItem(
     val clusterNames: List<String>,
 )
 
+enum class CustomerQuickFilter { ALL, HAS_PIN, NO_PIN, VISITED }
+
+enum class CustomerSort { NEWEST, OLDEST, RECENT_VISIT, OLDEST_VISIT, MOST_VISITED, LEAST_VISITED }
+
+data class VisitStats(
+    val count: Int = 0,
+    val latestVisitedAt: Long? = null,
+)
+
 data class CustomersUiState(
     val query: String = "",
     val selectedClusterId: String? = null,
     val clusters: List<ClusterEntity> = emptyList(),
     val clusterCounts: Map<String, Int> = emptyMap(),
     val customers: List<CustomerListItem> = emptyList(),
+    val totalCount: Int = 0,
+    val pinnedCount: Int = 0,
+    val visitedCount: Int = 0,
+    val quickFilter: CustomerQuickFilter = CustomerQuickFilter.ALL,
+    val sort: CustomerSort = CustomerSort.NEWEST,
 )
+
+internal fun hasPin(customer: CustomerEntity): Boolean {
+    val lat = customer.latitude?.trim()?.toDoubleOrNull() ?: return false
+    val lng = customer.longitude?.trim()?.toDoubleOrNull() ?: return false
+    return lat.isFinite() && lng.isFinite() && lat != 0.0 && lng != 0.0
+}
+
+internal fun applyCustomerListOptions(
+    items: List<CustomerListItem>,
+    quickFilter: CustomerQuickFilter,
+    sort: CustomerSort,
+    visitStats: Map<String, VisitStats>,
+): List<CustomerListItem> {
+    val filtered = items.filter { item ->
+        when (quickFilter) {
+            CustomerQuickFilter.ALL -> true
+            CustomerQuickFilter.HAS_PIN -> hasPin(item.customer)
+            CustomerQuickFilter.NO_PIN -> !hasPin(item.customer)
+            CustomerQuickFilter.VISITED -> (visitStats[item.customer.id]?.count ?: 0) > 0
+        }
+    }
+    fun latest(item: CustomerListItem): Long? = visitStats[item.customer.id]?.latestVisitedAt
+    fun count(item: CustomerListItem): Int = visitStats[item.customer.id]?.count ?: 0
+    return when (sort) {
+        CustomerSort.NEWEST -> filtered.sortedWith(
+            compareByDescending<CustomerListItem> { it.customer.createdAt ?: Long.MIN_VALUE }
+                .thenBy { it.customer.name.lowercase() },
+        )
+        CustomerSort.OLDEST -> filtered.sortedWith(
+            compareBy<CustomerListItem> { it.customer.createdAt ?: Long.MAX_VALUE }
+                .thenBy { it.customer.name.lowercase() },
+        )
+        CustomerSort.RECENT_VISIT -> filtered.sortedWith(
+            compareByDescending<CustomerListItem> { latest(it) ?: Long.MIN_VALUE }
+                .thenBy { it.customer.name.lowercase() },
+        )
+        CustomerSort.OLDEST_VISIT -> filtered.sortedWith(
+            compareBy<CustomerListItem> { latest(it) ?: Long.MAX_VALUE }
+                .thenBy { it.customer.name.lowercase() },
+        )
+        CustomerSort.MOST_VISITED -> filtered.sortedWith(
+            compareByDescending<CustomerListItem> { count(it) }
+                .thenByDescending { latest(it) ?: Long.MIN_VALUE }
+                .thenBy { it.customer.name.lowercase() },
+        )
+        CustomerSort.LEAST_VISITED -> filtered.sortedWith(
+            compareBy<CustomerListItem> { count(it) }
+                .thenBy { latest(it) ?: Long.MAX_VALUE }
+                .thenBy { it.customer.name.lowercase() },
+        )
+    }
+}
 
 data class CustomerEditorState(
     val customerId: String,
@@ -64,6 +130,25 @@ class CustomersViewModel @Inject constructor(
 ) : ViewModel() {
     private val searchQuery = MutableStateFlow("")
     private val selectedClusterId = MutableStateFlow<String?>(null)
+    private val quickFilter = MutableStateFlow(CustomerQuickFilter.ALL)
+    private val sort = MutableStateFlow(CustomerSort.NEWEST)
+
+    private val visitStats: StateFlow<Map<String, VisitStats>> = visitRepository.observeAllVisits()
+        .map { visits ->
+            visits.groupBy { it.customerId }.mapValues { (_, customerVisits) ->
+                VisitStats(
+                    count = customerVisits.size,
+                    latestVisitedAt = customerVisits.maxOfOrNull { it.visitedAt },
+                )
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyMap(),
+        )
+
+    private val allCustomersForStats = customerRepository.observeCustomers("", null)
 
     private val _editorState = MutableStateFlow<CustomerEditorState?>(null)
     val editorState: StateFlow<CustomerEditorState?> = _editorState.asStateFlow()
@@ -102,33 +187,57 @@ class CustomersViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<CustomersUiState> = combine(
-        searchQuery,
-        selectedClusterId,
-        clusterRepository.observeClusters(),
-        filteredCustomers,
-        customerRepository.observeAllLinks(),
-    ) { query, clusterId, clusters, customers, links ->
-        val clusterNames = clusters.associate { it.cluster.id to it.cluster.name }
-        val linksByCustomer = links.groupBy({ it.customerId }, { it.clusterId })
-        CustomersUiState(
-            query = query,
-            selectedClusterId = clusterId,
-            clusters = clusters.map { it.cluster },
-            clusterCounts = clusters.associate { it.cluster.id to it.customerCount },
-            customers = customers.map { customer ->
-                CustomerListItem(
-                    customer = customer,
-                    clusterNames = linksByCustomer[customer.id]
-                        .orEmpty()
-                        .mapNotNull { clusterNames[it] },
-                )
-            },
+        combine(
+            searchQuery,
+            selectedClusterId,
+            clusterRepository.observeClusters(),
+            filteredCustomers,
+            customerRepository.observeAllLinks(),
+        ) { query, clusterId, clusters, customers, links ->
+            val clusterNames = clusters.associate { it.cluster.id to it.cluster.name }
+            val linksByCustomer = links.groupBy({ it.customerId }, { it.clusterId })
+            CustomersUiState(
+                query = query,
+                selectedClusterId = clusterId,
+                clusters = clusters.map { it.cluster },
+                clusterCounts = clusters.associate { it.cluster.id to it.customerCount },
+                customers = customers.map { customer ->
+                    CustomerListItem(
+                        customer = customer,
+                        clusterNames = linksByCustomer[customer.id]
+                            .orEmpty()
+                            .mapNotNull { clusterNames[it] },
+                    )
+                },
+            )
+        },
+        combine(quickFilter, sort, visitStats, allCustomersForStats) { filter, sortOrder, stats, all ->
+            Triple(filter, sortOrder, stats) to all
+        },
+    ) { base, (options, all) ->
+        val (filter, sortOrder, stats) = options
+        val allIds = all.map { it.id }.toSet()
+        base.copy(
+            customers = applyCustomerListOptions(base.customers, filter, sortOrder, stats),
+            totalCount = all.size,
+            pinnedCount = all.count { hasPin(it) },
+            visitedCount = stats.keys.count { it in allIds },
+            quickFilter = filter,
+            sort = sortOrder,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = CustomersUiState(),
     )
+
+    fun onQuickFilterChange(filter: CustomerQuickFilter) {
+        quickFilter.value = filter
+    }
+
+    fun onSortChange(value: CustomerSort) {
+        sort.value = value
+    }
 
     fun onQueryChange(value: String) {
         searchQuery.value = value

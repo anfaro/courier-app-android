@@ -21,6 +21,8 @@ class VisitRepository @Inject constructor(
     fun observeVisits(customerId: String): Flow<List<CustomerVisitEntity>> =
         visitDao.observeForCustomer(customerId)
 
+    fun observeAllVisits(): Flow<List<CustomerVisitEntity>> = visitDao.observeAll()
+
     fun observeActiveVisit(customerId: String): Flow<CustomerVisitEntity?> =
         visitDao.observeActiveForCustomer(customerId)
 

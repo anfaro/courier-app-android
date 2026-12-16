@@ -1,6 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="customer_search_hint">Search name, phone, address…</string>
+    <string name="customer_db_title">Customer Database</string>
+    <string name="customer_db_subtitle">Find pinned locations and contacts.</string>
+    <string name="customer_stat_total">total</string>
+    <string name="customer_stat_pinned">pinned</string>
+    <string name="customer_stat_visited">visited</string>
+    <string name="customer_quick_all">All</string>
+    <string name="customer_filter_has_pin">Has Pin</string>
+    <string name="customer_filter_no_pin">No Pin</string>
+    <string name="customer_filter_visited">Visited</string>
+    <string name="customer_sort_label">Sort by</string>
+    <string name="customer_sort_newest">Newest</string>
+    <string name="customer_sort_oldest">Oldest</string>
+    <string name="customer_sort_recent_visit">Recently visited</string>
+    <string name="customer_sort_oldest_visit">Least recently visited</string>
+    <string name="customer_sort_most_visited">Most visited</string>
+    <string name="customer_sort_least_visited">Least visited</string>
     <string name="customer_filter_all">All clusters</string>
     <string name="customer_cluster_chip">%1$s (%2$d)</string>
     <string name="customer_add">Add customer</string>

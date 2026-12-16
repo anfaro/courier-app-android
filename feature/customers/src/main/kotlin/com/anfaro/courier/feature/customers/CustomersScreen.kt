@@ -1,5 +1,6 @@
 package com.anfaro.courier.feature.customers
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -30,11 +31,16 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -67,7 +73,9 @@ import com.anfaro.courier.core.database.entity.CustomerVisitEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.StatusPill
+import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
+import com.anfaro.courier.core.designsystem.components.CourierSearchField
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -106,6 +114,8 @@ fun CustomersRoute(
         state = state,
         onQueryChange = viewModel::onQueryChange,
         onClusterFilterToggle = viewModel::onClusterFilterToggle,
+        onQuickFilterChange = viewModel::onQuickFilterChange,
+        onSortChange = viewModel::onSortChange,
         onAddCustomer = viewModel::openNewCustomer,
         onEditCustomer = viewModel::openCustomer,
     )
@@ -150,40 +160,148 @@ fun CustomersScreen(
     state: CustomersUiState,
     onQueryChange: (String) -> Unit,
     onClusterFilterToggle: (String?) -> Unit,
+    onQuickFilterChange: (CustomerQuickFilter) -> Unit,
+    onSortChange: (CustomerSort) -> Unit,
     onAddCustomer: () -> Unit,
     onEditCustomer: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var sortMenuExpanded by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        OutlinedTextField(
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(R.string.customer_db_title),
+                style = MaterialTheme.typography.headlineMedium,
+                fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(
+                text = stringResource(R.string.customer_db_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatPill(
+                count = state.totalCount,
+                label = stringResource(R.string.customer_stat_total),
+                container = MaterialTheme.colorScheme.surface,
+                countColor = MaterialTheme.colorScheme.onSurface,
+                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            StatPill(
+                count = state.pinnedCount,
+                label = stringResource(R.string.customer_stat_pinned),
+                container = androidx.compose.ui.graphics.Color(0xFF2563EB).copy(alpha = 0.10f),
+                countColor = Color(0xFF1D4ED8),
+                labelColor = Color(0xFF2563EB).copy(alpha = 0.75f),
+                icon = { tint ->
+                    Icon(
+                        imageVector = Icons.Outlined.Place,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(12.dp),
+                    )
+                },
+            )
+            StatPill(
+                count = state.visitedCount,
+                label = stringResource(R.string.customer_stat_visited),
+                container = Color(0xFF059669).copy(alpha = 0.10f),
+                countColor = Color(0xFF047857),
+                labelColor = Color(0xFF059669).copy(alpha = 0.75f),
+                icon = { tint ->
+                    Icon(
+                        imageVector = Icons.Outlined.Check,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(12.dp),
+                    )
+                },
+            )
+        }
+
+        CourierSearchField(
             value = state.query,
             onValueChange = onQueryChange,
+            placeholder = stringResource(R.string.customer_search_hint),
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            shape = MaterialTheme.shapes.medium,
-            placeholder = { Text(stringResource(R.string.customer_search_hint)) },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = stringResource(R.string.cd_customer_search),
-                )
-            },
-            trailingIcon = {
-                if (state.query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.cd_customer_clear_search),
-                        )
-                    }
-                }
-            },
         )
+
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { sortMenuExpanded = true },
+                shape = MaterialTheme.shapes.medium,
+                color = LocalCourierTokens.current.inputBg,
+                contentColor = LocalCourierTokens.current.textPrimary,
+                border = BorderStroke(1.dp, LocalCourierTokens.current.cardBorder),
+                shadowElevation = 1.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(state.sort.labelRes()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = Icons.Outlined.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            DropdownMenu(
+                expanded = sortMenuExpanded,
+                onDismissRequest = { sortMenuExpanded = false },
+            ) {
+                CustomerSort.entries.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(option.labelRes())) },
+                        onClick = {
+                            onSortChange(option)
+                            sortMenuExpanded = false
+                        },
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            QuickFilterChip(
+                label = stringResource(R.string.customer_quick_all),
+                selected = state.quickFilter == CustomerQuickFilter.ALL,
+                onClick = { onQuickFilterChange(CustomerQuickFilter.ALL) },
+            )
+            QuickFilterChip(
+                label = stringResource(R.string.customer_filter_has_pin),
+                selected = state.quickFilter == CustomerQuickFilter.HAS_PIN,
+                onClick = { onQuickFilterChange(CustomerQuickFilter.HAS_PIN) },
+            )
+            QuickFilterChip(
+                label = stringResource(R.string.customer_filter_no_pin),
+                selected = state.quickFilter == CustomerQuickFilter.NO_PIN,
+                onClick = { onQuickFilterChange(CustomerQuickFilter.NO_PIN) },
+            )
+            QuickFilterChip(
+                label = stringResource(R.string.customer_filter_visited),
+                selected = state.quickFilter == CustomerQuickFilter.VISITED,
+                onClick = { onQuickFilterChange(CustomerQuickFilter.VISITED) },
+            )
+        }
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
@@ -974,4 +1092,82 @@ private fun formatVisitDuration(visitedAt: Long, checkedOutAt: Long): String {
     val hours = totalMin / 60L
     val minutes = totalMin % 60L
     return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
+}
+
+
+@Composable
+private fun StatPill(
+    count: Int,
+    label: String,
+    container: androidx.compose.ui.graphics.Color,
+    countColor: androidx.compose.ui.graphics.Color,
+    labelColor: androidx.compose.ui.graphics.Color,
+    icon: (@Composable (androidx.compose.ui.graphics.Color) -> Unit)? = null,
+) {
+    val tokens = LocalCourierTokens.current
+    Surface(
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = container,
+        contentColor = countColor,
+        border = BorderStroke(1.dp, tokens.cardBorder),
+        shadowElevation = 1.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Black,
+                color = countColor,
+            )
+            if (icon != null) {
+                icon(labelColor)
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                color = labelColor,
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val tokens = LocalCourierTokens.current
+    Surface(
+        modifier = Modifier.clickable(onClick = onClick),
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = if (selected) MaterialTheme.colorScheme.primary else tokens.cardBg,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else tokens.textSecondary,
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else tokens.cardBorder,
+        ),
+        shadowElevation = if (selected) 4.dp else 1.dp,
+    ) {
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Black,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+        )
+    }
+}
+
+private fun CustomerSort.labelRes(): Int = when (this) {
+    CustomerSort.NEWEST -> R.string.customer_sort_newest
+    CustomerSort.OLDEST -> R.string.customer_sort_oldest
+    CustomerSort.RECENT_VISIT -> R.string.customer_sort_recent_visit
+    CustomerSort.OLDEST_VISIT -> R.string.customer_sort_oldest_visit
+    CustomerSort.MOST_VISITED -> R.string.customer_sort_most_visited
+    CustomerSort.LEAST_VISITED -> R.string.customer_sort_least_visited
 }
