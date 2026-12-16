@@ -419,8 +419,6 @@ private fun IssueCard(issue: OutboxMutationEntity) {
 }
 
 @Composable
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
 private fun AppearanceCard() {
     val themeState = LocalCourierThemeState.current
     CourierCard(modifier = Modifier.fillMaxWidth()) {
@@ -459,24 +457,50 @@ private fun AppearanceCard() {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            androidx.compose.material3.SingleChoiceSegmentedButtonRow(
+            // M3 Expressive segmented control (custom pill row).
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
             ) {
-                val modes = listOf(
-                    ThemeMode.LIGHT to stringResource(R.string.settings_mode_light),
-                    ThemeMode.DARK to stringResource(R.string.settings_mode_dark),
-                    ThemeMode.SYSTEM to stringResource(R.string.settings_mode_system),
-                )
-                modes.forEachIndexed { index, (mode, label) ->
-                    androidx.compose.material3.SegmentedButton(
-                        selected = themeState.mode == mode,
-                        onClick = { themeState.updateMode(mode) },
-                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = modes.size,
-                        ),
-                    ) {
-                        Text(label)
+                Row(
+                    modifier = Modifier.padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    listOf(
+                        ThemeMode.LIGHT to stringResource(R.string.settings_mode_light),
+                        ThemeMode.DARK to stringResource(R.string.settings_mode_dark),
+                        ThemeMode.SYSTEM to stringResource(R.string.settings_mode_system),
+                    ).forEach { (mode, label) ->
+                        val selected = themeState.mode == mode
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(
+                                    if (selected) {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    } else {
+                                        androidx.compose.ui.graphics.Color.Transparent
+                                    },
+                                )
+                                .clickable { themeState.updateMode(mode) }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
                     }
                 }
             }
