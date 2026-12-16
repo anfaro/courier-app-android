@@ -100,8 +100,8 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             backgroundSolid = Color(0xFFF4F6FB),
             backgroundTint = Color(0xFFF4F6FB).copy(alpha = 0.5f),
             textPrimary = Color(0xFF111827), textSecondary = Color(0xFF4B5563),
-            cardBg = Color.White.copy(alpha = 0.12f),
-            cardBorder = Color.White.copy(alpha = 0.25f),
+            cardBg = Color.White.copy(alpha = 0.55f),
+            cardBorder = Color.White.copy(alpha = 0.45f),
             inputBg = Color.White.copy(alpha = 0.55f),
             surfaceHover = Color(0xFFF1F5F9).copy(alpha = 0.7f),
             primary = Color(0xFF2563EB), onPrimary = Color.White,
@@ -119,15 +119,15 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             ),
             showBlobs = true,
             scrim = Color.White.copy(alpha = 0.35f),
-            cardElevation = 1.dp, cardBorderWidth = 1.dp,
+            cardElevation = 0.dp, cardBorderWidth = 1.dp,
             monospace = false, shapes = shapes, pastels = emptyList(),
         ) else CourierTokens(
             style = style, dark = true,
             backgroundSolid = Color(0xFF0C0E1A),
             backgroundTint = Color(0xFF0C0E1A).copy(alpha = 0.5f),
             textPrimary = Color(0xFFF8FAFC), textSecondary = Color(0xFF94A3B8),
-            cardBg = Color(0xFF18203A).copy(alpha = 0.35f),
-            cardBorder = Color.White.copy(alpha = 0.18f),
+            cardBg = Color(0xFF18203A).copy(alpha = 0.55f),
+            cardBorder = Color.White.copy(alpha = 0.28f),
             inputBg = Color(0xFF161E30).copy(alpha = 0.6f),
             surfaceHover = Color(0xFF1E293B).copy(alpha = 0.6f),
             primary = Color(0xFF60A5FA), onPrimary = Color(0xFF0B1220),
@@ -145,7 +145,7 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             ),
             showBlobs = true,
             scrim = Color(0xFF080A14).copy(alpha = 0.45f),
-            cardElevation = 1.dp, cardBorderWidth = 1.dp,
+            cardElevation = 0.dp, cardBorderWidth = 1.dp,
             monospace = false, shapes = shapes, pastels = emptyList(),
         )
 
@@ -167,7 +167,7 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             errorContainer = Color(0xFFFBDbe4), onErrorContainer = Color(0xFFA13458),
             blobs = emptyList(), showBlobs = false,
             scrim = Color.Transparent,
-            cardElevation = 4.dp, cardBorderWidth = 0.dp,
+            cardElevation = 3.dp, cardBorderWidth = 0.dp,
             monospace = false, shapes = shapes,
             pastels = listOf(
                 Color(0xFFE6D8F8) to Color(0xFF5B3FA0),
@@ -195,7 +195,7 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             errorContainer = Color(0xFF6B3A4D), onErrorContainer = Color(0xFFFFD4E0),
             blobs = emptyList(), showBlobs = false,
             scrim = Color.Transparent,
-            cardElevation = 4.dp, cardBorderWidth = 0.dp,
+            cardElevation = 3.dp, cardBorderWidth = 0.dp,
             monospace = false, shapes = shapes,
             pastels = listOf(
                 Color(0xFF4A3A6B) to Color(0xFFE0D4FF),
@@ -225,7 +225,7 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             errorContainer = Color(0xFFF3D9DC), onErrorContainer = Color(0xFFD64550),
             blobs = emptyList(), showBlobs = false,
             scrim = Color.Transparent,
-            cardElevation = 4.dp, cardBorderWidth = 0.dp,
+            cardElevation = 3.dp, cardBorderWidth = 0.dp,
             monospace = false, shapes = shapes, pastels = emptyList(),
         ) else CourierTokens(
             style = style, dark = true,
@@ -245,7 +245,7 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             errorContainer = Color(0xFF5E2B31), onErrorContainer = Color(0xFFFFC9CD),
             blobs = emptyList(), showBlobs = false,
             scrim = Color.Transparent,
-            cardElevation = 4.dp, cardBorderWidth = 0.dp,
+            cardElevation = 3.dp, cardBorderWidth = 0.dp,
             monospace = false, shapes = shapes, pastels = emptyList(),
         )
 

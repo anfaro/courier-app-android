@@ -54,6 +54,7 @@ import com.anfaro.courier.core.designsystem.components.CourierButton
 import com.anfaro.courier.core.designsystem.components.courierFieldColors
 import com.anfaro.courier.core.designsystem.theme.LocalCourierThemeState
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
+import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
 import com.anfaro.courier.core.designsystem.theme.ThemeStyle
 
 @Composable
@@ -180,10 +181,10 @@ fun LoginScreen(
                 .fillMaxWidth()
                 .widthIn(0.dp, 448.dp),
             shape = RoundedCornerShape(40.dp),
-            color = tokens.cardBg,
+            color = glassSurfaceColor(alpha = 0.88f),
             contentColor = tokens.textPrimary,
             border = BorderStroke(1.dp, tokens.cardBorder),
-            shadowElevation = 2.dp,
+            shadowElevation = 0.dp,
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 36.dp),
