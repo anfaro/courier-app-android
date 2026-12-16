@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -66,6 +67,7 @@ import com.anfaro.courier.core.database.entity.CustomerVisitEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.StatusPill
+import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -219,8 +221,9 @@ fun CustomersScreen(
                         }
                     }
                 } else {
-                    items(state.customers, key = { it.customer.id }) { item ->
+                    itemsIndexed(state.customers, key = { _, item -> item.customer.id }) { index, item ->
                         CustomerCard(
+                            modifier = Modifier.animateItem().staggeredEnter(index),
                             item = item,
                             onClick = { onEditCustomer(item.customer.id) },
                         )
@@ -245,11 +248,12 @@ fun CustomersScreen(
 
 @Composable
 private fun CustomerCard(
+    modifier: Modifier = Modifier,
     item: CustomerListItem,
     onClick: () -> Unit,
 ) {
     CourierCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
     ) {

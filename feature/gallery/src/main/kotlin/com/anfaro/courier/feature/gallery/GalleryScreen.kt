@@ -32,7 +32,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -89,6 +91,7 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.EmptyState
+import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -322,8 +325,9 @@ private fun GalleryBrowseScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(state.items, key = { it.customer.id }) { item ->
+                        itemsIndexed(state.items, key = { _, item -> item.customer.id }) { index, item ->
                             GalleryCard(
+                                modifier = Modifier.animateItem().staggeredEnter(index),
                                 item = item,
                                 onClick = { onOpenDetail(item.customer.id) },
                             )
@@ -450,9 +454,13 @@ private fun GallerySearchField(value: String, onValueChange: (String) -> Unit) {
 }
 
 @Composable
-private fun GalleryCard(item: GalleryCustomerItem, onClick: () -> Unit) {
+private fun GalleryCard(
+    modifier: Modifier = Modifier,
+    item: GalleryCustomerItem,
+    onClick: () -> Unit,
+) {
     CourierCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
     ) {
@@ -887,9 +895,11 @@ private fun GalleryEditorScreen(
                 contentPadding = PaddingValues(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(state.editorItems, key = { it.customer.id }) { item ->
+                itemsIndexed(state.editorItems, key = { _, item -> item.customer.id }) { index, item ->
                     CourierCard(
                         modifier = Modifier
+                            .animateItem()
+                            .staggeredEnter(index)
                             .fillMaxWidth()
                             .clickable { onOpenEditorFor(item.customer.id) },
                     ) {

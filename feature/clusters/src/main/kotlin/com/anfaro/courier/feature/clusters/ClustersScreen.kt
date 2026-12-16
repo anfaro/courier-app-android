@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -57,6 +58,7 @@ import com.anfaro.courier.core.database.dao.ClusterWithCount
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.EmptyState
+import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 
 @Composable
 fun ClustersRoute(viewModel: ClustersViewModel = hiltViewModel()) {
@@ -108,8 +110,9 @@ fun ClustersScreen(
                     }
                 }
             } else {
-                items(state.clusters, key = { it.cluster.id }) { item ->
+                itemsIndexed(state.clusters, key = { _, item -> item.cluster.id }) { index, item ->
                     ClusterCard(
+                        modifier = Modifier.animateItem().staggeredEnter(index),
                         item = item,
                         onClick = { onEditCluster(item.cluster) },
                     )
@@ -133,11 +136,12 @@ fun ClustersScreen(
 
 @Composable
 private fun ClusterCard(
+    modifier: Modifier = Modifier,
     item: ClusterWithCount,
     onClick: () -> Unit,
 ) {
     CourierCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
     ) {

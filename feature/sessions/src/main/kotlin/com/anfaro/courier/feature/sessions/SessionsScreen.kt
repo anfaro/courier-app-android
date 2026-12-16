@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -76,6 +77,7 @@ import com.anfaro.courier.core.designsystem.components.StatusPill
 import com.anfaro.courier.core.designsystem.theme.DangerRed
 import com.anfaro.courier.core.designsystem.theme.SuccessGreen
 import com.anfaro.courier.core.designsystem.theme.WarningAmber
+import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -241,8 +243,9 @@ private fun SessionsListScreen(
                     }
                 }
             } else {
-                items(sessions, key = { it.id }) { session ->
+                itemsIndexed(sessions, key = { _, session -> session.id }) { index, session ->
                     SessionCard(
+                        modifier = Modifier.animateItem().staggeredEnter(index),
                         session = session,
                         onClick = { onOpenSession(session.id) },
                     )
@@ -266,6 +269,7 @@ private fun SessionsListScreen(
 
 @Composable
 private fun SessionCard(
+    modifier: Modifier = Modifier,
     session: SessionEntity,
     onClick: () -> Unit,
 ) {
@@ -280,7 +284,7 @@ private fun SessionCard(
     val percent = (progress * 100).roundToInt()
 
     CourierCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
     ) {

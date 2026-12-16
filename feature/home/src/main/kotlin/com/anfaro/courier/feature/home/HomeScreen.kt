@@ -12,6 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +53,7 @@ import com.anfaro.courier.core.designsystem.components.StatusPill
 import com.anfaro.courier.core.designsystem.theme.BrandBlue
 import com.anfaro.courier.core.designsystem.theme.BrandCyan
 import com.anfaro.courier.core.designsystem.theme.BrandIndigo
+import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -84,6 +92,7 @@ fun HomeScreen(
     ) {
         item {
             HeroCard(
+                modifier = Modifier.staggeredEnter(0),
                 greeting = stringResource(greetingRes),
                 userName = state.userName.ifBlank { stringResource(R.string.home_role_courier) },
                 dateText = dateText,
@@ -94,11 +103,17 @@ fun HomeScreen(
         }
 
         item {
-            SectionHeader(title = stringResource(R.string.home_section_overview))
+            SectionHeader(
+                title = stringResource(R.string.home_section_overview),
+                modifier = Modifier.staggeredEnter(1),
+            )
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.staggeredEnter(2),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatCard(
                         modifier = Modifier.weight(1f),
@@ -135,11 +150,14 @@ fun HomeScreen(
         }
 
         item {
-            SectionHeader(title = stringResource(R.string.home_section_status))
+            SectionHeader(
+                title = stringResource(R.string.home_section_status),
+                modifier = Modifier.staggeredEnter(3),
+            )
         }
 
         item {
-            CourierCard(modifier = Modifier.fillMaxWidth()) {
+            CourierCard(modifier = Modifier.fillMaxWidth().staggeredEnter(4)) {
                 Row(
                     modifier = Modifier.padding(18.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -182,11 +200,14 @@ fun HomeScreen(
         }
 
         item {
-            SectionHeader(title = stringResource(R.string.home_section_activity))
+            SectionHeader(
+                title = stringResource(R.string.home_section_activity),
+                modifier = Modifier.staggeredEnter(5),
+            )
         }
 
         item {
-            CourierCard(modifier = Modifier.fillMaxWidth()) {
+            CourierCard(modifier = Modifier.fillMaxWidth().staggeredEnter(6)) {
                 EmptyState(
                     title = stringResource(R.string.home_recent_visits_empty_title),
                     body = stringResource(R.string.home_recent_visits_empty_body),
@@ -198,6 +219,7 @@ fun HomeScreen(
 
 @Composable
 private fun HeroCard(
+    modifier: Modifier = Modifier,
     greeting: String,
     userName: String,
     dateText: String,
@@ -205,7 +227,7 @@ private fun HeroCard(
 ) {
     val locale = LocalConfiguration.current.locales[0]
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(30.dp))
             .background(
@@ -286,11 +308,20 @@ private fun StatCard(
                     modifier = Modifier.size(20.dp),
                 )
             }
-            Text(
-                text = value.toString(),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            AnimatedContent(
+                targetState = value,
+                transitionSpec = {
+                    (fadeIn(tween(260)) + slideInVertically(tween(300)) { it / 2 }) togetherWith
+                        (fadeOut(tween(180)) + slideOutVertically(tween(240)) { -it / 2 })
+                },
+                label = "stat-value-$label",
+            ) { animatedValue ->
+                Text(
+                    text = animatedValue.toString(),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             Text(
                 text = label.uppercase(locale),
                 style = MaterialTheme.typography.labelSmall,

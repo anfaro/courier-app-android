@@ -1,7 +1,20 @@
 package com.anfaro.courier
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -34,12 +47,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anfaro.courier.core.designsystem.theme.CourierBackground
+import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
 import com.anfaro.courier.feature.admin.AdminRoute
 import com.anfaro.courier.feature.auth.LoginRoute
 import com.anfaro.courier.feature.clusters.ClustersRoute
@@ -64,14 +81,26 @@ private enum class MainTab(
 @Composable
 fun CourierRoot(viewModel: AppViewModel = hiltViewModel()) {
     val session by viewModel.session.collectAsStateWithLifecycle()
-    Crossfade(targetState = session != null, label = "auth-state") { loggedIn ->
-        if (loggedIn) {
-            MainScaffold(
-                onLogout = viewModel::logout,
-                isSuperAdmin = session?.user?.role == "superadmin",
-            )
-        } else {
-            LoginRoute()
+    Box(modifier = Modifier.fillMaxSize()) {
+        CourierBackground(modifier = Modifier.fillMaxSize())
+        AnimatedContent(
+            targetState = session != null,
+            transitionSpec = {
+                (fadeIn(animationSpec = tween(320, easing = FastOutSlowInEasing)) +
+                    slideInVertically(animationSpec = tween(360, easing = FastOutSlowInEasing)) { it / 12 }) togetherWith
+                    (fadeOut(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                        slideOutVertically(animationSpec = tween(260, easing = FastOutSlowInEasing)) { -it / 12 })
+            },
+            label = "auth-state",
+        ) { loggedIn ->
+            if (loggedIn) {
+                MainScaffold(
+                    onLogout = viewModel::logout,
+                    isSuperAdmin = session?.user?.role == "superadmin",
+                )
+            } else {
+                LoginRoute()
+            }
         }
     }
 }
@@ -101,8 +130,14 @@ private fun MainScaffold(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
+          Box {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(glassSurfaceColor(alpha = 0.52f)),
+            )
             CenterAlignedTopAppBar(
                 title = {
                     Text(
@@ -173,64 +208,117 @@ private fun MainScaffold(
                     }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
                 ),
             )
+          }
         },
         bottomBar = {
             if (!showMap && !showGallery && !showAdmin) {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 4.dp,
-            ) {
-                MainTab.entries.forEach { tab ->
-                    val selected = selectedTab == tab
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { selectedTab = tab },
-                        icon = {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = stringResource(tab.labelRes),
-                            )
-                        },
-                        label = { Text(stringResource(tab.labelRes)) },
-                        colors = NavigationBarItemDefaults.colors(
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
+            Box {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(glassSurfaceColor(alpha = 0.58f)),
+                )
+                NavigationBar(
+                    containerColor = Color.Transparent,
+                    tonalElevation = 0.dp,
+                ) {
+                    MainTab.entries.forEach { tab ->
+                        val selected = selectedTab == tab
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (selected) 1.15f else 1f,
+                            animationSpec = spring(
+                                dampingRatio = 0.72f,
+                                stiffness = Spring.StiffnessMediumHigh,
+                            ),
+                            label = "nav-icon-${tab.name}",
+                        )
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { selectedTab = tab },
+                            icon = {
+                                Box(
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = iconScale
+                                        scaleY = iconScale
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = stringResource(tab.labelRes),
+                                    )
+                                }
+                            },
+                            label = { Text(stringResource(tab.labelRes)) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        )
+                    }
                 }
             }
             }
         },
     ) { innerPadding ->
-        Box(
+        val destination: Any = when {
+            showMap -> "map"
+            showGallery -> "gallery"
+            showAdmin -> "admin"
+            else -> selectedTab
+        }
+        AnimatedContent(
+            targetState = destination,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-        ) {
-            if (showMap) {
-                MapRoute(
-                    preselectedCustomerIds = pendingMapCustomerIds,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else if (showGallery) {
-                GalleryRoute(
-                    onOpenCustomerProfile = { customerId ->
-                        pendingGalleryCustomerId = customerId
-                        showGallery = false
-                        selectedTab = MainTab.Customers
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else if (showAdmin) {
-                AdminRoute(modifier = Modifier.fillMaxSize())
-            } else {
-                when (selectedTab) {
+            transitionSpec = {
+                val from = initialState
+                val to = targetState
+                if (from is MainTab && to is MainTab) {
+                    val direction = if (to.ordinal > from.ordinal) 1 else -1
+                    (fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(animationSpec = tween(340, easing = FastOutSlowInEasing)) { offset ->
+                            offset / 5 * direction
+                        }) togetherWith
+                        (fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(animationSpec = tween(280, easing = FastOutSlowInEasing)) { offset ->
+                                -offset / 5 * direction
+                            })
+                } else {
+                    (fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing)) +
+                        slideInVertically(animationSpec = tween(360, easing = FastOutSlowInEasing)) { offset ->
+                            offset / 7
+                        }) togetherWith
+                        (fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
+                            slideOutVertically(animationSpec = tween(280, easing = FastOutSlowInEasing)) { offset ->
+                                offset / 7
+                            })
+                }
+            },
+            label = "shell-destination",
+        ) { current ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                when (current) {
+                    "map" -> MapRoute(
+                        preselectedCustomerIds = pendingMapCustomerIds,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    "gallery" -> GalleryRoute(
+                        onOpenCustomerProfile = { customerId ->
+                            pendingGalleryCustomerId = customerId
+                            showGallery = false
+                            selectedTab = MainTab.Customers
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    "admin" -> AdminRoute(modifier = Modifier.fillMaxSize())
                     MainTab.Home -> HomeRoute()
                     MainTab.Customers -> CustomersRoute(
                         openCustomerId = pendingGalleryCustomerId,
@@ -244,6 +332,7 @@ private fun MainScaffold(
                     )
                     MainTab.Clusters -> ClustersRoute()
                     MainTab.Settings -> SettingsRoute()
+                    else -> HomeRoute()
                 }
             }
         }

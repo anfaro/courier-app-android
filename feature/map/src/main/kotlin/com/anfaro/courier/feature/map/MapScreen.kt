@@ -242,9 +242,7 @@ private fun MapScreen(
     }
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = modifier.fillMaxSize(),
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
