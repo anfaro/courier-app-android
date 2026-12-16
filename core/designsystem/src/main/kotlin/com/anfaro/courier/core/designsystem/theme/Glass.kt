@@ -123,7 +123,7 @@ fun CourierBackground(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Blob(
+private fun androidx.compose.foundation.layout.BoxScope.Blob(
     color: Color,
     sizeDp: androidx.compose.ui.unit.Dp,
     alignment: Alignment,
