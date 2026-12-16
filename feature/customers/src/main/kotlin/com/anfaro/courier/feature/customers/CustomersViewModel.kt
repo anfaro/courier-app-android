@@ -6,6 +6,7 @@ import com.anfaro.courier.core.data.auth.SessionStore
 import com.anfaro.courier.core.data.repository.ClusterRepository
 import com.anfaro.courier.core.data.repository.CustomerRepository
 import com.anfaro.courier.core.data.repository.SessionRepository
+import com.anfaro.courier.core.data.repository.SyncRepository
 import com.anfaro.courier.core.data.repository.VisitRepository
 import com.anfaro.courier.core.data.sync.housePhotoUrls
 import com.anfaro.courier.core.network.SyncApi
@@ -157,6 +158,7 @@ class CustomersViewModel @Inject constructor(
     clusterRepository: ClusterRepository,
     private val visitRepository: VisitRepository,
     private val sessionRepository: SessionRepository,
+    private val syncRepository: SyncRepository,
     private val syncApi: SyncApi,
     private val sessionStore: SessionStore,
 ) : ViewModel() {
@@ -369,6 +371,18 @@ class CustomersViewModel @Inject constructor(
 
     fun onSortChange(value: CustomerSort) {
         sort.value = value
+    }
+
+    val isSyncing: StateFlow<Boolean> = syncRepository.state
+        .map { it.isSyncing }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
+        )
+
+    fun refreshSync() {
+        viewModelScope.launch { syncRepository.sync() }
     }
 
     fun onQueryChange(value: String) {

@@ -6,6 +6,7 @@ import com.anfaro.courier.core.data.auth.SessionStore
 import com.anfaro.courier.core.data.repository.CustomerRepository
 import com.anfaro.courier.core.data.repository.PackageAssignment
 import com.anfaro.courier.core.data.repository.SessionRepository
+import com.anfaro.courier.core.data.repository.SyncRepository
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.IncomingEntity
 import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
@@ -51,6 +52,7 @@ class SessionsViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     customerRepository: CustomerRepository,
     sessionStore: SessionStore,
+    private val syncRepository: SyncRepository,
 ) : ViewModel() {
     val sessions: StateFlow<List<SessionEntity>> = sessionRepository.observeSessions()
         .stateIn(
@@ -124,6 +126,18 @@ class SessionsViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = SessionDetailUiState(),
         )
+
+    val isSyncing: StateFlow<Boolean> = syncRepository.state
+        .map { it.isSyncing }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
+        )
+
+    fun refreshSync() {
+        viewModelScope.launch { syncRepository.sync() }
+    }
 
     fun openSession(id: String) {
         _selectedIncomingId.value = null

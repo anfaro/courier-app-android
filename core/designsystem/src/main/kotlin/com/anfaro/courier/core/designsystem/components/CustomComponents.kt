@@ -263,6 +263,7 @@ fun CourierPageHeader(
 data class CourierBottomNavItem(
     val label: String,
     val icon: ImageVector,
+    val badgeCount: Int = 0,
 )
 
 /**
@@ -341,16 +342,28 @@ fun CourierBottomNav(
                                 scaleY = iconScale
                             },
                         ) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.label,
-                                modifier = Modifier.size(24.dp),
-                                tint = if (selected) {
-                                    tokens.textPrimary
-                                } else {
-                                    tokens.textSecondary.copy(alpha = 0.85f)
+                            androidx.compose.material3.BadgedBox(
+                                badge = {
+                                    if (item.badgeCount > 0) {
+                                        androidx.compose.material3.Badge {
+                                            Text(
+                                                text = if (item.badgeCount > 99) "99+" else item.badgeCount.toString(),
+                                            )
+                                        }
+                                    }
                                 },
-                            )
+                            ) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.label,
+                                    modifier = Modifier.size(24.dp),
+                                    tint = if (selected) {
+                                        tokens.textPrimary
+                                    } else {
+                                        tokens.textSecondary.copy(alpha = 0.85f)
+                                    },
+                                )
+                            }
                         }
                         Text(
                             text = item.label,
@@ -464,5 +477,113 @@ fun CourierOutlineButton(
                 fontWeight = FontWeight.Bold,
             )
         }
+    }
+}
+
+/**
+ * Navigation rail for medium/expanded windows (skill: adaptive layouts).
+ * Mirrors the bottom nav visuals: 56x32 indicator pill centered on the
+ * icon, spring icon scaling, optional badges. [header] and [footer] slots
+ * host the logo and avatar.
+ */
+@Composable
+fun CourierNavigationRail(
+    items: List<CourierBottomNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
+) {
+    val tokens = LocalCourierTokens.current
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .width(80.dp)
+            .background(tokens.cardBg.copy(alpha = maxOf(0.72f, tokens.cardBg.alpha)))
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        header?.invoke()
+        Spacer(modifier = Modifier.height(24.dp))
+        items.forEachIndexed { index, item ->
+            val selected = index == selectedIndex
+            val iconScale by animateFloatAsState(
+                targetValue = if (selected) 1.1f else 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.78f,
+                    stiffness = Spring.StiffnessHigh,
+                ),
+                label = "rail-icon-$index",
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onSelect(index) }
+                    .padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(56.dp)
+                        .height(32.dp)
+                        .background(
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary.copy(
+                                    alpha = if (tokens.dark) 0.20f else 0.13f,
+                                )
+                            } else {
+                                Color.Transparent
+                            },
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                        },
+                    ) {
+                        androidx.compose.material3.BadgedBox(
+                            badge = {
+                                if (item.badgeCount > 0) {
+                                    androidx.compose.material3.Badge {
+                                        Text(
+                                            text = if (item.badgeCount > 99) "99+" else item.badgeCount.toString(),
+                                        )
+                                    }
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                modifier = Modifier.size(24.dp),
+                                tint = if (selected) {
+                                    tokens.textPrimary
+                                } else {
+                                    tokens.textSecondary.copy(alpha = 0.85f)
+                                },
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = item.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) {
+                        tokens.textPrimary
+                    } else {
+                        tokens.textSecondary.copy(alpha = 0.65f)
+                    },
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        footer?.invoke()
     }
 }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anfaro.courier.core.data.repository.ClusterRepository
 import com.anfaro.courier.core.data.repository.CustomerRepository
+import com.anfaro.courier.core.data.repository.SyncRepository
 import com.anfaro.courier.core.database.dao.ClusterWithCount
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.database.entity.CustomerEntity
@@ -42,6 +43,7 @@ data class ClusterEditorState(
 class ClustersViewModel @Inject constructor(
     private val clusterRepository: ClusterRepository,
     private val customerRepository: CustomerRepository,
+    private val syncRepository: SyncRepository,
 ) : ViewModel() {
     private val _editorState = MutableStateFlow<ClusterEditorState?>(null)
     val editorState: StateFlow<ClusterEditorState?> = _editorState.asStateFlow()
@@ -83,6 +85,18 @@ class ClustersViewModel @Inject constructor(
 
     fun closeClusterDetails() {
         viewingClusterId.value = null
+    }
+
+    val isSyncing: StateFlow<Boolean> = syncRepository.state
+        .map { it.isSyncing }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
+        )
+
+    fun refreshSync() {
+        viewModelScope.launch { syncRepository.sync() }
     }
 
     fun openNewCluster() {

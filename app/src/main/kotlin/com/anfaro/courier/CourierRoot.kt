@@ -118,11 +118,13 @@ fun CourierRoot(viewModel: AppViewModel = hiltViewModel()) {
             label = "auth-state",
         ) { loggedIn ->
             if (loggedIn) {
+                val pendingCount by viewModel.pendingCount.collectAsStateWithLifecycle()
                 MainScaffold(
                     onLogout = viewModel::logout,
                     userName = session?.user?.name.orEmpty(),
                     userEmail = session?.user?.email.orEmpty(),
                     isSuperAdmin = session?.user?.role == "superadmin",
+                    pendingCount = pendingCount,
                 )
             } else {
                 LoginRoute()
@@ -137,6 +139,7 @@ private fun MainScaffold(
     userName: String,
     userEmail: String,
     isSuperAdmin: Boolean,
+    pendingCount: Int = 0,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.Home) }
     var overlay by rememberSaveable { mutableStateOf<ShellOverlay?>(null) }
@@ -157,6 +160,8 @@ private fun MainScaffold(
     BackHandler(enabled = showAvatarMenu) { showAvatarMenu = false }
 
     Box(modifier = Modifier.fillMaxSize()) {
+      BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 600.dp
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
@@ -171,12 +176,13 @@ private fun MainScaffold(
                 )
             },
             bottomBar = {
-                if (overlay == null) {
+                if (overlay == null && !useRail) {
                     CourierBottomNav(
                         items = MainTab.entries.map { tab ->
                             CourierBottomNavItem(
                                 label = stringResource(tab.labelRes),
                                 icon = tab.icon,
+                                badgeCount = if (tab == MainTab.Home) pendingCount else 0,
                             )
                         },
                         selectedIndex = selectedTab.ordinal,
@@ -185,12 +191,34 @@ private fun MainScaffold(
                 }
             },
         ) { innerPadding ->
+          Row(modifier = Modifier.padding(innerPadding)) {
+            if (useRail && overlay == null) {
+                com.anfaro.courier.core.designsystem.components.CourierNavigationRail(
+                    items = MainTab.entries.map { tab ->
+                        CourierBottomNavItem(
+                            label = stringResource(tab.labelRes),
+                            icon = tab.icon,
+                            badgeCount = if (tab == MainTab.Home) pendingCount else 0,
+                        )
+                    },
+                    selectedIndex = selectedTab.ordinal,
+                    onSelect = { index -> selectedTab = MainTab.entries[index] },
+                    header = {
+                        CourierLogo(size = 40.dp)
+                    },
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+              Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxSize()) {
             val destination: Any = overlay ?: selectedTab
             AnimatedContent(
                 targetState = destination,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
+                modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
                     val from = initialState
                     val to = targetState
@@ -299,8 +327,12 @@ private fun MainScaffold(
                         else -> HomeRoute()
                     }
                 }
+              }
             }
+          }
         }
+        }
+      }
 
         AvatarMenuOverlay(
             visible = showAvatarMenu,

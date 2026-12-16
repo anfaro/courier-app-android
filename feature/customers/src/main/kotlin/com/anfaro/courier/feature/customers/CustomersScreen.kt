@@ -52,6 +52,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -129,6 +131,7 @@ fun CustomersRoute(
             onCheckOut = viewModel::checkOut,
         )
     } else {
+        val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
         CustomersScreen(
             state = state,
             onQueryChange = viewModel::onQueryChange,
@@ -138,6 +141,8 @@ fun CustomersRoute(
             onAddCustomer = viewModel::openNewCustomer,
             onEditCustomer = viewModel::openCustomer,
             onOpenCustomer = viewModel::openCustomerDetails,
+            isRefreshing = isSyncing,
+            onRefresh = viewModel::refreshSync,
         )
     }
 
@@ -186,9 +191,12 @@ fun CustomersScreen(
     onAddCustomer: () -> Unit,
     onEditCustomer: (String) -> Unit,
     onOpenCustomer: (String) -> Unit = onEditCustomer,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    val pullRefreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -356,7 +364,9 @@ fun CustomersScreen(
                 .fillMaxWidth(),
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pullToRefresh(pullRefreshState, isRefreshing, onRefresh),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -124,10 +126,13 @@ fun SessionsRoute(
 
     when {
         selectedSessionId == null -> {
+            val isSyncingSessions by viewModel.isSyncing.collectAsStateWithLifecycle()
             SessionsListScreen(
                 sessions = sessions,
                 onOpenSession = viewModel::openSession,
                 onAddSession = { showNewSessionDialog = true },
+                isRefreshing = isSyncingSessions,
+                onRefresh = viewModel::refreshSync,
             )
             if (showNewSessionDialog) {
                 SessionDateDialog(
@@ -231,14 +236,19 @@ private fun SessionsListScreen(
     sessions: List<SessionEntity>,
     onOpenSession: (String) -> Unit,
     onAddSession: () -> Unit,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
 ) {
+    val pullRefreshState = rememberPullToRefreshState()
     Box(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .pullToRefresh(pullRefreshState, isRefreshing, onRefresh),
             contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
