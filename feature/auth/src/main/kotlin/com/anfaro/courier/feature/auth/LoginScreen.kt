@@ -178,7 +178,7 @@ fun LoginScreen(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(maxWidth = 448.dp),
+                .widthIn(0.dp, 448.dp),
             shape = RoundedCornerShape(40.dp),
             color = tokens.cardBg,
             contentColor = tokens.textPrimary,
