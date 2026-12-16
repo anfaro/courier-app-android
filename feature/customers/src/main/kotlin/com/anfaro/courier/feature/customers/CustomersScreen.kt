@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -36,6 +37,8 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
@@ -65,6 +68,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -237,7 +241,7 @@ fun CustomersScreen(
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var showFilterSheet by remember { mutableStateOf(false) }
     val pullRefreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
     Column(
         modifier = modifier
@@ -245,158 +249,29 @@ fun CustomersScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = stringResource(R.string.customer_db_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
-                fontWeight = FontWeight.ExtraBold,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CourierSearchField(
+                value = state.query,
+                onValueChange = onQueryChange,
+                placeholder = stringResource(R.string.customer_search_hint),
+                modifier = Modifier.weight(1f),
             )
-            Text(
-                text = stringResource(R.string.customer_db_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatPill(
-                count = state.totalCount,
-                label = stringResource(R.string.customer_stat_total),
-                container = MaterialTheme.colorScheme.surface,
-                countColor = MaterialTheme.colorScheme.onSurface,
-                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            StatPill(
-                count = state.pinnedCount,
-                label = stringResource(R.string.customer_stat_pinned),
-                container = androidx.compose.ui.graphics.Color(0xFF2563EB).copy(alpha = 0.10f),
-                countColor = Color(0xFF1D4ED8),
-                labelColor = Color(0xFF2563EB).copy(alpha = 0.75f),
-                icon = { tint ->
-                    Icon(
-                        imageVector = Icons.Outlined.Place,
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(12.dp),
-                    )
-                },
-            )
-            StatPill(
-                count = state.visitedCount,
-                label = stringResource(R.string.customer_stat_visited),
-                container = Color(0xFF059669).copy(alpha = 0.10f),
-                countColor = Color(0xFF047857),
-                labelColor = Color(0xFF059669).copy(alpha = 0.75f),
-                icon = { tint ->
-                    Icon(
-                        imageVector = Icons.Outlined.Check,
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(12.dp),
-                    )
-                },
-            )
-        }
-
-        CourierSearchField(
-            value = state.query,
-            onValueChange = onQueryChange,
-            placeholder = stringResource(R.string.customer_search_hint),
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Box(modifier = Modifier.fillMaxWidth()) {
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { sortMenuExpanded = true },
-                shape = MaterialTheme.shapes.medium,
-                color = LocalCourierTokens.current.inputBg,
-                contentColor = LocalCourierTokens.current.textPrimary,
+                shape = CircleShape,
+                color = LocalCourierTokens.current.cardBg,
+                contentColor = LocalCourierTokens.current.textSecondary,
                 border = BorderStroke(1.dp, LocalCourierTokens.current.cardBorder),
                 shadowElevation = 1.dp,
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(state.sort.labelRes()),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
+                IconButton(onClick = { showFilterSheet = true }) {
                     Icon(
-                        imageVector = Icons.Outlined.ExpandMore,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        imageVector = Icons.Outlined.FilterList,
+                        contentDescription = stringResource(R.string.cd_customer_filter),
                     )
                 }
-            }
-            DropdownMenu(
-                expanded = sortMenuExpanded,
-                onDismissRequest = { sortMenuExpanded = false },
-            ) {
-                CustomerSort.entries.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(option.labelRes())) },
-                        onClick = {
-                            onSortChange(option)
-                            sortMenuExpanded = false
-                        },
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            QuickFilterChip(
-                label = stringResource(R.string.customer_quick_all),
-                selected = state.quickFilter == CustomerQuickFilter.ALL,
-                onClick = { onQuickFilterChange(CustomerQuickFilter.ALL) },
-            )
-            QuickFilterChip(
-                label = stringResource(R.string.customer_filter_has_pin),
-                selected = state.quickFilter == CustomerQuickFilter.HAS_PIN,
-                onClick = { onQuickFilterChange(CustomerQuickFilter.HAS_PIN) },
-            )
-            QuickFilterChip(
-                label = stringResource(R.string.customer_filter_no_pin),
-                selected = state.quickFilter == CustomerQuickFilter.NO_PIN,
-                onClick = { onQuickFilterChange(CustomerQuickFilter.NO_PIN) },
-            )
-            QuickFilterChip(
-                label = stringResource(R.string.customer_filter_visited),
-                selected = state.quickFilter == CustomerQuickFilter.VISITED,
-                onClick = { onQuickFilterChange(CustomerQuickFilter.VISITED) },
-            )
-        }
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                FilterChip(
-                    selected = state.selectedClusterId == null,
-                    onClick = { onClusterFilterToggle(null) },
-                    label = { Text(stringResource(R.string.customer_filter_all)) },
-                )
-            }
-            items(state.clusters, key = { it.id }) { cluster ->
-                FilterChip(
-                    selected = state.selectedClusterId == cluster.id,
-                    onClick = { onClusterFilterToggle(cluster.id) },
-                    label = {
-                        Text(
-                            stringResource(
-                                R.string.customer_cluster_chip,
-                                cluster.name,
-                                state.clusterCounts[cluster.id] ?: 0,
-                            ),
-                        )
-                    },
-                )
             }
         }
 
@@ -412,6 +287,88 @@ fun CustomersScreen(
                 contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(R.string.customer_db_title),
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Text(
+                                text = stringResource(R.string.customer_db_subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StatPill(
+                                count = state.totalCount,
+                                label = stringResource(R.string.customer_stat_total),
+                                container = MaterialTheme.colorScheme.surface,
+                                countColor = MaterialTheme.colorScheme.onSurface,
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            StatPill(
+                                count = state.pinnedCount,
+                                label = stringResource(R.string.customer_stat_pinned),
+                                container = Color(0xFF2563EB).copy(alpha = 0.10f),
+                                countColor = Color(0xFF1D4ED8),
+                                labelColor = Color(0xFF2563EB).copy(alpha = 0.75f),
+                                icon = { tint ->
+                                    Icon(
+                                        imageVector = Icons.Outlined.Place,
+                                        contentDescription = null,
+                                        tint = tint,
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                },
+                            )
+                            StatPill(
+                                count = state.visitedCount,
+                                label = stringResource(R.string.customer_stat_visited),
+                                container = Color(0xFF059669).copy(alpha = 0.10f),
+                                countColor = Color(0xFF047857),
+                                labelColor = Color(0xFF059669).copy(alpha = 0.75f),
+                                icon = { tint ->
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        tint = tint,
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            FilterChip(
+                                selected = state.selectedClusterId == null,
+                                onClick = { onClusterFilterToggle(null) },
+                                label = { Text(stringResource(R.string.customer_filter_all)) },
+                            )
+                        }
+                        items(state.clusters, key = { it.id }) { cluster ->
+                            FilterChip(
+                                selected = state.selectedClusterId == cluster.id,
+                                onClick = { onClusterFilterToggle(cluster.id) },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            R.string.customer_cluster_chip,
+                                            cluster.name,
+                                            state.clusterCounts[cluster.id] ?: 0,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
                 if (state.customers.isEmpty()) {
                     item {
                         CourierCard(modifier = Modifier.fillMaxWidth()) {
@@ -448,6 +405,156 @@ fun CustomersScreen(
             }
         }
     }
+
+    if (showFilterSheet) {
+        CustomerFilterSheet(
+            state = state,
+            onQuickFilterChange = onQuickFilterChange,
+            onSortChange = onSortChange,
+            onClusterFilterToggle = onClusterFilterToggle,
+            onDismiss = { showFilterSheet = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun CustomerFilterSheet(
+    state: CustomersUiState,
+    onQuickFilterChange: (CustomerQuickFilter) -> Unit,
+    onSortChange: (CustomerSort) -> Unit,
+    onClusterFilterToggle: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+    )
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.customer_filter_sheet_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.cd_customer_close),
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.customer_filter_quick_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = state.quickFilter == CustomerQuickFilter.ALL,
+                        onClick = { onQuickFilterChange(CustomerQuickFilter.ALL) },
+                        label = { Text(stringResource(R.string.customer_filter_all_quick)) },
+                    )
+                    FilterChip(
+                        selected = state.quickFilter == CustomerQuickFilter.HAS_PIN,
+                        onClick = { onQuickFilterChange(CustomerQuickFilter.HAS_PIN) },
+                        label = { Text(stringResource(R.string.customer_filter_has_pin)) },
+                    )
+                    FilterChip(
+                        selected = state.quickFilter == CustomerQuickFilter.NO_PIN,
+                        onClick = { onQuickFilterChange(CustomerQuickFilter.NO_PIN) },
+                        label = { Text(stringResource(R.string.customer_filter_no_pin)) },
+                    )
+                    FilterChip(
+                        selected = state.quickFilter == CustomerQuickFilter.VISITED,
+                        onClick = { onQuickFilterChange(CustomerQuickFilter.VISITED) },
+                        label = { Text(stringResource(R.string.customer_filter_visited)) },
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.customer_sort_label),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val sorts = listOf(
+                        CustomerSort.NEWEST to stringResource(R.string.customer_sort_newest),
+                        CustomerSort.OLDEST to stringResource(R.string.customer_sort_oldest),
+                        CustomerSort.RECENT_VISIT to stringResource(R.string.customer_sort_recent_visit),
+                        CustomerSort.OLDEST_VISIT to stringResource(R.string.customer_sort_oldest_visit),
+                        CustomerSort.MOST_VISITED to stringResource(R.string.customer_sort_most_visited),
+                        CustomerSort.LEAST_VISITED to stringResource(R.string.customer_sort_least_visited),
+                    )
+                    sorts.forEach { (sort, label) ->
+                        FilterChip(
+                            selected = state.sort == sort,
+                            onClick = { onSortChange(sort) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.customer_filter_cluster_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = state.selectedClusterId == null,
+                        onClick = { onClusterFilterToggle(null) },
+                        label = { Text(stringResource(R.string.customer_filter_all)) },
+                    )
+                    state.clusters.forEach { cluster ->
+                        FilterChip(
+                            selected = state.selectedClusterId == cluster.id,
+                            onClick = { onClusterFilterToggle(cluster.id) },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        R.string.customer_cluster_chip,
+                                        cluster.name,
+                                        state.clusterCounts[cluster.id] ?: 0,
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                shape = CircleShape,
+            ) {
+                Text(stringResource(R.string.customer_filter_done))
+            }
+        }
+    }
 }
 
 @Composable
@@ -457,71 +564,118 @@ private fun CustomerCard(
     onClick: () -> Unit,
     onEditClick: () -> Unit = onClick,
 ) {
+    val customer = item.customer
+    val photoUrl = com.anfaro.courier.core.data.sync.housePhotoUrls(customer)
+        .firstOrNull { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
+    val pinned = hasPin(customer)
     CourierCard(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(14.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+            if (photoUrl != null) {
+                coil3.compose.AsyncImage(
+                    model = photoUrl,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = item.customer.name,
+                        text = customer.name.trim().firstOrNull()?.uppercase() ?: "?",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = customer.name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    val phone = item.customer.phoneNumber
-                    if (!phone.isNullOrBlank()) {
-                        Text(
-                            text = phone,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    IconButton(onClick = onEditClick) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = stringResource(R.string.cd_customer_edit),
                         )
                     }
-                }
-                IconButton(onClick = onEditClick) {
                     Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = stringResource(R.string.cd_customer_edit),
+                        imageVector = Icons.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-            }
-            if (item.customer.address.isNotBlank()) {
-                Text(
-                    text = item.customer.address,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            if (item.clusterNames.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    item.clusterNames.forEach { name ->
-                        StatusPill(text = name)
+                if (customer.address.isNotBlank()) {
+                    Text(
+                        text = customer.address,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val phone = customer.phoneNumber
+                if (!phone.isNullOrBlank()) {
+                    Text(
+                        text = phone,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (pinned || item.visited || item.clusterNames.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (pinned) {
+                            StatusPill(text = stringResource(R.string.customer_badge_pinned))
+                        }
+                        if (item.visited) {
+                            StatusPill(text = stringResource(R.string.customer_filter_visited))
+                        }
+                        item.clusterNames.forEach { name ->
+                            StatusPill(text = name)
+                        }
                     }
                 }
-            }
-            val landmark = item.customer.landmark
-            if (!landmark.isNullOrBlank()) {
-                Text(
-                    text = landmark,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                val landmark = customer.landmark
+                if (!landmark.isNullOrBlank()) {
+                    Text(
+                        text = landmark,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

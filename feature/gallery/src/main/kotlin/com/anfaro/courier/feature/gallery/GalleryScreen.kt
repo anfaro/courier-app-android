@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -198,6 +199,77 @@ private fun GalleryBrowseScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        GallerySearchField(
+            value = state.query,
+            onValueChange = onQueryChange,
+        )
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(state.gridColumns),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    GalleryHeaderBlocks(
+                        state = state,
+                        onOpenEditor = onOpenEditor,
+                        onGridColumnsChange = onGridColumnsChange,
+                    )
+                }
+                when {
+                    state.analytics.total == 0 -> {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            CourierCard(modifier = Modifier.fillMaxWidth()) {
+                                EmptyState(
+                                    title = stringResource(R.string.gallery_empty),
+                                    body = "",
+                                )
+                            }
+                        }
+                    }
+                    state.items.isEmpty() -> {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            CourierCard(modifier = Modifier.fillMaxWidth()) {
+                                EmptyState(
+                                    title = if (state.query.isBlank()) {
+                                        stringResource(R.string.gallery_empty)
+                                    } else {
+                                        stringResource(R.string.gallery_no_matches)
+                                    },
+                                    body = "",
+                                )
+                            }
+                        }
+                    }
+                    else -> {
+                        itemsIndexed(state.items, key = { _, item -> item.customer.id }) { index, item ->
+                            GalleryCard(
+                                modifier = Modifier.animateItem().staggeredEnter(index),
+                                item = item,
+                                onClick = { onOpenDetail(item.customer.id) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GalleryHeaderBlocks(
+    state: GalleryUiState,
+    onOpenEditor: () -> Unit,
+    onGridColumnsChange: (Int) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = stringResource(R.string.gallery_subtitle),
@@ -257,11 +329,6 @@ private fun GalleryBrowseScreen(
             }
         }
 
-        GallerySearchField(
-            value = state.query,
-            onValueChange = onQueryChange,
-        )
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -288,52 +355,6 @@ private fun GalleryBrowseScreen(
                     selected = state.gridColumns == 1,
                     onClick = { onGridColumnsChange(1) },
                 )
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) {
-            when {
-                state.analytics.total == 0 -> {
-                    CourierCard(modifier = Modifier.fillMaxWidth()) {
-                        EmptyState(
-                            title = stringResource(R.string.gallery_empty),
-                            body = "",
-                        )
-                    }
-                }
-                state.items.isEmpty() -> {
-                    CourierCard(modifier = Modifier.fillMaxWidth()) {
-                        EmptyState(
-                            title = if (state.query.isBlank()) {
-                                stringResource(R.string.gallery_empty)
-                            } else {
-                                stringResource(R.string.gallery_no_matches)
-                            },
-                            body = "",
-                        )
-                    }
-                }
-                else -> {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(state.gridColumns),
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        itemsIndexed(state.items, key = { _, item -> item.customer.id }) { index, item ->
-                            GalleryCard(
-                                modifier = Modifier.animateItem().staggeredEnter(index),
-                                item = item,
-                                onClick = { onOpenDetail(item.customer.id) },
-                            )
-                        }
-                    }
-                }
             }
         }
     }

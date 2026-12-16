@@ -38,6 +38,13 @@
     <string name="customer_save">Save</string>
     <string name="customer_cancel">Cancel</string>
     <string name="customer_ok">OK</string>
+    <string name="cd_customer_filter">Filter customers</string>
+    <string name="customer_filter_sheet_title">Filter &amp; sort</string>
+    <string name="customer_filter_quick_title">Quick filters</string>
+    <string name="customer_filter_cluster_title">Cluster</string>
+    <string name="customer_filter_all_quick">All</string>
+    <string name="customer_filter_done">Done</string>
+    <string name="customer_badge_pinned">Pinned</string>
     <string name="cd_customer_search">Search customers</string>
     <string name="cd_customer_clear_search">Clear search</string>
     <string name="cd_customer_edit">Edit customer</string>

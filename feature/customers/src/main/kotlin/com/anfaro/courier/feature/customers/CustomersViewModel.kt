@@ -34,6 +34,8 @@ import javax.inject.Inject
 data class CustomerListItem(
     val customer: CustomerEntity,
     val clusterNames: List<String>,
+    val visited: Boolean = false,
+    val visitCount: Int = 0,
 )
 
 enum class CustomerQuickFilter { ALL, HAS_PIN, NO_PIN, VISITED }
@@ -352,7 +354,12 @@ class CustomersViewModel @Inject constructor(
         val (filter, sortOrder, stats) = options
         val allIds = all.map { it.id }.toSet()
         base.copy(
-            customers = applyCustomerListOptions(base.customers, filter, sortOrder, stats),
+            customers = applyCustomerListOptions(base.customers, filter, sortOrder, stats).map { item ->
+                item.copy(
+                    visited = (stats[item.customer.id]?.count ?: 0) > 0,
+                    visitCount = stats[item.customer.id]?.count ?: 0,
+                )
+            },
             totalCount = all.size,
             pinnedCount = all.count { hasPin(it) },
             visitedCount = stats.keys.count { it in allIds },

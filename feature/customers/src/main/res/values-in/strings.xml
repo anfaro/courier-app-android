@@ -38,6 +38,13 @@
     <string name="customer_save">Simpan</string>
     <string name="customer_cancel">Batal</string>
     <string name="customer_ok">OK</string>
+    <string name="cd_customer_filter">Saring pelanggan</string>
+    <string name="customer_filter_sheet_title">Filter &amp; urutkan</string>
+    <string name="customer_filter_quick_title">Filter cepat</string>
+    <string name="customer_filter_cluster_title">Klaster</string>
+    <string name="customer_filter_all_quick">Semua</string>
+    <string name="customer_filter_done">Selesai</string>
+    <string name="customer_badge_pinned">Ada pin</string>
     <string name="cd_customer_search">Cari pelanggan</string>
     <string name="cd_customer_clear_search">Hapus pencarian</string>
     <string name="cd_customer_edit">Ubah pelanggan</string>
