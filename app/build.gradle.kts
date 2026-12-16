@@ -21,6 +21,16 @@ val keystoreKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
 val keystoreKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
 val hasReleaseKeystore = !keystorePath.isNullOrBlank() && file(keystorePath).exists()
 
+// Stable debug signing: when ANDROID_DEBUG_KEYSTORE_* env vars are present
+// (CI decodes GitHub secrets into a keystore file), debug builds are signed
+// with a persistent key so APK updates install in place instead of failing
+// with a signature mismatch against each runner's ephemeral debug key.
+val debugKeystorePath = System.getenv("ANDROID_DEBUG_KEYSTORE_PATH")
+val debugKeystorePassword = System.getenv("ANDROID_DEBUG_KEYSTORE_PASSWORD")
+val debugKeystoreKeyAlias = System.getenv("ANDROID_DEBUG_KEY_ALIAS")
+val debugKeystoreKeyPassword = System.getenv("ANDROID_DEBUG_KEY_PASSWORD")
+val hasDebugKeystore = !debugKeystorePath.isNullOrBlank() && file(debugKeystorePath).exists()
+
 android {
     namespace = "com.anfaro.courier"
     compileSdk {
@@ -49,12 +59,24 @@ android {
                 keyPassword = keystoreKeyPassword
             }
         }
+        if (hasDebugKeystore) {
+            create("debugStable") {
+                storeFile = file(debugKeystorePath!!)
+                storePassword = debugKeystorePassword
+                keyAlias = debugKeystoreKeyAlias
+                keyPassword = debugKeystoreKeyPassword
+                storeType = "PKCS12"
+            }
+        }
     }
 
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            if (hasDebugKeystore) {
+                signingConfig = signingConfigs.findByName("debugStable")
+            }
         }
         getByName("release") {
             isMinifyEnabled = true
