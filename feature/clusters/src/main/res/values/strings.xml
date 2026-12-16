@@ -2,6 +2,8 @@
 <resources>
     <string name="cluster_add">Add cluster</string>
     <string name="cluster_title">Clusters</string>
+    <string name="cluster_detail_edit">Edit Cluster</string>
+    <string name="cluster_detail_customers">Customers</string>
     <string name="cluster_edit_title">Edit cluster</string>
     <string name="cluster_new_title">New cluster</string>
     <string name="cluster_name">Cluster name</string>

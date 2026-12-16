@@ -8,6 +8,9 @@ import com.anfaro.courier.core.network.model.PushRequest
 import com.anfaro.courier.core.network.model.PushResponse
 import com.anfaro.courier.core.network.model.ResolveMapRequest
 import com.anfaro.courier.core.network.model.ResolveMapResponse
+import com.anfaro.courier.core.network.model.ShareTokenResponse
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
@@ -80,6 +83,20 @@ class SyncApi @Inject constructor(
             setBody(ResolveMapRequest(url))
         }
         return response.requireBody()
+    }
+
+    suspend fun createShareToken(
+        token: String,
+        customerId: String,
+        baseUrl: String? = null,
+    ): String {
+        val response = client.post("${resolveBaseUrl(baseUrl)}api/share/token") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { put("customerId", customerId) })
+        }
+        val body: ShareTokenResponse = response.requireBody()
+        return body.shareToken ?: throw IllegalStateException("Share token response was empty")
     }
 
     private fun resolveBaseUrl(override: String?): String =

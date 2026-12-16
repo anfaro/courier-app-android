@@ -65,23 +65,36 @@ import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 fun ClustersRoute(
     openClusterId: String? = null,
     onOpenClusterConsumed: () -> Unit = {},
+    onOpenCustomer: (String) -> Unit = {},
     viewModel: ClustersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val editor by viewModel.editorState.collectAsStateWithLifecycle()
+    val detail by viewModel.detailState.collectAsStateWithLifecycle()
 
     androidx.compose.runtime.LaunchedEffect(openClusterId, state.clusters) {
         if (!openClusterId.isNullOrBlank()) {
-            viewModel.openEditorById(openClusterId)
+            viewModel.openClusterDetails(openClusterId)
             onOpenClusterConsumed()
         }
     }
 
-    ClustersScreen(
-        state = state,
-        onAddCluster = viewModel::openNewCluster,
-        onEditCluster = viewModel::openEditor,
-    )
+    val detailState = detail
+    if (detailState != null) {
+        ClusterDetailScreen(
+            detail = detailState,
+            onBack = viewModel::closeClusterDetails,
+            onEdit = { viewModel.openEditor(detailState.cluster.cluster) },
+            onOpenCustomer = onOpenCustomer,
+        )
+    } else {
+        ClustersScreen(
+            state = state,
+            onAddCluster = viewModel::openNewCluster,
+            onEditCluster = viewModel::openEditor,
+            onOpenCluster = viewModel::openClusterDetails,
+        )
+    }
 
     editor?.let { editorState ->
         ClusterEditorDialog(
@@ -100,6 +113,7 @@ fun ClustersScreen(
     state: ClustersUiState,
     onAddCluster: () -> Unit,
     onEditCluster: (ClusterEntity) -> Unit,
+    onOpenCluster: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -134,7 +148,8 @@ fun ClustersScreen(
                     ClusterCard(
                         modifier = Modifier.animateItem().staggeredEnter(index),
                         item = item,
-                        onClick = { onEditCluster(item.cluster) },
+                        onClick = { onOpenCluster(item.cluster.id) },
+                        onEditClick = { onEditCluster(item.cluster) },
                     )
                 }
             }
@@ -161,6 +176,7 @@ private fun ClusterCard(
     modifier: Modifier = Modifier,
     item: ClusterWithCount,
     onClick: () -> Unit,
+    onEditClick: () -> Unit = onClick,
 ) {
     CourierCard(
         modifier = modifier
@@ -194,7 +210,7 @@ private fun ClusterCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onClick) {
+                IconButton(onClick = onEditClick) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
                         contentDescription = stringResource(R.string.cd_cluster_edit),

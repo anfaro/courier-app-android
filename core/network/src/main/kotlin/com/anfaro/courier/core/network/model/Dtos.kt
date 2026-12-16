@@ -320,3 +320,8 @@ data class RestoreRequest(
 data class WipeRequest(
     val confirmCode: String,
 )
+
+@Serializable
+data class ShareTokenResponse(
+    val shareToken: String? = null,
+)

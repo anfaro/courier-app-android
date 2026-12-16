@@ -2,9 +2,13 @@ package com.anfaro.courier.feature.customers
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anfaro.courier.core.data.auth.SessionStore
 import com.anfaro.courier.core.data.repository.ClusterRepository
 import com.anfaro.courier.core.data.repository.CustomerRepository
+import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.data.repository.VisitRepository
+import com.anfaro.courier.core.data.sync.housePhotoUrls
+import com.anfaro.courier.core.network.SyncApi
 import com.anfaro.courier.core.data.util.IdGenerator
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.database.entity.CustomerEntity
@@ -105,6 +109,24 @@ internal fun applyCustomerListOptions(
     }
 }
 
+data class SessionHistoryItem(
+    val sessionId: String,
+    val date: String,
+    val packageCount: Int,
+)
+
+data class CustomerDetailUiState(
+    val customer: CustomerEntity,
+    val clusters: List<ClusterEntity>,
+    val photos: List<String>,
+    val totalPackages: Int = 0,
+    val deliveredPackages: Int = 0,
+    val deliveredPercent: Int = 0,
+    val sessionHistory: List<SessionHistoryItem> = emptyList(),
+    val visits: List<CustomerVisitEntity> = emptyList(),
+    val activeVisit: CustomerVisitEntity? = null,
+)
+
 data class CustomerEditorState(
     val customerId: String,
     val name: String = "",
@@ -127,6 +149,9 @@ class CustomersViewModel @Inject constructor(
     private val customerRepository: CustomerRepository,
     clusterRepository: ClusterRepository,
     private val visitRepository: VisitRepository,
+    private val sessionRepository: SessionRepository,
+    private val syncApi: SyncApi,
+    private val sessionStore: SessionStore,
 ) : ViewModel() {
     private val searchQuery = MutableStateFlow("")
     private val selectedClusterId = MutableStateFlow<String?>(null)
@@ -179,6 +204,98 @@ class CustomersViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = null,
         )
+
+    private val viewingCustomerId = MutableStateFlow<String?>(null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val detailState: StateFlow<CustomerDetailUiState?> = viewingCustomerId
+        .flatMapLatest { customerId ->
+            if (customerId == null) {
+                flowOf(null)
+            } else {
+                combine(
+                    customerRepository.observeCustomer(customerId),
+                    customerRepository.observeAllLinks(),
+                    clusterRepository.observeClusters(),
+                    visitRepository.observeVisits(customerId),
+                    sessionRepository.observeDeliveriesForCustomer(customerId),
+                    sessionRepository.observeSessions(),
+                ) { customer, links, clustersWithCount, visits, deliveries, sessions ->
+                    if (customer == null) {
+                        null
+                    } else {
+                        val clustersById = clustersWithCount.associate { it.cluster.id to it.cluster }
+                        val customerClusters = links
+                            .filter { it.customerId == customerId }
+                            .mapNotNull { clustersById[it.clusterId] }
+                        val totalPackages = deliveries.sumOf { it.packages.toIntOrNull() ?: 0 }
+                        val deliveredPackages = deliveries
+                            .filter { it.status == SessionRepository.STATUS_DELIVERED }
+                            .sumOf { it.packages.toIntOrNull() ?: 0 }
+                        val percent = if (totalPackages > 0) {
+                            (deliveredPackages * 100f / totalPackages).toInt()
+                        } else {
+                            0
+                        }
+                        val dateBySessionId = sessions.associate { it.id to it.date }
+                        val history = deliveries
+                            .groupBy { it.sessionId }
+                            .map { (sessionId, sessionDeliveries) ->
+                                SessionHistoryItem(
+                                    sessionId = sessionId,
+                                    date = dateBySessionId[sessionId].orEmpty(),
+                                    packageCount = sessionDeliveries.sumOf {
+                                        it.packages.toIntOrNull() ?: 0
+                                    },
+                                )
+                            }
+                            .sortedByDescending { it.date }
+                        CustomerDetailUiState(
+                            customer = customer,
+                            clusters = customerClusters,
+                            photos = housePhotoUrls(customer),
+                            totalPackages = totalPackages,
+                            deliveredPackages = deliveredPackages,
+                            deliveredPercent = percent,
+                            sessionHistory = history,
+                            visits = visits,
+                            activeVisit = visits.firstOrNull { it.checkedOutAt == null },
+                        )
+                    }
+                }
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    fun openCustomerDetails(id: String) {
+        viewingCustomerId.value = id
+    }
+
+    fun closeCustomerDetails() {
+        viewingCustomerId.value = null
+    }
+
+    fun shareCustomerLink(customerId: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val session = sessionStore.session.value
+            if (session == null) {
+                onResult(null)
+                return@launch
+            }
+            runCatching {
+                syncApi.createShareToken(session.token, customerId, session.baseUrl)
+            }.onSuccess { token ->
+                onResult("${session.baseUrl}share/$token")
+            }.onFailure { error ->
+                _message.value = error.message ?: "Failed to create share link"
+                onResult(null)
+            }
+        }
+    }
 
     private val filteredCustomers = combine(searchQuery, selectedClusterId) { query, clusterId ->
         query to clusterId

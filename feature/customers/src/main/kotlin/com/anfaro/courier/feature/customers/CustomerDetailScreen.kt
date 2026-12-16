@@ -1,0 +1,764 @@
+package com.anfaro.courier.feature.customers
+
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.anfaro.courier.core.database.entity.CustomerVisitEntity
+import com.anfaro.courier.core.designsystem.components.CourierPageHeader
+import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
+import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
+import com.anfaro.courier.core.designsystem.theme.staggeredEnter
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@Composable
+fun CustomerDetailScreen(
+    detail: CustomerDetailUiState,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onShare: ((String?) -> Unit) -> Unit,
+    onOpenCluster: (String) -> Unit,
+    onOpenSession: (String) -> Unit,
+    onCheckOut: (String, (Result<Unit>) -> Unit) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val customer = detail.customer
+    val context = LocalContext.current
+    val tokens = LocalCourierTokens.current
+    val locale = LocalConfiguration.current.locales[0]
+    var checkOutBusy by remember(customer.id) { mutableStateOf(false) }
+    val linkCopiedText = stringResource(R.string.customer_share_link_copied)
+    val phoneDigits = customer.phoneNumber?.filter { it.isDigit() }.orEmpty()
+
+    BackHandler { onBack() }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        CourierPageHeader(
+            title = "${customer.name} (${customer.id})",
+            onBack = onBack,
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .staggeredEnter(0),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = customer.name,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = tokens.textPrimary,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = tokens.cardBg,
+                        contentColor = tokens.textPrimary,
+                        border = BorderStroke(1.dp, tokens.cardBorder),
+                        shadowElevation = 1.dp,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        IconButton(
+                            onClick = {
+                                onShare { url ->
+                                    if (url != null) {
+                                        val clipboard = context.getSystemService(
+                                            android.content.Context.CLIPBOARD_SERVICE,
+                                        ) as? android.content.ClipboardManager
+                                        clipboard?.setPrimaryClip(
+                                            android.content.ClipData.newPlainText("share", url),
+                                        )
+                                        Toast.makeText(context, linkCopiedText, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = stringResource(R.string.customer_detail_share),
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = tokens.cardBg,
+                        contentColor = tokens.textPrimary,
+                        border = BorderStroke(1.dp, tokens.cardBorder),
+                        shadowElevation = 1.dp,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        IconButton(onClick = onEdit) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = stringResource(R.string.cd_customer_edit),
+                            )
+                        }
+                    }
+                    if (phoneDigits.isNotEmpty()) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFF25D366),
+                            contentColor = Color.White,
+                            shadowElevation = 2.dp,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$phoneDigits"))
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                },
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "WA",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color.White,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .staggeredEnter(1),
+                    shape = RoundedCornerShape(40.dp),
+                    color = glassSurfaceColor(alpha = 0.82f),
+                    contentColor = tokens.textPrimary,
+                    border = BorderStroke(1.dp, tokens.cardBorder),
+                    shadowElevation = 1.dp,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CustomerPhotos(photos = detail.photos)
+                        DetailLabel(text = stringResource(R.string.customer_detail_address))
+                        Text(
+                            text = customer.address,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = tokens.textPrimary,
+                        )
+                        val lat = customer.latitude?.trim().orEmpty()
+                        val lng = customer.longitude?.trim().orEmpty()
+                        if (lat.isNotEmpty() && lng.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng"),
+                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                },
+                                shape = CircleShape,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Place,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(stringResource(R.string.customer_detail_navigate))
+                            }
+                        }
+                        if (!customer.landmark.isNullOrBlank()) {
+                            TintedInfoBox(
+                                label = stringResource(R.string.customer_detail_landmark),
+                                value = customer.landmark.orEmpty(),
+                                container = Color(0xFF2563EB).copy(alpha = if (tokens.dark) 0.18f else 0.08f),
+                                borderColor = Color(0xFF2563EB).copy(alpha = 0.25f),
+                                labelColor = if (tokens.dark) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
+                            )
+                        }
+                        if (!customer.accessInfo.isNullOrBlank()) {
+                            TintedInfoBox(
+                                label = stringResource(R.string.customer_detail_access),
+                                value = customer.accessInfo.orEmpty(),
+                                container = Color(0xFFD97706).copy(alpha = if (tokens.dark) 0.18f else 0.08f),
+                                borderColor = Color(0xFFD97706).copy(alpha = 0.25f),
+                                labelColor = if (tokens.dark) Color(0xFFFCD34D) else Color(0xFFB45309),
+                            )
+                        }
+                        if (!customer.notes.isNullOrBlank()) {
+                            TintedInfoBox(
+                                label = stringResource(R.string.customer_detail_notes),
+                                value = customer.notes.orEmpty(),
+                                container = Color(0xFFEA580C).copy(alpha = if (tokens.dark) 0.18f else 0.08f),
+                                borderColor = Color(0xFFEA580C).copy(alpha = 0.25f),
+                                labelColor = if (tokens.dark) Color(0xFFFDBA74) else Color(0xFFC2410C),
+                            )
+                        }
+                        if (detail.clusters.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                detail.clusters.forEach { cluster ->
+                                    Surface(
+                                        modifier = Modifier.clickable { onOpenCluster(cluster.id) },
+                                        shape = CircleShape,
+                                        color = Color(0xFF7C3AED).copy(alpha = if (tokens.dark) 0.22f else 0.08f),
+                                        contentColor = if (tokens.dark) Color(0xFFC4B5FD) else Color(0xFF6D28D9),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            Color(0xFF7C3AED).copy(alpha = 0.3f),
+                                        ),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Inventory2,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                            Text(
+                                                text = cluster.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = stringResource(R.string.customer_detail_no_clusters).uppercase(locale),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Black,
+                                color = tokens.textSecondary.copy(alpha = 0.45f),
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                DeliveryPerformanceCard(detail = detail, modifier = Modifier.staggeredEnter(2))
+            }
+
+            item {
+                TimelineCard(
+                    createdAt = customer.createdAt,
+                    updatedAt = customer.updatedAt,
+                    locale = locale,
+                    modifier = Modifier.staggeredEnter(3),
+                )
+            }
+
+            if (detail.sessionHistory.isNotEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier.staggeredEnter(4),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.customer_detail_delivery_history).uppercase(locale),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = tokens.textSecondary,
+                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(40.dp),
+                            color = glassSurfaceColor(alpha = 0.82f),
+                            contentColor = tokens.textPrimary,
+                            border = BorderStroke(1.dp, tokens.cardBorder),
+                            shadowElevation = 1.dp,
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                detail.sessionHistory.forEach { history ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .clickable { onOpenSession(history.sessionId) }
+                                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = formatHistoryDate(history.date, locale),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = tokens.textPrimary,
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Text(
+                                                text = "${history.packageCount} ${stringResource(R.string.customer_detail_pkg)}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = tokens.textSecondary,
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Outlined.ChevronRight,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = tokens.textSecondary.copy(alpha = 0.5f),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                VisitHistorySection(
+                    visits = detail.visits,
+                    activeVisit = detail.activeVisit,
+                    checkOutBusy = checkOutBusy,
+                    onCheckInClick = {},
+                    onCheckOut = { visit: CustomerVisitEntity ->
+                        checkOutBusy = true
+                        onCheckOut(visit.id) { result ->
+                            checkOutBusy = false
+                            result.onFailure {
+                                Toast.makeText(
+                                    context,
+                                    it.message ?: context.getString(R.string.customer_check_out_failed),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    },
+                    showCheckIn = false,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerPhotos(photos: List<String>) {
+    val tokens = LocalCourierTokens.current
+    val displayPhotos = photos.filter {
+        it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+    }
+    if (displayPhotos.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(128.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(tokens.surfaceHover),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Home,
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+                tint = tokens.textSecondary.copy(alpha = 0.6f),
+            )
+        }
+        return
+    }
+    if (displayPhotos.size == 1) {
+        AsyncImage(
+            model = displayPhotos.first(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(160.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(tokens.surfaceHover),
+        )
+        return
+    }
+    val pagerState = rememberPagerState(pageCount = { displayPhotos.size })
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(tokens.surfaceHover),
+        ) { page ->
+            AsyncImage(
+                model = displayPhotos[page],
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            displayPhotos.indices.forEach { index ->
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 3.dp)
+                        .size(if (pagerState.currentPage == index) 8.dp else 6.dp)
+                        .background(
+                            color = if (pagerState.currentPage == index) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                tokens.textSecondary.copy(alpha = 0.4f)
+                            },
+                            shape = CircleShape,
+                        ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Black,
+        color = LocalCourierTokens.current.textSecondary.copy(alpha = 0.65f),
+    )
+}
+
+@Composable
+private fun TintedInfoBox(
+    label: String,
+    value: String,
+    container: Color,
+    borderColor: Color,
+    labelColor: Color,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = container,
+        contentColor = LocalCourierTokens.current.textPrimary,
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = label.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Black,
+                color = labelColor,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyLarge,
+                color = LocalCourierTokens.current.textPrimary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeliveryPerformanceCard(
+    detail: CustomerDetailUiState,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalCourierTokens.current
+    val percent = detail.deliveredPercent
+    val tier = when {
+        percent >= 85 -> Tier(
+            border = Color(0xFF6EE7B7),
+            bg = Color(0xFF059669).copy(alpha = if (tokens.dark) 0.18f else 0.07f),
+            circleBg = Color(0xFF059669).copy(alpha = if (tokens.dark) 0.22f else 0.12f),
+            text = if (tokens.dark) Color(0xFF6EE7B7) else Color(0xFF047857),
+            badge = Color(0xFF10B981),
+            labelRes = R.string.customer_tier_high,
+        )
+        percent >= 50 -> Tier(
+            border = Color(0xFFFCD34D),
+            bg = Color(0xFFD97706).copy(alpha = if (tokens.dark) 0.18f else 0.07f),
+            circleBg = Color(0xFFD97706).copy(alpha = if (tokens.dark) 0.22f else 0.12f),
+            text = if (tokens.dark) Color(0xFFFCD34D) else Color(0xFFB45309),
+            badge = Color(0xFFF59E0B),
+            labelRes = R.string.customer_tier_medium,
+        )
+        else -> Tier(
+            border = Color(0xFFFCA5A5),
+            bg = Color(0xFFDC2626).copy(alpha = if (tokens.dark) 0.18f else 0.07f),
+            circleBg = Color(0xFFDC2626).copy(alpha = if (tokens.dark) 0.22f else 0.12f),
+            text = if (tokens.dark) Color(0xFFFCA5A5) else Color(0xFFB91C1C),
+            badge = Color(0xFFEF4444),
+            labelRes = R.string.customer_tier_low,
+        )
+    }
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(40.dp),
+        color = tier.bg,
+        contentColor = tokens.textPrimary,
+        border = BorderStroke(1.dp, tier.border),
+        shadowElevation = 1.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Analytics,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = tokens.textSecondary,
+                )
+                Text(
+                    text = stringResource(R.string.customer_detail_delivery_performance).uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = tokens.textSecondary,
+                )
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(112.dp)
+                        .background(tier.circleBg, CircleShape)
+                        .borderTile(tier.border),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "$percent%",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Black,
+                        color = tier.text,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .background(tier.badge, CircleShape),
+                    )
+                    Text(
+                        text = stringResource(tier.labelRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = tier.text,
+                    )
+                }
+                Text(
+                    text = if (detail.totalPackages > 0) {
+                        "${detail.deliveredPackages} of ${detail.totalPackages} ${stringResource(R.string.customer_detail_packages_delivered)}"
+                    } else {
+                        stringResource(R.string.customer_detail_no_delivery_data)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.textSecondary,
+                )
+            }
+        }
+    }
+}
+
+private data class Tier(
+    val border: Color,
+    val bg: Color,
+    val circleBg: Color,
+    val text: Color,
+    val badge: Color,
+    val labelRes: Int,
+)
+
+private fun Modifier.borderTile(color: Color): Modifier =
+    this.then(androidx.compose.foundation.border(4.dp, color, CircleShape))
+
+@Composable
+private fun TimelineCard(
+    createdAt: Long?,
+    updatedAt: Long?,
+    locale: Locale,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalCourierTokens.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(40.dp),
+        color = glassSurfaceColor(alpha = 0.82f),
+        contentColor = tokens.textPrimary,
+        border = BorderStroke(1.dp, tokens.cardBorder),
+        shadowElevation = 1.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.customer_detail_record_timeline).uppercase(locale),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = tokens.textSecondary.copy(alpha = 0.6f),
+            )
+            TimelineEntry(
+                dotColor = Color(0xFF3B82F6),
+                title = stringResource(R.string.customer_detail_profile_created),
+                date = formatTimelineDate(createdAt, locale),
+                showLine = true,
+            )
+            TimelineEntry(
+                dotColor = Color(0xFF10B981),
+                title = stringResource(R.string.customer_detail_last_update),
+                date = formatTimelineDate(updatedAt, locale),
+                showLine = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimelineEntry(
+    dotColor: Color,
+    title: String,
+    date: String,
+    showLine: Boolean,
+) {
+    val tokens = LocalCourierTokens.current
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .background(dotColor.copy(alpha = 0.15f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .background(dotColor, CircleShape)
+                        .borderTile(tokens.cardBg),
+                )
+            }
+            if (showLine) {
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .height(28.dp)
+                        .background(tokens.cardBorder),
+                )
+            }
+        }
+        Column(modifier = Modifier.padding(top = 2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = tokens.textPrimary,
+            )
+            Text(
+                text = date,
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.textSecondary,
+            )
+        }
+    }
+}
+
+private fun formatTimelineDate(millis: Long?, locale: Locale): String {
+    if (millis == null) return "-"
+    return Instant.ofEpochMilli(millis)
+        .atZone(ZoneId.of("Asia/Jakarta"))
+        .format(DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm", locale))
+}
+
+private fun formatHistoryDate(date: String, locale: Locale): String =
+    runCatching {
+        LocalDate.parse(date.take(10)).format(
+            DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("id-ID")),
+        )
+    }.getOrDefault(date)

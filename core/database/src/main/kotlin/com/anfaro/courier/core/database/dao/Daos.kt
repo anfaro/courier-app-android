@@ -292,6 +292,9 @@ interface SessionDao {
     @Query("SELECT * FROM session_deliveries WHERE sessionId = :sessionId")
     suspend fun deliveriesForSession(sessionId: String): List<SessionDeliveryEntity>
 
+    @Query("SELECT * FROM session_deliveries WHERE customerId = :customerId ORDER BY createdAt DESC")
+    fun observeDeliveriesForCustomer(customerId: String): Flow<List<SessionDeliveryEntity>>
+
     @Query("SELECT * FROM session_deliveries WHERE incomingId = :incomingId")
     suspend fun deliveriesForIncoming(incomingId: String): List<SessionDeliveryEntity>
 

@@ -271,6 +271,14 @@ private fun MainScaffold(
                             onOpenCustomerConsumed = { pendingOpenCustomerId = null },
                             openNewCustomer = pendingOpenNewCustomer,
                             onOpenNewCustomerConsumed = { pendingOpenNewCustomer = false },
+                            onOpenCluster = { clusterId ->
+                                pendingOpenClusterId = clusterId
+                                selectedTab = MainTab.Clusters
+                            },
+                            onOpenSession = { sessionId ->
+                                pendingOpenSessionId = sessionId
+                                selectedTab = MainTab.Sessions
+                            },
                         )
                         MainTab.Sessions -> SessionsRoute(
                             onOpenMap = { customerIds ->
@@ -283,6 +291,10 @@ private fun MainScaffold(
                         MainTab.Clusters -> ClustersRoute(
                             openClusterId = pendingOpenClusterId,
                             onOpenClusterConsumed = { pendingOpenClusterId = null },
+                            onOpenCustomer = { customerId ->
+                                pendingOpenCustomerId = customerId
+                                selectedTab = MainTab.Customers
+                            },
                         )
                         else -> HomeRoute()
                     }

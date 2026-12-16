@@ -90,6 +90,8 @@ fun CustomersRoute(
     onOpenCustomerConsumed: () -> Unit = {},
     openNewCustomer: Boolean = false,
     onOpenNewCustomerConsumed: () -> Unit = {},
+    onOpenCluster: (String) -> Unit = {},
+    onOpenSession: (String) -> Unit = {},
     viewModel: CustomersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -97,10 +99,11 @@ fun CustomersRoute(
     val message by viewModel.message.collectAsStateWithLifecycle()
     val visits by viewModel.visits.collectAsStateWithLifecycle()
     val activeVisit by viewModel.activeVisit.collectAsStateWithLifecycle()
+    val detail by viewModel.detailState.collectAsStateWithLifecycle()
 
     LaunchedEffect(openCustomerId) {
         if (!openCustomerId.isNullOrBlank()) {
-            viewModel.openCustomer(openCustomerId)
+            viewModel.openCustomerDetails(openCustomerId)
             onOpenCustomerConsumed()
         }
     }
@@ -112,15 +115,31 @@ fun CustomersRoute(
         }
     }
 
-    CustomersScreen(
-        state = state,
-        onQueryChange = viewModel::onQueryChange,
-        onClusterFilterToggle = viewModel::onClusterFilterToggle,
-        onQuickFilterChange = viewModel::onQuickFilterChange,
-        onSortChange = viewModel::onSortChange,
-        onAddCustomer = viewModel::openNewCustomer,
-        onEditCustomer = viewModel::openCustomer,
-    )
+    val detailState = detail
+    if (detailState != null) {
+        CustomerDetailScreen(
+            detail = detailState,
+            onBack = viewModel::closeCustomerDetails,
+            onEdit = { viewModel.openCustomer(detailState.customer.id) },
+            onShare = { onResult ->
+                viewModel.shareCustomerLink(detailState.customer.id, onResult)
+            },
+            onOpenCluster = onOpenCluster,
+            onOpenSession = onOpenSession,
+            onCheckOut = viewModel::checkOut,
+        )
+    } else {
+        CustomersScreen(
+            state = state,
+            onQueryChange = viewModel::onQueryChange,
+            onClusterFilterToggle = viewModel::onClusterFilterToggle,
+            onQuickFilterChange = viewModel::onQuickFilterChange,
+            onSortChange = viewModel::onSortChange,
+            onAddCustomer = viewModel::openNewCustomer,
+            onEditCustomer = viewModel::openCustomer,
+            onOpenCustomer = viewModel::openCustomerDetails,
+        )
+    }
 
     editor?.let { editorState ->
         CustomerEditorDialog(
@@ -166,6 +185,7 @@ fun CustomersScreen(
     onSortChange: (CustomerSort) -> Unit,
     onAddCustomer: () -> Unit,
     onEditCustomer: (String) -> Unit,
+    onOpenCustomer: (String) -> Unit = onEditCustomer,
     modifier: Modifier = Modifier,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
@@ -354,7 +374,8 @@ fun CustomersScreen(
                         CustomerCard(
                             modifier = Modifier.animateItem().staggeredEnter(index),
                             item = item,
-                            onClick = { onEditCustomer(item.customer.id) },
+                            onClick = { onOpenCustomer(item.customer.id) },
+                            onEditClick = { onEditCustomer(item.customer.id) },
                         )
                     }
                 }
@@ -382,6 +403,7 @@ private fun CustomerCard(
     modifier: Modifier = Modifier,
     item: CustomerListItem,
     onClick: () -> Unit,
+    onEditClick: () -> Unit = onClick,
 ) {
     CourierCard(
         modifier = modifier
@@ -418,7 +440,7 @@ private fun CustomerCard(
                         )
                     }
                 }
-                IconButton(onClick = onClick) {
+                IconButton(onClick = onEditClick) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
                         contentDescription = stringResource(R.string.cd_customer_edit),
@@ -830,12 +852,13 @@ private fun CustomerEditorDialog(
 }
 
 @Composable
-private fun VisitHistorySection(
+internal fun VisitHistorySection(
     visits: List<CustomerVisitEntity>,
     activeVisit: CustomerVisitEntity?,
     checkOutBusy: Boolean,
     onCheckInClick: () -> Unit,
     onCheckOut: (CustomerVisitEntity) -> Unit,
+    showCheckIn: Boolean = true,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -847,7 +870,7 @@ private fun VisitHistorySection(
                 text = stringResource(R.string.customer_visit_history),
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (activeVisit == null) {
+            if (activeVisit == null && showCheckIn) {
                 TextButton(onClick = onCheckInClick) {
                     Text(stringResource(R.string.customer_check_in))
                 }

@@ -3,13 +3,17 @@ package com.anfaro.courier.feature.clusters
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anfaro.courier.core.data.repository.ClusterRepository
+import com.anfaro.courier.core.data.repository.CustomerRepository
 import com.anfaro.courier.core.database.dao.ClusterWithCount
 import com.anfaro.courier.core.database.entity.ClusterEntity
+import com.anfaro.courier.core.database.entity.CustomerEntity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -18,6 +22,11 @@ import javax.inject.Inject
 
 data class ClustersUiState(
     val clusters: List<ClusterWithCount> = emptyList(),
+)
+
+data class ClusterDetailUiState(
+    val cluster: ClusterWithCount,
+    val members: List<CustomerEntity>,
 )
 
 data class ClusterEditorState(
@@ -32,6 +41,7 @@ data class ClusterEditorState(
 @HiltViewModel
 class ClustersViewModel @Inject constructor(
     private val clusterRepository: ClusterRepository,
+    private val customerRepository: CustomerRepository,
 ) : ViewModel() {
     private val _editorState = MutableStateFlow<ClusterEditorState?>(null)
     val editorState: StateFlow<ClusterEditorState?> = _editorState.asStateFlow()
@@ -43,6 +53,37 @@ class ClustersViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = ClustersUiState(),
         )
+
+    private val viewingClusterId = MutableStateFlow<String?>(null)
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val detailState: StateFlow<ClusterDetailUiState?> = viewingClusterId
+        .flatMapLatest { clusterId ->
+            if (clusterId == null) {
+                kotlinx.coroutines.flow.flowOf(null)
+            } else {
+                kotlinx.coroutines.flow.combine(
+                    uiState,
+                    customerRepository.observeCustomers("", clusterId),
+                ) { clustersState, members ->
+                    val cluster = clustersState.clusters.firstOrNull { it.cluster.id == clusterId }
+                    if (cluster == null) null else ClusterDetailUiState(cluster, members)
+                }
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    fun openClusterDetails(id: String) {
+        viewingClusterId.value = id
+    }
+
+    fun closeClusterDetails() {
+        viewingClusterId.value = null
+    }
 
     fun openNewCluster() {
         _editorState.value = ClusterEditorState()

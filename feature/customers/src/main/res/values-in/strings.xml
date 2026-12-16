@@ -45,6 +45,26 @@
 
     <string name="customer_visit_history">Riwayat Kunjungan</string>
     <string name="customer_house_photos">Foto Rumah</string>
+    <string name="customer_detail_address">Alamat</string>
+    <string name="customer_detail_landmark">Patokan</string>
+    <string name="customer_detail_access">Info Akses</string>
+    <string name="customer_detail_notes">Catatan</string>
+    <string name="customer_detail_no_clusters">Tidak ada klaster</string>
+    <string name="customer_detail_delivery_performance">Performa Pengiriman</string>
+    <string name="customer_detail_packages_delivered">paket terkirim</string>
+    <string name="customer_detail_no_delivery_data">Belum ada data pengiriman</string>
+    <string name="customer_detail_profile_created">Profil Dibuat</string>
+    <string name="customer_detail_last_update">Terakhir Diperbarui</string>
+    <string name="customer_detail_delivery_history">Riwayat Pengiriman</string>
+    <string name="customer_detail_pkg">paket</string>
+    <string name="customer_detail_navigate">Navigasi</string>
+    <string name="customer_detail_share">Bagikan</string>
+    <string name="customer_detail_call">Telepon</string>
+    <string name="customer_share_link_copied">Tautan disalin!</string>
+    <string name="customer_tier_high">Tinggi</string>
+    <string name="customer_tier_medium">Sedang</string>
+    <string name="customer_tier_low">Rendah</string>
+    <string name="customer_detail_record_timeline">Garis Waktu Rekam</string>
     <string name="customer_check_in">Check In</string>
     <string name="customer_check_out">Check Out</string>
     <string name="customer_visit_recorded">Kunjungan tercatat!</string>

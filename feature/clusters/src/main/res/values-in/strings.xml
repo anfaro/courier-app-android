@@ -2,6 +2,8 @@
 <resources>
     <string name="cluster_add">Tambah klaster</string>
     <string name="cluster_title">Klaster</string>
+    <string name="cluster_detail_edit">Ubah Klaster</string>
+    <string name="cluster_detail_customers">Pelanggan</string>
     <string name="cluster_edit_title">Ubah klaster</string>
     <string name="cluster_new_title">Klaster baru</string>
     <string name="cluster_name">Nama klaster</string>

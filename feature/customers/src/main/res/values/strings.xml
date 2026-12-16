@@ -45,6 +45,26 @@
 
     <string name="customer_visit_history">Visit History</string>
     <string name="customer_house_photos">House Photos</string>
+    <string name="customer_detail_address">Address</string>
+    <string name="customer_detail_landmark">Landmark</string>
+    <string name="customer_detail_access">Access Info</string>
+    <string name="customer_detail_notes">Notes</string>
+    <string name="customer_detail_no_clusters">No clusters</string>
+    <string name="customer_detail_delivery_performance">Delivery Performance</string>
+    <string name="customer_detail_packages_delivered">packages delivered</string>
+    <string name="customer_detail_no_delivery_data">No delivery data yet</string>
+    <string name="customer_detail_profile_created">Profile Created</string>
+    <string name="customer_detail_last_update">Last Update</string>
+    <string name="customer_detail_delivery_history">Delivery History</string>
+    <string name="customer_detail_pkg">pkg</string>
+    <string name="customer_detail_navigate">Navigate</string>
+    <string name="customer_detail_share">Share</string>
+    <string name="customer_detail_call">Call</string>
+    <string name="customer_share_link_copied">Link copied!</string>
+    <string name="customer_tier_high">High</string>
+    <string name="customer_tier_medium">Medium</string>
+    <string name="customer_tier_low">Low</string>
+    <string name="customer_detail_record_timeline">Record Timeline</string>
     <string name="customer_check_in">Check In</string>
     <string name="customer_check_out">Check Out</string>
     <string name="customer_visit_recorded">Visit recorded!</string>

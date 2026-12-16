@@ -36,6 +36,9 @@ class SessionRepository @Inject constructor(
     fun observeDeliveries(sessionId: String): Flow<List<SessionDeliveryEntity>> =
         sessionDao.observeDeliveriesForSession(sessionId)
 
+    fun observeDeliveriesForCustomer(customerId: String): Flow<List<SessionDeliveryEntity>> =
+        sessionDao.observeDeliveriesForCustomer(customerId)
+
     suspend fun getSession(id: String): SessionEntity? = sessionDao.getById(id)
 
     suspend fun getIncoming(id: String): IncomingEntity? = sessionDao.getIncomingById(id)
