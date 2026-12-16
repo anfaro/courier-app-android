@@ -366,7 +366,7 @@ fun CustomersScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pullToRefresh(pullRefreshState, isRefreshing, onRefresh),
+                    .pullToRefresh(isRefreshing, pullRefreshState, onRefresh = onRefresh),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
