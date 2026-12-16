@@ -33,7 +33,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.AttachMoney
 import androidx.compose.material.icons.outlined.Groups
@@ -353,7 +353,7 @@ private fun GlassHeader(
                     ) {
                         IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ChevronLeft,
+                                imageVector = Icons.Outlined.ChevronLeft,
                                 contentDescription = stringResource(R.string.cd_map_back),
                                 modifier = Modifier.size(18.dp),
                             )
@@ -491,7 +491,7 @@ private fun AvatarMenuOverlay(
             ),
             initialScale = 0.92f,
         ),
-        exit = fadeOut(tween(150)) + scaleOut(initialScale = 0.95f),
+        exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.95f),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
