@@ -85,6 +85,7 @@ fun CustomerDetailScreen(
     val locale = LocalConfiguration.current.locales[0]
     var checkOutBusy by remember(customer.id) { mutableStateOf(false) }
     val linkCopiedText = stringResource(R.string.customer_share_link_copied)
+    val checkOutFailedText = stringResource(R.string.customer_check_out_failed)
     val phoneDigits = customer.phoneNumber?.filter { it.isDigit() }.orEmpty()
 
     BackHandler { onBack() }
@@ -403,7 +404,7 @@ fun CustomerDetailScreen(
                             result.onFailure {
                                 Toast.makeText(
                                     context,
-                                    it.message ?: context.getString(R.string.customer_check_out_failed),
+                                    it.message ?: checkOutFailedText,
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             }
