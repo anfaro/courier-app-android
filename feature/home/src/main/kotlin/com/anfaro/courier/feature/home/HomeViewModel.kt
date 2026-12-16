@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.anfaro.courier.core.data.auth.AuthRepository
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.data.repository.SyncRepository
+import com.anfaro.courier.core.data.util.cutoffPeriod
 import com.anfaro.courier.core.database.dao.ClusterDao
 import com.anfaro.courier.core.database.dao.CustomerDao
 import com.anfaro.courier.core.database.dao.OutboxDao

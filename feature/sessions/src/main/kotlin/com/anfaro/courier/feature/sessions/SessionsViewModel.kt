@@ -6,6 +6,7 @@ import com.anfaro.courier.core.data.auth.SessionStore
 import com.anfaro.courier.core.data.repository.CustomerRepository
 import com.anfaro.courier.core.data.repository.PackageAssignment
 import com.anfaro.courier.core.data.repository.SessionRepository
+import com.anfaro.courier.core.data.util.cutoffPeriod
 import com.anfaro.courier.core.data.repository.SyncRepository
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.IncomingEntity
@@ -25,6 +26,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+enum class SessionPeriodFilter { CURRENT, ALL }
 
 data class IncomingSummary(
     val incoming: IncomingEntity,
@@ -54,12 +57,31 @@ class SessionsViewModel @Inject constructor(
     sessionStore: SessionStore,
     private val syncRepository: SyncRepository,
 ) : ViewModel() {
-    val sessions: StateFlow<List<SessionEntity>> = sessionRepository.observeSessions()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyList(),
-        )
+    val periodFilter = MutableStateFlow(SessionPeriodFilter.CURRENT)
+
+    val cutoffRange: StateFlow<Pair<java.time.LocalDate, java.time.LocalDate>> = kotlinx.coroutines.flow.MutableStateFlow(
+        cutoffPeriod(java.time.LocalDate.now()),
+    )
+
+    val sessions: StateFlow<List<SessionEntity>> = combine(
+        sessionRepository.observeSessions(),
+        periodFilter,
+    ) { all, filter ->
+        if (filter == SessionPeriodFilter.ALL) {
+            all
+        } else {
+            val (start, end) = cutoffPeriod(java.time.LocalDate.now())
+            all.filter { it.date in start.toString()..end.toString() }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList(),
+    )
+
+    fun setPeriodFilter(filter: SessionPeriodFilter) {
+        periodFilter.value = filter
+    }
 
     val isSuperAdmin: StateFlow<Boolean> = sessionStore.session
         .map { it?.user?.role == "superadmin" }

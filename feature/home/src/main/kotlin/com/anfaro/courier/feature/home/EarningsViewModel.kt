@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.data.repository.SettingsRepository
+import com.anfaro.courier.core.data.util.cutoffPeriod
+import com.anfaro.courier.core.data.util.shiftPeriod
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,33 +34,6 @@ data class EarningsUiState(
     val isCurrentPeriod: Boolean = true,
 ) {
     val maxEarnings: Long get() = dailyBreakdown.maxOfOrNull { it.earnings } ?: 0L
-}
-
-/** Port of the web `getCutoffPeriod` (periods: 7–20th and 21st–6th). */
-internal fun cutoffPeriod(today: LocalDate): Pair<LocalDate, LocalDate> {
-    val day = today.dayOfMonth
-    return when {
-        day in 7..20 -> today.withDayOfMonth(7) to today.withDayOfMonth(20)
-        day >= 21 -> today.withDayOfMonth(21) to today.plusMonths(1).withDayOfMonth(6)
-        else -> today.minusMonths(1).withDayOfMonth(21) to today.withDayOfMonth(6)
-    }
-}
-
-/** Port of the web `shiftPeriod`. */
-internal fun shiftPeriod(start: LocalDate, direction: Int): Pair<LocalDate, LocalDate> {
-    return if (start.dayOfMonth == 7) {
-        if (direction < 0) {
-            start.minusMonths(1).withDayOfMonth(21) to start.withDayOfMonth(6)
-        } else {
-            start.withDayOfMonth(21) to start.plusMonths(1).withDayOfMonth(6)
-        }
-    } else {
-        if (direction < 0) {
-            start.withDayOfMonth(7) to start.withDayOfMonth(20)
-        } else {
-            start.plusMonths(1).withDayOfMonth(7) to start.plusMonths(1).withDayOfMonth(20)
-        }
-    }
 }
 
 @HiltViewModel

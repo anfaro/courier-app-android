@@ -127,12 +127,17 @@ fun SessionsRoute(
     when {
         selectedSessionId == null -> {
             val isSyncingSessions by viewModel.isSyncing.collectAsStateWithLifecycle()
+            val periodFilter by viewModel.periodFilter.collectAsStateWithLifecycle()
+            val cutoffRange by viewModel.cutoffRange.collectAsStateWithLifecycle()
             SessionsListScreen(
                 sessions = sessions,
                 onOpenSession = viewModel::openSession,
                 onAddSession = { showNewSessionDialog = true },
                 isRefreshing = isSyncingSessions,
                 onRefresh = viewModel::refreshSync,
+                periodFilter = periodFilter,
+                cutoffRange = cutoffRange,
+                onPeriodFilterChange = viewModel::setPeriodFilter,
             )
             if (showNewSessionDialog) {
                 SessionDateDialog(
@@ -238,6 +243,9 @@ private fun SessionsListScreen(
     onAddSession: () -> Unit,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    periodFilter: SessionPeriodFilter = SessionPeriodFilter.CURRENT,
+    cutoffRange: Pair<java.time.LocalDate, java.time.LocalDate>? = null,
+    onPeriodFilterChange: (SessionPeriodFilter) -> Unit = {},
 ) {
     val pullRefreshState = rememberPullToRefreshState()
     Box(
@@ -253,12 +261,75 @@ private fun SessionsListScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                Text(
-                    text = stringResource(R.string.session_list_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.session_list_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                    )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            listOf(
+                                SessionPeriodFilter.CURRENT to stringResource(R.string.session_filter_current),
+                                SessionPeriodFilter.ALL to stringResource(R.string.session_filter_all),
+                            ).forEach { (filter, label) ->
+                                val selected = periodFilter == filter
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(
+                                            if (selected) {
+                                                MaterialTheme.colorScheme.secondaryContainer
+                                            } else {
+                                                androidx.compose.ui.graphics.Color.Transparent
+                                            },
+                                        )
+                                        .clickable { onPeriodFilterChange(filter) }
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (periodFilter == SessionPeriodFilter.CURRENT && cutoffRange != null) {
+                        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                        val formatter = java.time.format.DateTimeFormatter.ofPattern("d MMM", locale)
+                        Text(
+                            text = stringResource(
+                                R.string.session_filter_range,
+                                cutoffRange.first.format(formatter),
+                                cutoffRange.second.format(formatter),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
             if (sessions.isEmpty()) {
                 item {

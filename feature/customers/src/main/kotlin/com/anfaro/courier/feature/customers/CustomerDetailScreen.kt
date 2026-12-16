@@ -123,7 +123,7 @@ fun CustomerDetailScreen(
                         color = tokens.cardBg,
                         contentColor = tokens.textPrimary,
                         border = BorderStroke(1.dp, tokens.cardBorder),
-                        shadowElevation = 1.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier.size(48.dp),
                     ) {
                         IconButton(
@@ -152,7 +152,7 @@ fun CustomerDetailScreen(
                         color = tokens.cardBg,
                         contentColor = tokens.textPrimary,
                         border = BorderStroke(1.dp, tokens.cardBorder),
-                        shadowElevation = 1.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier.size(48.dp),
                     ) {
                         IconButton(onClick = onEdit) {
@@ -167,7 +167,7 @@ fun CustomerDetailScreen(
                             shape = CircleShape,
                             color = Color(0xFF25D366),
                             contentColor = Color.White,
-                            shadowElevation = 2.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier
                                 .size(48.dp)
                                 .clickable {
@@ -204,20 +204,28 @@ fun CustomerDetailScreen(
                     color = glassSurfaceColor(alpha = 0.82f),
                     contentColor = tokens.textPrimary,
                     border = BorderStroke(1.dp, tokens.cardBorder),
-                    shadowElevation = 1.dp,
+                    shadowElevation = 0.dp,
                 ) {
                     Column(
                         modifier = Modifier.padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         CustomerPhotos(photos = detail.photos)
-                        DetailLabel(text = stringResource(R.string.customer_detail_address))
-                        Text(
-                            text = customer.address,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = tokens.textPrimary,
-                        )
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            DetailLabel(text = stringResource(R.string.customer_detail_address))
+                            Text(
+                                text = customer.address,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontSize = androidx.compose.ui.unit.TextUnit(22f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                lineHeight = androidx.compose.ui.unit.TextUnit(28f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                fontWeight = FontWeight.SemiBold,
+                                color = tokens.textPrimary,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
                         val lat = customer.latitude?.trim().orEmpty()
                         val lng = customer.longitude?.trim().orEmpty()
                         if (lat.isNotEmpty() && lng.isNotEmpty()) {
@@ -241,6 +249,7 @@ fun CustomerDetailScreen(
                                 )
                                 Text(stringResource(R.string.customer_detail_navigate))
                             }
+                        }
                         }
                         if (!customer.landmark.isNullOrBlank()) {
                             TintedInfoBox(
@@ -348,7 +357,7 @@ fun CustomerDetailScreen(
                             color = glassSurfaceColor(alpha = 0.82f),
                             contentColor = tokens.textPrimary,
                             border = BorderStroke(1.dp, tokens.cardBorder),
-                            shadowElevation = 1.dp,
+                            shadowElevation = 0.dp,
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 detail.sessionHistory.forEach { history ->
@@ -548,24 +557,24 @@ private fun DeliveryPerformanceCard(
     val tier = when {
         percent >= 85 -> Tier(
             border = Color(0xFF6EE7B7),
-            bg = Color(0xFF059669).copy(alpha = if (tokens.dark) 0.18f else 0.07f),
-            circleBg = Color(0xFF059669).copy(alpha = if (tokens.dark) 0.22f else 0.12f),
+            bg = if (tokens.dark) Color(0xFF059669).copy(alpha = 0.25f) else Color(0xFFECFDF5),
+            circleBg = if (tokens.dark) Color(0xFF059669).copy(alpha = 0.3f) else Color(0xFFD1FAE5),
             text = if (tokens.dark) Color(0xFF6EE7B7) else Color(0xFF047857),
             badge = Color(0xFF10B981),
             labelRes = R.string.customer_tier_high,
         )
         percent >= 50 -> Tier(
             border = Color(0xFFFCD34D),
-            bg = Color(0xFFD97706).copy(alpha = if (tokens.dark) 0.18f else 0.07f),
-            circleBg = Color(0xFFD97706).copy(alpha = if (tokens.dark) 0.22f else 0.12f),
+            bg = if (tokens.dark) Color(0xFFD97706).copy(alpha = 0.25f) else Color(0xFFFFFBEB),
+            circleBg = if (tokens.dark) Color(0xFFD97706).copy(alpha = 0.3f) else Color(0xFFFEF3C7),
             text = if (tokens.dark) Color(0xFFFCD34D) else Color(0xFFB45309),
             badge = Color(0xFFF59E0B),
             labelRes = R.string.customer_tier_medium,
         )
         else -> Tier(
             border = Color(0xFFFCA5A5),
-            bg = Color(0xFFDC2626).copy(alpha = if (tokens.dark) 0.18f else 0.07f),
-            circleBg = Color(0xFFDC2626).copy(alpha = if (tokens.dark) 0.22f else 0.12f),
+            bg = if (tokens.dark) Color(0xFFDC2626).copy(alpha = 0.25f) else Color(0xFFFEF2F2),
+            circleBg = if (tokens.dark) Color(0xFFDC2626).copy(alpha = 0.3f) else Color(0xFFFEE2E2),
             text = if (tokens.dark) Color(0xFFFCA5A5) else Color(0xFFB91C1C),
             badge = Color(0xFFEF4444),
             labelRes = R.string.customer_tier_low,
@@ -577,7 +586,7 @@ private fun DeliveryPerformanceCard(
         color = tier.bg,
         contentColor = tokens.textPrimary,
         border = BorderStroke(1.dp, tier.border),
-        shadowElevation = 1.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
@@ -674,7 +683,7 @@ private fun TimelineCard(
         color = glassSurfaceColor(alpha = 0.82f),
         contentColor = tokens.textPrimary,
         border = BorderStroke(1.dp, tokens.cardBorder),
-        shadowElevation = 1.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
