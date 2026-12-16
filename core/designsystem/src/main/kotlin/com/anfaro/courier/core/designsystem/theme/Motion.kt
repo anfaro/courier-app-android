@@ -31,7 +31,7 @@ object CourierMotion {
     /** Snappy spring for small controls (icons, chips). */
     fun <T> snappy(): SpringSpec<T> = spring(
         dampingRatio = 0.78f,
-        stiffness = Spring.StiffnessMediumHigh,
+        stiffness = Spring.StiffnessHigh,
     )
 
     /** Fade + gentle rise used for staggered list entrances. */

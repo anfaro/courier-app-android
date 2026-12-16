@@ -232,7 +232,7 @@ private fun MainScaffold(
                             targetValue = if (selected) 1.15f else 1f,
                             animationSpec = spring(
                                 dampingRatio = 0.72f,
-                                stiffness = Spring.StiffnessMediumHigh,
+                                stiffness = Spring.StiffnessHigh,
                             ),
                             label = "nav-icon-${tab.name}",
                         )
