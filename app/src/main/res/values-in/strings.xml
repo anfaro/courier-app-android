@@ -10,6 +10,8 @@
     <string name="cd_open_map">Buka perencana rute</string>
     <string name="cd_open_gallery">Buka galeri rumah</string>
     <string name="cd_open_admin">Buka hub admin</string>
+    <string name="cd_open_search">Cari</string>
+    <string name="search_hint">Cari</string>
     <string name="nav_admin">Hub Admin</string>
     <string name="nav_gallery">Galeri Rumah</string>
     <string name="cd_map_back">Kembali</string>

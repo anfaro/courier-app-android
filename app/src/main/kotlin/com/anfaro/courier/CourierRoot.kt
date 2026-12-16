@@ -2,67 +2,87 @@ package com.anfaro.courier
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.AttachMoney
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anfaro.courier.core.designsystem.components.CourierBottomNav
+import com.anfaro.courier.core.designsystem.components.CourierBottomNavItem
+import com.anfaro.courier.core.designsystem.components.CourierLogo
 import com.anfaro.courier.core.designsystem.theme.CourierBackground
+import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
 import com.anfaro.courier.feature.admin.AdminRoute
 import com.anfaro.courier.feature.auth.LoginRoute
 import com.anfaro.courier.feature.clusters.ClustersRoute
 import com.anfaro.courier.feature.customers.CustomersRoute
 import com.anfaro.courier.feature.gallery.GalleryRoute
+import com.anfaro.courier.feature.home.EarningsRoute
 import com.anfaro.courier.feature.home.HomeRoute
+import com.anfaro.courier.feature.home.SearchRoute
 import com.anfaro.courier.feature.map.MapRoute
 import com.anfaro.courier.feature.sessions.SessionsRoute
 import com.anfaro.courier.feature.settings.SettingsRoute
@@ -75,7 +95,10 @@ private enum class MainTab(
     Customers(R.string.nav_customers, Icons.Outlined.Groups),
     Sessions(R.string.nav_sessions, Icons.Outlined.Route),
     Clusters(R.string.nav_clusters, Icons.Outlined.Hub),
-    Settings(R.string.nav_settings, Icons.Outlined.Settings),
+}
+
+private enum class ShellOverlay {
+    MAP, GALLERY, ADMIN, SETTINGS, EARNINGS, SEARCH,
 }
 
 @Composable
@@ -96,6 +119,8 @@ fun CourierRoot(viewModel: AppViewModel = hiltViewModel()) {
             if (loggedIn) {
                 MainScaffold(
                     onLogout = viewModel::logout,
+                    userName = session?.user?.name.orEmpty(),
+                    userEmail = session?.user?.email.orEmpty(),
                     isSuperAdmin = session?.user?.role == "superadmin",
                 )
             } else {
@@ -105,236 +130,502 @@ fun CourierRoot(viewModel: AppViewModel = hiltViewModel()) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainScaffold(
     onLogout: () -> Unit,
+    userName: String,
+    userEmail: String,
     isSuperAdmin: Boolean,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.Home) }
-    var showMap by rememberSaveable { mutableStateOf(false) }
+    var overlay by rememberSaveable { mutableStateOf<ShellOverlay?>(null) }
     var pendingMapCustomerIds by remember { mutableStateOf<List<String>?>(null) }
-    var showGallery by rememberSaveable { mutableStateOf(false) }
-    var pendingGalleryCustomerId by remember { mutableStateOf<String?>(null) }
-    var showAdmin by rememberSaveable { mutableStateOf(false) }
+    var pendingOpenCustomerId by remember { mutableStateOf<String?>(null) }
+    var pendingOpenNewCustomer by remember { mutableStateOf(false) }
+    var pendingOpenClusterId by remember { mutableStateOf<String?>(null) }
+    var pendingOpenSessionId by remember { mutableStateOf<String?>(null) }
+    var showAvatarMenu by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = showMap) {
-        showMap = false
+    fun closeOverlay() {
+        overlay = null
         pendingMapCustomerIds = null
-    }
-    BackHandler(enabled = showGallery) {
-        showGallery = false
-    }
-    BackHandler(enabled = showAdmin) {
-        showAdmin = false
+        showAvatarMenu = false
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-          Box {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(glassSurfaceColor(alpha = 0.52f)),
-            )
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        text = when {
-                            showMap -> stringResource(R.string.nav_map)
-                            showGallery -> stringResource(R.string.nav_gallery)
-                            showAdmin -> stringResource(R.string.nav_admin)
-                            selectedTab == MainTab.Home -> stringResource(R.string.app_name)
-                            else -> stringResource(selectedTab.labelRes)
+    BackHandler(enabled = overlay != null) { closeOverlay() }
+    BackHandler(enabled = showAvatarMenu) { showAvatarMenu = false }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                GlassHeader(
+                    overlay = overlay,
+                    userName = userName,
+                    onBack = { closeOverlay() },
+                    onSearchClick = { overlay = ShellOverlay.SEARCH },
+                    onMapClick = { overlay = ShellOverlay.MAP },
+                    onAvatarClick = { showAvatarMenu = true },
+                    showMapAction = overlay == null,
+                )
+            },
+            bottomBar = {
+                if (overlay == null) {
+                    CourierBottomNav(
+                        items = MainTab.entries.map { tab ->
+                            CourierBottomNavItem(
+                                label = stringResource(tab.labelRes),
+                                icon = tab.icon,
+                            )
                         },
-                        fontWeight = FontWeight.ExtraBold,
+                        selectedIndex = selectedTab.ordinal,
+                        onSelect = { index -> selectedTab = MainTab.entries[index] },
                     )
+                }
+            },
+        ) { innerPadding ->
+            val destination: Any = overlay ?: selectedTab
+            AnimatedContent(
+                targetState = destination,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                transitionSpec = {
+                    val from = initialState
+                    val to = targetState
+                    if (from is MainTab && to is MainTab) {
+                        val direction = if (to.ordinal > from.ordinal) 1 else -1
+                        (fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(animationSpec = tween(340, easing = FastOutSlowInEasing)) { offset ->
+                                offset / 5 * direction
+                            }) togetherWith
+                            (fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
+                                slideOutHorizontally(animationSpec = tween(280, easing = FastOutSlowInEasing)) { offset ->
+                                    -offset / 5 * direction
+                                })
+                    } else {
+                        (fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing)) +
+                            slideInVertically(animationSpec = tween(360, easing = FastOutSlowInEasing)) { offset ->
+                                offset / 7
+                            }) togetherWith
+                            (fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
+                                slideOutVertically(animationSpec = tween(280, easing = FastOutSlowInEasing)) { offset ->
+                                    offset / 7
+                                })
+                    }
                 },
-                navigationIcon = {
-                    if (showMap || showGallery || showAdmin) {
-                        IconButton(
-                            onClick = {
-                                showMap = false
-                                showGallery = false
-                                showAdmin = false
-                                pendingMapCustomerIds = null
+                label = "shell-destination",
+            ) { current ->
+                Box(modifier = Modifier.fillMaxSize()) {
+                    when (current) {
+                        ShellOverlay.MAP -> MapRoute(
+                            preselectedCustomerIds = pendingMapCustomerIds,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        ShellOverlay.GALLERY -> GalleryRoute(
+                            onOpenCustomerProfile = { customerId ->
+                                pendingOpenCustomerId = customerId
+                                overlay = null
+                                selectedTab = MainTab.Customers
                             },
-                        ) {
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        ShellOverlay.ADMIN -> AdminRoute(modifier = Modifier.fillMaxSize())
+                        ShellOverlay.SETTINGS -> SettingsRoute(modifier = Modifier.fillMaxSize())
+                        ShellOverlay.EARNINGS -> EarningsRoute(modifier = Modifier.fillMaxSize())
+                        ShellOverlay.SEARCH -> SearchRoute(
+                            onOpenCustomer = { customerId ->
+                                pendingOpenCustomerId = customerId
+                                overlay = null
+                                selectedTab = MainTab.Customers
+                            },
+                            onOpenCluster = { clusterId ->
+                                pendingOpenClusterId = clusterId
+                                overlay = null
+                                selectedTab = MainTab.Clusters
+                            },
+                            onOpenSession = { sessionId ->
+                                pendingOpenSessionId = sessionId
+                                overlay = null
+                                selectedTab = MainTab.Sessions
+                            },
+                            onOpenStaff = {
+                                overlay = ShellOverlay.ADMIN
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        MainTab.Home -> HomeRoute(
+                            onOpenSessions = { selectedTab = MainTab.Sessions },
+                            onAddCustomer = {
+                                pendingOpenNewCustomer = true
+                                selectedTab = MainTab.Customers
+                            },
+                            onOpenGallery = { overlay = ShellOverlay.GALLERY },
+                            onOpenEarnings = { overlay = ShellOverlay.EARNINGS },
+                            onOpenCustomers = { selectedTab = MainTab.Customers },
+                            onOpenClusters = { selectedTab = MainTab.Clusters },
+                        )
+                        MainTab.Customers -> CustomersRoute(
+                            openCustomerId = pendingOpenCustomerId,
+                            onOpenCustomerConsumed = { pendingOpenCustomerId = null },
+                            openNewCustomer = pendingOpenNewCustomer,
+                            onOpenNewCustomerConsumed = { pendingOpenNewCustomer = false },
+                        )
+                        MainTab.Sessions -> SessionsRoute(
+                            onOpenMap = { customerIds ->
+                                pendingMapCustomerIds = customerIds
+                                overlay = ShellOverlay.MAP
+                            },
+                            openSessionId = pendingOpenSessionId,
+                            onOpenSessionConsumed = { pendingOpenSessionId = null },
+                        )
+                        MainTab.Clusters -> ClustersRoute(
+                            openClusterId = pendingOpenClusterId,
+                            onOpenClusterConsumed = { pendingOpenClusterId = null },
+                        )
+                        else -> HomeRoute()
+                    }
+                }
+            }
+        }
+
+        AvatarMenuOverlay(
+            visible = showAvatarMenu,
+            userName = userName,
+            userEmail = userEmail,
+            isSuperAdmin = isSuperAdmin,
+            onDismiss = { showAvatarMenu = false },
+            onGallery = {
+                showAvatarMenu = false
+                overlay = ShellOverlay.GALLERY
+            },
+            onEarnings = {
+                showAvatarMenu = false
+                overlay = ShellOverlay.EARNINGS
+            },
+            onAdmin = {
+                showAvatarMenu = false
+                overlay = ShellOverlay.ADMIN
+            },
+            onSettings = {
+                showAvatarMenu = false
+                overlay = ShellOverlay.SETTINGS
+            },
+            onLogout = {
+                showAvatarMenu = false
+                onLogout()
+            },
+        )
+    }
+}
+
+@Composable
+private fun GlassHeader(
+    overlay: ShellOverlay?,
+    userName: String,
+    onBack: () -> Unit,
+    onSearchClick: () -> Unit,
+    onMapClick: () -> Unit,
+    onAvatarClick: () -> Unit,
+    showMapAction: Boolean,
+) {
+    val tokens = LocalCourierTokens.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(glassSurfaceColor(alpha = 0.55f))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            val showWordmark = maxWidth >= 600.dp
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (overlay != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = tokens.cardBg,
+                        contentColor = tokens.textSecondary,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, tokens.cardBorder),
+                        shadowElevation = 1.dp,
+                    ) {
+                        IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                imageVector = Icons.AutoMirrored.Outlined.ChevronLeft,
                                 contentDescription = stringResource(R.string.cd_map_back),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
-                },
-                actions = {
-                    if (!showMap && !showGallery && !showAdmin) {
-                        IconButton(
-                            onClick = {
-                                pendingMapCustomerIds = null
-                                showMap = true
-                            },
+                    Text(
+                        text = stringResource(overlay.titleRes()),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = tokens.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    CourierLogo()
+                    if (showWordmark) {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Black,
+                            color = tokens.textPrimary,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .widthIn(max = 500.dp)
+                                .fillMaxWidth()
+                                .clickable(onClick = onSearchClick),
+                            shape = CircleShape,
+                            color = tokens.surfaceHover.copy(alpha = 0.8f),
+                            contentColor = tokens.textSecondary,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                tokens.cardBorder,
+                            ),
+                            shadowElevation = 1.dp,
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Map,
-                                contentDescription = stringResource(R.string.cd_open_map),
-                            )
-                        }
-                        IconButton(
-                            onClick = { showGallery = true },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.PhotoLibrary,
-                                contentDescription = stringResource(R.string.cd_open_gallery),
-                            )
-                        }
-                        if (isSuperAdmin) {
-                            IconButton(
-                                onClick = { showAdmin = true },
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.AdminPanelSettings,
-                                    contentDescription = stringResource(R.string.cd_open_admin),
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = stringResource(R.string.cd_open_search),
+                                    modifier = Modifier.size(19.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.search_hint),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tokens.textSecondary.copy(alpha = 0.7f),
+                                    maxLines = 1,
                                 )
                             }
                         }
                     }
-                    IconButton(onClick = onLogout) {
-                        Icon(
-                            imageVector = Icons.Outlined.Logout,
-                            contentDescription = stringResource(R.string.cd_logout),
-                        )
+                    if (showMapAction) {
+                        IconButton(onClick = onMapClick) {
+                            Icon(
+                                imageVector = Icons.Outlined.Map,
+                                contentDescription = stringResource(R.string.cd_open_map),
+                                tint = tokens.textSecondary,
+                            )
+                        }
                     }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                ),
-            )
-          }
-        },
-        bottomBar = {
-            if (!showMap && !showGallery && !showAdmin) {
-            Box {
+                }
+
+                // Avatar (always visible, like the web header)
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
-                        .background(glassSurfaceColor(alpha = 0.58f)),
-                )
-                NavigationBar(
-                    containerColor = Color.Transparent,
-                    tonalElevation = 0.dp,
-                ) {
-                    MainTab.entries.forEach { tab ->
-                        val selected = selectedTab == tab
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (selected) 1.15f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = 0.72f,
-                                stiffness = Spring.StiffnessHigh,
-                            ),
-                            label = "nav-icon-${tab.name}",
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                            shape = CircleShape,
                         )
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { selectedTab = tab },
-                            icon = {
-                                Box(
-                                    modifier = Modifier.graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
-                                    },
-                                ) {
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = stringResource(tab.labelRes),
-                                    )
-                                }
-                            },
-                            label = { Text(stringResource(tab.labelRes)) },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
+                        .clickable(onClick = onAvatarClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = userName.firstOrNull()?.uppercase() ?: "?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(tokens.cardBorder.copy(alpha = 0.5f)),
+        )
+    }
+}
+
+private fun ShellOverlay.titleRes(): Int = when (this) {
+    ShellOverlay.MAP -> R.string.nav_map
+    ShellOverlay.GALLERY -> R.string.nav_gallery
+    ShellOverlay.ADMIN -> R.string.nav_admin
+    ShellOverlay.SETTINGS -> R.string.nav_settings
+    ShellOverlay.EARNINGS -> com.anfaro.courier.feature.home.R.string.earnings_title
+    ShellOverlay.SEARCH -> com.anfaro.courier.feature.home.R.string.search_title
+}
+
+@Composable
+private fun AvatarMenuOverlay(
+    visible: Boolean,
+    userName: String,
+    userEmail: String,
+    isSuperAdmin: Boolean,
+    onDismiss: () -> Unit,
+    onGallery: () -> Unit,
+    onEarnings: () -> Unit,
+    onAdmin: () -> Unit,
+    onSettings: () -> Unit,
+    onLogout: () -> Unit,
+) {
+    val tokens = LocalCourierTokens.current
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)) + scaleIn(
+            animationSpec = androidx.compose.animation.core.spring(
+                dampingRatio = 0.8f,
+                stiffness = androidx.compose.animation.core.Spring.StiffnessHigh,
+            ),
+            initialScale = 0.92f,
+        ),
+        exit = fadeOut(tween(150)) + scaleOut(initialScale = 0.95f),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.08f))
+                    .clickable(onClick = onDismiss),
+            )
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 76.dp, end = 16.dp)
+                    .width(288.dp),
+                shape = RoundedCornerShape(32.dp),
+                color = glassSurfaceColor(alpha = 0.85f),
+                contentColor = tokens.textPrimary,
+                border = androidx.compose.foundation.BorderStroke(1.dp, tokens.cardBorder),
+                shadowElevation = 12.dp,
+            ) {
+                Column(
+                    modifier = Modifier.padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        color = tokens.surfaceHover.copy(alpha = 0.5f),
+                        contentColor = tokens.textPrimary,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            tokens.cardBorder.copy(alpha = 0.5f),
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                        ) {
+                            Text(
+                                text = userName.ifBlank { "User" },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = userEmail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = tokens.textSecondary.copy(alpha = 0.8f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    AvatarMenuItem(
+                        label = stringResource(R.string.nav_gallery),
+                        icon = Icons.Outlined.Home,
+                        iconBg = Color(0xFFEC4899).copy(alpha = 0.12f),
+                        iconTint = Color(0xFFDB2777),
+                        onClick = onGallery,
+                    )
+                    AvatarMenuItem(
+                        label = stringResource(com.anfaro.courier.feature.home.R.string.earnings_title),
+                        icon = Icons.Outlined.AttachMoney,
+                        iconBg = Color(0xFF059669).copy(alpha = 0.12f),
+                        iconTint = Color(0xFF059669),
+                        onClick = onEarnings,
+                    )
+                    if (isSuperAdmin) {
+                        AvatarMenuItem(
+                            label = stringResource(R.string.nav_admin),
+                            icon = Icons.Outlined.AdminPanelSettings,
+                            iconBg = Color(0xFF7C3AED).copy(alpha = 0.12f),
+                            iconTint = Color(0xFF7C3AED),
+                            onClick = onAdmin,
                         )
                     }
-                }
-            }
-            }
-        },
-    ) { innerPadding ->
-        val destination: Any = when {
-            showMap -> "map"
-            showGallery -> "gallery"
-            showAdmin -> "admin"
-            else -> selectedTab
-        }
-        AnimatedContent(
-            targetState = destination,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            transitionSpec = {
-                val from = initialState
-                val to = targetState
-                if (from is MainTab && to is MainTab) {
-                    val direction = if (to.ordinal > from.ordinal) 1 else -1
-                    (fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing)) +
-                        slideInHorizontally(animationSpec = tween(340, easing = FastOutSlowInEasing)) { offset ->
-                            offset / 5 * direction
-                        }) togetherWith
-                        (fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
-                            slideOutHorizontally(animationSpec = tween(280, easing = FastOutSlowInEasing)) { offset ->
-                                -offset / 5 * direction
-                            })
-                } else {
-                    (fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing)) +
-                        slideInVertically(animationSpec = tween(360, easing = FastOutSlowInEasing)) { offset ->
-                            offset / 7
-                        }) togetherWith
-                        (fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
-                            slideOutVertically(animationSpec = tween(280, easing = FastOutSlowInEasing)) { offset ->
-                                offset / 7
-                            })
-                }
-            },
-            label = "shell-destination",
-        ) { current ->
-            Box(modifier = Modifier.fillMaxSize()) {
-                when (current) {
-                    "map" -> MapRoute(
-                        preselectedCustomerIds = pendingMapCustomerIds,
-                        modifier = Modifier.fillMaxSize(),
+                    AvatarMenuItem(
+                        label = stringResource(R.string.nav_settings),
+                        icon = Icons.Outlined.Settings,
+                        iconBg = Color(0xFF2563EB).copy(alpha = 0.10f),
+                        iconTint = Color(0xFF2563EB),
+                        onClick = onSettings,
                     )
-                    "gallery" -> GalleryRoute(
-                        onOpenCustomerProfile = { customerId ->
-                            pendingGalleryCustomerId = customerId
-                            showGallery = false
-                            selectedTab = MainTab.Customers
-                        },
-                        modifier = Modifier.fillMaxSize(),
+                    AvatarMenuItem(
+                        label = stringResource(R.string.cd_logout),
+                        icon = Icons.Outlined.Logout,
+                        iconBg = Color(0xFFDC2626).copy(alpha = 0.10f),
+                        iconTint = Color(0xFFDC2626),
+                        textColor = Color(0xFFDC2626),
+                        onClick = onLogout,
                     )
-                    "admin" -> AdminRoute(modifier = Modifier.fillMaxSize())
-                    MainTab.Home -> HomeRoute()
-                    MainTab.Customers -> CustomersRoute(
-                        openCustomerId = pendingGalleryCustomerId,
-                        onOpenCustomerConsumed = { pendingGalleryCustomerId = null },
-                    )
-                    MainTab.Sessions -> SessionsRoute(
-                        onOpenMap = { customerIds ->
-                            pendingMapCustomerIds = customerIds
-                            showMap = true
-                        },
-                    )
-                    MainTab.Clusters -> ClustersRoute()
-                    MainTab.Settings -> SettingsRoute()
-                    else -> HomeRoute()
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AvatarMenuItem(
+    label: String,
+    icon: ImageVector,
+    iconBg: Color,
+    iconTint: Color,
+    textColor: Color? = null,
+    onClick: () -> Unit,
+) {
+    val tokens = LocalCourierTokens.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(
+            modifier = Modifier.size(32.dp),
+            shape = CircleShape,
+            color = iconBg,
+            contentColor = iconTint,
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(17.dp))
+            }
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = textColor ?: tokens.textPrimary,
+        )
     }
 }

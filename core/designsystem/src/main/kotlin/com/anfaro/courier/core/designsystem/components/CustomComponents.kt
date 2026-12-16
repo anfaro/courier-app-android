@@ -1,0 +1,466 @@
+package com.anfaro.courier.core.designsystem.components
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
+
+/**
+ * Brand mark replicating the web Logo component: three speed lines beside a
+ * gradient hexagon with facet strokes.
+ */
+@Composable
+fun CourierLogo(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 34.dp) {
+    Canvas(modifier = modifier.size(size)) {
+        val scale = this.size.width / 40f
+        fun p(x: Float, y: Float) = Offset(x * scale, y * scale)
+
+        // Speed lines (left)
+        val lineColors = listOf(
+            Color(0xFF60A5FA).copy(alpha = 0.4f),
+            Color(0xFF3B82F6).copy(alpha = 0.6f),
+            Color(0xFF2563EB).copy(alpha = 0.8f),
+        )
+        val lines = listOf(
+            4f to 14f to (12f to 14f),
+            2f to 20f to (10f to 20f),
+            5f to 26f to (13f to 26f),
+        )
+        lines.forEachIndexed { index, (start, end) ->
+            drawLine(
+                color = lineColors[index],
+                start = p(start.first, start.second),
+                end = p(end.first, end.second),
+                strokeWidth = 3f * scale,
+                cap = StrokeCap.Round,
+            )
+        }
+
+        // Hexagon body with blue-to-indigo gradient
+        val hexagon = Path().apply {
+            moveTo(p(18f, 12f).x, p(18f, 12f).y)
+            lineTo(p(28f, 8f).x, p(28f, 8f).y)
+            lineTo(p(38f, 12f).x, p(38f, 12f).y)
+            lineTo(p(38f, 28f).x, p(38f, 28f).y)
+            lineTo(p(28f, 32f).x, p(28f, 32f).y)
+            lineTo(p(18f, 28f).x, p(18f, 28f).y)
+            close()
+        }
+        drawPath(
+            path = hexagon,
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFF2563EB), Color(0xFF4F46E5)),
+                start = p(18f, 8f),
+                end = p(38f, 32f),
+            ),
+        )
+
+        // Facet strokes
+        val facet = Path().apply {
+            moveTo(p(18f, 12f).x, p(18f, 12f).y)
+            lineTo(p(28f, 16f).x, p(28f, 16f).y)
+            lineTo(p(38f, 12f).x, p(38f, 12f).y)
+        }
+        drawPath(
+            path = facet,
+            color = Color.White.copy(alpha = 0.4f),
+            style = Stroke(width = 1.5f * scale),
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.4f),
+            start = p(28f, 16f),
+            end = p(28f, 32f),
+            strokeWidth = 1.5f * scale,
+        )
+    }
+}
+
+@Composable
+fun courierFieldColors(): TextFieldColors {
+    val tokens = LocalCourierTokens.current
+    return OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = tokens.inputBg,
+        unfocusedContainerColor = tokens.inputBg,
+        disabledContainerColor = tokens.inputBg,
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = tokens.cardBorder,
+        disabledBorderColor = tokens.cardBorder,
+        cursorColor = MaterialTheme.colorScheme.primary,
+        focusedTextColor = tokens.textPrimary,
+        unfocusedTextColor = tokens.textPrimary,
+        focusedLabelColor = tokens.textSecondary,
+        unfocusedLabelColor = tokens.textSecondary,
+        focusedPlaceholderColor = tokens.textSecondary.copy(alpha = 0.55f),
+        unfocusedPlaceholderColor = tokens.textSecondary.copy(alpha = 0.55f),
+    )
+}
+
+/**
+ * Pill search field matching the web header-search / gallery search style:
+ * fully rounded, soft input background, subtle ring, inner shadow feel.
+ */
+@Composable
+fun CourierSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = true,
+) {
+    val tokens = LocalCourierTokens.current
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        singleLine = singleLine,
+        shape = CircleShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = tokens.inputBg,
+            unfocusedContainerColor = tokens.surfaceHover.copy(alpha = 0.8f),
+            disabledContainerColor = tokens.inputBg,
+            focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+            unfocusedBorderColor = tokens.cardBorder,
+            cursorColor = MaterialTheme.colorScheme.primary,
+            focusedTextColor = tokens.textPrimary,
+            unfocusedTextColor = tokens.textPrimary,
+            focusedPlaceholderColor = tokens.textSecondary.copy(alpha = 0.5f),
+            unfocusedPlaceholderColor = tokens.textSecondary.copy(alpha = 0.5f),
+        ),
+        placeholder = { Text(placeholder) },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = tokens.textSecondary,
+            )
+        },
+        trailingIcon = {
+            if (value.isNotEmpty()) {
+                IconButton(onClick = { onValueChange("") }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = null,
+                        tint = tokens.textSecondary,
+                    )
+                }
+            }
+        },
+    )
+}
+
+/**
+ * Sub-page header matching the web PageHeader: translucent bar with a
+ * circular glass back button and an extrabold 15sp title.
+ */
+@Composable
+fun CourierPageHeader(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalCourierTokens.current
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(tokens.cardBg.copy(alpha = minOf(0.85f, maxOf(0.6f, tokens.cardBg.alpha))))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = tokens.cardBg,
+                contentColor = tokens.textSecondary,
+                border = BorderStroke(1.dp, tokens.cardBorder),
+                shadowElevation = 1.dp,
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronLeft,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = tokens.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(tokens.cardBorder.copy(alpha = 0.5f)),
+        )
+    }
+}
+
+data class CourierBottomNavItem(
+    val label: String,
+    val icon: ImageVector,
+)
+
+/**
+ * Bottom navigation matching the web BottomNav: 64dp glass bar with gently
+ * rounded top corners, items with a sliding active pill (shared-element
+ * style spring), scaling icons, and 11sp bold labels.
+ */
+@Composable
+fun CourierBottomNav(
+    items: List<CourierBottomNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalCourierTokens.current
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(tokens.cardBorder.copy(alpha = 0.5f)),
+        )
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .background(tokens.cardBg.copy(alpha = maxOf(0.72f, tokens.cardBg.alpha))),
+        ) {
+            val itemWidth = maxWidth / items.size
+            val pillOffset by animateDpAsState(
+                targetValue = itemWidth * selectedIndex,
+                animationSpec = spring(
+                    dampingRatio = 0.82f,
+                    stiffness = Spring.StiffnessHigh,
+                ),
+                label = "bottom-nav-pill",
+            )
+            // Sliding active pill (web: layoutId="nav-pill")
+            Box(
+                modifier = Modifier
+                    .offset(x = pillOffset)
+                    .width(itemWidth)
+                    .fillMaxHeight()
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .background(
+                        color = if (tokens.dark) {
+                            Color(0xFF60A5FA).copy(alpha = 0.15f)
+                        } else {
+                            Color(0xFF2563EB).copy(alpha = 0.10f)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                    ),
+            )
+            Row(modifier = Modifier.fillMaxSize()) {
+                items.forEachIndexed { index, item ->
+                    val selected = index == selectedIndex
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.1f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = 0.78f,
+                            stiffness = Spring.StiffnessHigh,
+                        ),
+                        label = "bottom-nav-icon-$index",
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable { onSelect(index) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            },
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                modifier = Modifier.size(22.dp),
+                                tint = if (selected) {
+                                    tokens.textPrimary
+                                } else {
+                                    tokens.textSecondary.copy(alpha = 0.85f)
+                                },
+                            )
+                        }
+                        Text(
+                            text = item.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp),
+                            lineHeight = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp),
+                            color = if (selected) {
+                                tokens.textPrimary
+                            } else {
+                                tokens.textSecondary.copy(alpha = 0.6f)
+                            },
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Pill button matching the web `.btn-primary`: fully rounded, bold 14sp,
+ * blue-600 fill with soft blue shadow, tactile scale-0.9 press.
+ */
+@Composable
+fun CourierButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    containerColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessHigh),
+        label = "courier-button-press",
+    )
+    Box(
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
+    ) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            interactionSource = interactionSource,
+            modifier = Modifier.fillMaxWidth(),
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = containerColor,
+                contentColor = contentColor,
+            ),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+/**
+ * Pill outline button matching the web `.btn-outline`: glass card fill,
+ * hairline border, tactile press scale.
+ */
+@Composable
+fun CourierOutlineButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val tokens = LocalCourierTokens.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessHigh),
+        label = "courier-outline-button-press",
+    )
+    Box(
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
+    ) {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            interactionSource = interactionSource,
+            modifier = Modifier.fillMaxWidth(),
+            shape = CircleShape,
+            border = BorderStroke(1.dp, tokens.cardBorder),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = tokens.cardBg,
+                contentColor = tokens.textPrimary,
+            ),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}

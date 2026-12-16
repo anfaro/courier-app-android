@@ -98,8 +98,16 @@ private val DELIVERY_STATUSES = listOf(
 @Composable
 fun SessionsRoute(
     onOpenMap: (List<String>) -> Unit = {},
+    openSessionId: String? = null,
+    onOpenSessionConsumed: () -> Unit = {},
     viewModel: SessionsViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(openSessionId) {
+        if (!openSessionId.isNullOrBlank()) {
+            viewModel.openSession(openSessionId)
+            onOpenSessionConsumed()
+        }
+    }
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val selectedSessionId by viewModel.selectedSessionId.collectAsStateWithLifecycle()
     val selectedIncomingId by viewModel.selectedIncomingId.collectAsStateWithLifecycle()

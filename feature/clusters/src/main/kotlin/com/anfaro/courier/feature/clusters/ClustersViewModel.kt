@@ -57,6 +57,11 @@ class ClustersViewModel @Inject constructor(
         )
     }
 
+    fun openEditorById(id: String) {
+        val cluster = uiState.value.clusters.firstOrNull { it.cluster.id == id }?.cluster ?: return
+        openEditor(cluster)
+    }
+
     fun onNameChange(value: String) {
         _editorState.update { it?.copy(name = value, error = null) }
     }

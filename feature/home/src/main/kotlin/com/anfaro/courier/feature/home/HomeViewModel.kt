@@ -14,7 +14,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
+
+data class RecentVisitItem(
+    val id: String,
+    val customerName: String,
+    val visitedAt: Long,
+    val notes: String?,
+)
 
 data class HomeUiState(
     val userName: String = "",
@@ -24,6 +32,9 @@ data class HomeUiState(
     val visitCount: Int = 0,
     val sessionCount: Int = 0,
     val pendingChanges: Int = 0,
+    val recentVisits: List<RecentVisitItem> = emptyList(),
+    val earningsTotal: Long = 0,
+    val earningsDelivered: Int = 0,
 )
 
 @HiltViewModel
@@ -41,21 +52,60 @@ class HomeViewModel @Inject constructor(
         outboxDao.observePendingCount(),
     ) { visits, pending -> visits to pending }
 
-    val uiState: StateFlow<HomeUiState> = combine(
+    private val recentVisits = combine(
+        visitDao.observeAll(),
+        customerDao.observeAllOrdered(),
+    ) { visits, customers ->
+        val namesById = customers.associate { it.id to it.name }
+        visits.take(5).map { visit ->
+            RecentVisitItem(
+                id = visit.id,
+                customerName = namesById[visit.customerId] ?: visit.customerId,
+                visitedAt = visit.visitedAt,
+                notes = visit.notes,
+            )
+        }
+    }
+
+    private val earnings = combine(
+        sessionDao.observeAll(),
         authRepository.session,
-        customerDao.observeCount(),
-        clusterDao.observeCount(),
-        sessionDao.observeCount(),
-        activityCounts,
-    ) { session, customers, clusters, sessions, activity ->
-        HomeUiState(
-            userName = session?.user?.name.orEmpty(),
-            role = session?.user?.role ?: "courier",
-            customerCount = customers,
-            clusterCount = clusters,
-            sessionCount = sessions,
-            visitCount = activity.first,
-            pendingChanges = activity.second,
+    ) { sessions, session ->
+        val rate = session?.user?.rate ?: 1500
+        val (start, end) = cutoffPeriod(LocalDate.now())
+        val startText = start.toString()
+        val endText = end.toString()
+        val delivered = sessions
+            .filter { it.date in startText..endText }
+            .sumOf { it.deliveredPackages.toIntOrNull() ?: 0 }
+        delivered to delivered.toLong() * rate
+    }
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        combine(
+            authRepository.session,
+            customerDao.observeCount(),
+            clusterDao.observeCount(),
+            sessionDao.observeCount(),
+            activityCounts,
+        ) { session, customers, clusters, sessions, activity ->
+            HomeUiState(
+                userName = session?.user?.name.orEmpty(),
+                role = session?.user?.role ?: "courier",
+                customerCount = customers,
+                clusterCount = clusters,
+                sessionCount = sessions,
+                visitCount = activity.first,
+                pendingChanges = activity.second,
+            )
+        },
+        recentVisits,
+        earnings,
+    ) { base, recent, earningsData ->
+        base.copy(
+            recentVisits = recent,
+            earningsDelivered = earningsData.first,
+            earningsTotal = earningsData.second,
         )
     }.stateIn(
         scope = viewModelScope,

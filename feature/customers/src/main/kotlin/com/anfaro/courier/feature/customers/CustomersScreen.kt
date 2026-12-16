@@ -78,6 +78,8 @@ import java.util.Locale
 fun CustomersRoute(
     openCustomerId: String? = null,
     onOpenCustomerConsumed: () -> Unit = {},
+    openNewCustomer: Boolean = false,
+    onOpenNewCustomerConsumed: () -> Unit = {},
     viewModel: CustomersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -90,6 +92,13 @@ fun CustomersRoute(
         if (!openCustomerId.isNullOrBlank()) {
             viewModel.openCustomer(openCustomerId)
             onOpenCustomerConsumed()
+        }
+    }
+
+    LaunchedEffect(openNewCustomer) {
+        if (openNewCustomer) {
+            viewModel.openNewCustomer()
+            onOpenNewCustomerConsumed()
         }
     }
 

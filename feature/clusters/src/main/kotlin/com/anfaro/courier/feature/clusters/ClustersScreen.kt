@@ -61,9 +61,20 @@ import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 
 @Composable
-fun ClustersRoute(viewModel: ClustersViewModel = hiltViewModel()) {
+fun ClustersRoute(
+    openClusterId: String? = null,
+    onOpenClusterConsumed: () -> Unit = {},
+    viewModel: ClustersViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val editor by viewModel.editorState.collectAsStateWithLifecycle()
+
+    androidx.compose.runtime.LaunchedEffect(openClusterId, state.clusters) {
+        if (!openClusterId.isNullOrBlank()) {
+            viewModel.openEditorById(openClusterId)
+            onOpenClusterConsumed()
+        }
+    }
 
     ClustersScreen(
         state = state,
