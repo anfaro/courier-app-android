@@ -228,6 +228,15 @@ class SessionsViewModel @Inject constructor(
         sessionRepository.updateDelivery(deliveryId, status, packages)
     }
 
+    fun splitDelivery(
+        deliveryId: String,
+        targetStatus: String,
+        splitCount: Int,
+        onResult: (Result<Unit>) -> Unit,
+    ) = launchResult(onResult) {
+        sessionRepository.splitDelivery(deliveryId, targetStatus, splitCount)
+    }
+
     fun deleteDelivery(deliveryId: String, onResult: (Result<Unit>) -> Unit) =
         launchResult(onResult) { sessionRepository.deleteDelivery(deliveryId) }
 

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
@@ -164,7 +165,7 @@ fun SessionsRoute(
                     summary = summary,
                     deliveries = detail.deliveriesByIncoming[summary.incoming.id].orEmpty(),
                     customers = detail.customers,
-                    canEdit = detail.session?.let { !it.finalized || isSuperAdmin } ?: false,
+                    canEdit = detail.session?.let { !it.finalized } ?: false,
                     onBack = viewModel::closeIncoming,
                     onEditTime = { millis, onResult ->
                         viewModel.updateIncomingTime(summary.incoming.id, millis, onResult)
@@ -180,6 +181,9 @@ fun SessionsRoute(
                     },
                     onUpdateDelivery = { deliveryId, status, packages, onResult ->
                         viewModel.updateDelivery(deliveryId, status, packages, onResult)
+                    },
+                    onSplitDelivery = { deliveryId, status, splitCount, onResult ->
+                        viewModel.splitDelivery(deliveryId, status, splitCount, onResult)
                     },
                     onDeleteDelivery = { deliveryId, onResult ->
                         viewModel.deleteDelivery(deliveryId, onResult)
@@ -202,7 +206,7 @@ fun SessionsRoute(
                     session = session,
                     incomings = detail.incomings,
                     customers = detail.customers,
-                    canEdit = !session.finalized || isSuperAdmin,
+                    canEdit = !session.finalized,
                     isSuperAdmin = isSuperAdmin,
                     onBack = viewModel::closeSession,
                     onOpenIncoming = viewModel::openIncoming,
@@ -842,6 +846,7 @@ private fun IncomingDetailScreen(
     onDelete: ((Result<Unit>) -> Unit) -> Unit,
     onAddDeliveries: (List<PackageAssignment>, (Result<List<String>>) -> Unit) -> Unit,
     onUpdateDelivery: (String, String, Int, (Result<Unit>) -> Unit) -> Unit,
+    onSplitDelivery: (String, String, Int, (Result<Unit>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success(Unit)) },
     onDeleteDelivery: (String, (Result<Unit>) -> Unit) -> Unit,
     onOpenMap: (List<String>) -> Unit = {},
 ) {
@@ -850,6 +855,7 @@ private fun IncomingDetailScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showAddDeliveries by remember { mutableStateOf(false) }
     var editingDelivery by remember { mutableStateOf<DeliveryItem?>(null) }
+    var splitRequest by remember { mutableStateOf<SplitRequest?>(null) }
     var actionInProgress by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val genericError = stringResource(R.string.session_error_generic)
@@ -979,11 +985,26 @@ private fun IncomingDetailScreen(
                         DeliveryCard(
                             item = item,
                             canEdit = canEdit,
-                            onClick = { if (canEdit) editingDelivery = item },
+                            onClick = {
+                                if (canEdit && !SessionRepository.isTerminalStatus(item.delivery.status)) {
+                                    editingDelivery = item
+                                }
+                            },
                             onQuickStatus = { status ->
-                                onUpdateDelivery(item.delivery.id, status, item.delivery.packages.toIntOrNull() ?: 1) { result ->
-                                    result.onFailure { error ->
-                                        message = error.message ?: genericError
+                                val pkgs = item.delivery.packages.toIntOrNull() ?: 1
+                                if (pkgs > 1 && status != item.delivery.status) {
+                                    splitRequest = SplitRequest(
+                                        deliveryId = item.delivery.id,
+                                        customerName = item.customerName,
+                                        currentPackages = pkgs,
+                                        currentStatus = item.delivery.status,
+                                        targetStatus = status,
+                                    )
+                                } else {
+                                    onUpdateDelivery(item.delivery.id, status, pkgs) { result ->
+                                        result.onFailure { error ->
+                                            message = error.message ?: genericError
+                                        }
                                     }
                                 }
                             },
@@ -1090,6 +1111,32 @@ private fun IncomingDetailScreen(
                     if (result.isSuccess) editingDelivery = null
                 }
             },
+            onSplitStatusChange = { targetStatus ->
+                editingDelivery = null
+                splitRequest = SplitRequest(
+                    deliveryId = item.delivery.id,
+                    customerName = item.customerName,
+                    currentPackages = item.delivery.packages.toIntOrNull() ?: 1,
+                    currentStatus = item.delivery.status,
+                    targetStatus = targetStatus,
+                )
+            },
+        )
+    }
+
+    splitRequest?.let { request ->
+        SplitDeliveryDialog(
+            request = request,
+            onDismiss = { splitRequest = null },
+            onConfirm = { splitCount, onResult ->
+                onSplitDelivery(request.deliveryId, request.targetStatus, splitCount) { result ->
+                    onResult(result)
+                    result.onFailure { error ->
+                        message = error.message ?: genericError
+                    }
+                    if (result.isSuccess) splitRequest = null
+                }
+            },
         )
     }
 
@@ -1114,10 +1161,12 @@ private fun DeliveryCard(
     onQuickStatus: (String) -> Unit = {},
 ) {
     val packages = item.delivery.packages.toIntOrNull() ?: 0
+    val terminal = SessionRepository.isTerminalStatus(item.delivery.status)
+    val editable = canEdit && !terminal
     CourierCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = canEdit, onClick = onClick),
+            .clickable(enabled = editable, onClick = onClick),
     ) {
       Column {
         Row(
@@ -1144,6 +1193,14 @@ private fun DeliveryCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     DeliveryStatusPill(item.delivery.status)
+                    if (terminal) {
+                        Icon(
+                            imageVector = Icons.Outlined.Lock,
+                            contentDescription = stringResource(R.string.cd_delivery_locked),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
                 if (item.customerAddress.isNotBlank()) {
                     Text(
@@ -1160,7 +1217,7 @@ private fun DeliveryCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (canEdit) {
+            if (editable) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = stringResource(R.string.cd_session_edit_delivery),
@@ -1168,7 +1225,7 @@ private fun DeliveryCard(
                 )
             }
         }
-        if (canEdit) {
+        if (editable) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1213,6 +1270,13 @@ private fun DeliveryCard(
                     }
                 }
             }
+        } else if (terminal && canEdit) {
+            Text(
+                text = stringResource(R.string.delivery_final_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            )
         }
       }
     }
@@ -1247,12 +1311,129 @@ private fun DeliveryStatusPill(status: String) {
     }
 }
 
+private data class SplitRequest(
+    val deliveryId: String,
+    val customerName: String,
+    val currentPackages: Int,
+    val currentStatus: String,
+    val targetStatus: String,
+)
+
+@Composable
+private fun SplitDeliveryDialog(
+    request: SplitRequest,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, (Result<Unit>) -> Unit) -> Unit,
+) {
+    var splitCount by remember(request.deliveryId, request.targetStatus) {
+        mutableStateOf((request.currentPackages + 1) / 2)
+    }
+    var busy by remember(request.deliveryId, request.targetStatus) { mutableStateOf(false) }
+    val targetLabel = deliveryStatusText(request.targetStatus)
+    val currentLabel = deliveryStatusText(request.currentStatus)
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.delivery_split_title, targetLabel)) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    text = request.customerName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.delivery_split_desc,
+                        request.currentPackages,
+                        targetLabel,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    IconButton(
+                        onClick = { if (splitCount > 1) splitCount -= 1 },
+                        enabled = !busy && splitCount > 1,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Remove,
+                            contentDescription = stringResource(R.string.cd_session_decrease),
+                        )
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.width(72.dp),
+                    ) {
+                        Text(
+                            text = splitCount.toString(),
+                            style = MaterialTheme.typography.displaySmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = stringResource(R.string.delivery_split_quantity),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(
+                        onClick = { if (splitCount < request.currentPackages) splitCount += 1 },
+                        enabled = !busy && splitCount < request.currentPackages,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = stringResource(R.string.cd_session_increase),
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(
+                        R.string.delivery_split_remainder,
+                        request.currentPackages - splitCount,
+                        currentLabel,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (busy) return@Button
+                    busy = true
+                    onConfirm(splitCount) { busy = false }
+                },
+                enabled = !busy && splitCount >= 1,
+            ) {
+                Text(stringResource(R.string.delivery_split_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) {
+                Text(stringResource(R.string.session_cancel))
+            }
+        },
+    )
+}
+
 @Composable
 private fun DeliveryEditDialog(
     item: DeliveryItem,
     onDismiss: () -> Unit,
     onSave: (String, Int, (Result<Unit>) -> Unit) -> Unit,
     onDelete: ((Result<Unit>) -> Unit) -> Unit,
+    onSplitStatusChange: (String) -> Unit = {},
 ) {
     var status by remember(item.delivery.id) { mutableStateOf(item.delivery.status) }
     var packages by remember(item.delivery.id) {
@@ -1353,11 +1534,16 @@ private fun DeliveryEditDialog(
             Button(
                 onClick = {
                     if (saving) return@Button
-                    saving = true
-                    error = null
-                    onSave(status, packages) { result ->
-                        saving = false
-                        result.onFailure { error = it.message ?: genericError }
+                    val originalPackages = item.delivery.packages.toIntOrNull() ?: 1
+                    if (status != item.delivery.status && originalPackages > 1) {
+                        onSplitStatusChange(status)
+                    } else {
+                        saving = true
+                        error = null
+                        onSave(status, packages) { result ->
+                            saving = false
+                            result.onFailure { error = it.message ?: genericError }
+                        }
                     }
                 },
                 enabled = !saving,

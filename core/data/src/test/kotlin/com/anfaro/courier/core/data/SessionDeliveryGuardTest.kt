@@ -1,0 +1,50 @@
+package com.anfaro.courier.core.data
+
+import com.anfaro.courier.core.data.repository.SessionRepository
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SessionDeliveryGuardTest {
+    @Test
+    fun deliveredAndReturnedAreTerminal() {
+        assertTrue(SessionRepository.isTerminalStatus(SessionRepository.STATUS_DELIVERED))
+        assertTrue(SessionRepository.isTerminalStatus(SessionRepository.STATUS_RETURNED))
+        assertFalse(SessionRepository.isTerminalStatus(SessionRepository.STATUS_PENDING))
+        assertFalse(SessionRepository.isTerminalStatus(SessionRepository.STATUS_RESCHEDULED))
+    }
+
+    @Test
+    fun terminalDeliveriesCannotChangeStatusOrPackages() {
+        assertFalse(
+            SessionRepository.canModifyDelivery("delivered", "pending", "2", "2"),
+        )
+        assertFalse(
+            SessionRepository.canModifyDelivery("returned", "delivered", "1", "1"),
+        )
+        assertFalse(
+            SessionRepository.canModifyDelivery("delivered", "delivered", "2", "3"),
+        )
+        // Identical values are a no-op and stay allowed.
+        assertTrue(
+            SessionRepository.canModifyDelivery("delivered", "delivered", "2", "2"),
+        )
+    }
+
+    @Test
+    fun nonTerminalDeliveriesCanChange() {
+        assertTrue(SessionRepository.canModifyDelivery("pending", "delivered", "2", "2"))
+        assertTrue(SessionRepository.canModifyDelivery("pending", "returned", "2", "2"))
+        assertTrue(SessionRepository.canModifyDelivery("rescheduled", "delivered", "1", "2"))
+    }
+
+    @Test
+    fun splitCountsMustBePartial() {
+        assertTrue(SessionRepository.isValidSplit(1, 3))
+        assertTrue(SessionRepository.isValidSplit(2, 3))
+        assertFalse(SessionRepository.isValidSplit(0, 3))
+        assertFalse(SessionRepository.isValidSplit(3, 3))
+        assertFalse(SessionRepository.isValidSplit(4, 3))
+        assertFalse(SessionRepository.isValidSplit(1, 1))
+    }
+}

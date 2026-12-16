@@ -69,6 +69,13 @@
     <string name="delivery_delete">Hapus pengiriman</string>
     <string name="delivery_delete_title">Hapus pengiriman?</string>
     <string name="delivery_delete_body">Ini menghapus pengiriman dari paket masuk.</string>
+    <string name="delivery_split_title">Tandai sebagai %1$s</string>
+    <string name="delivery_split_desc">Pengiriman ini memiliki %1$d paket. Berapa yang akan %2$s?</string>
+    <string name="delivery_split_remainder">%1$d tetap %2$s</string>
+    <string name="delivery_split_confirm">Konfirmasi</string>
+    <string name="delivery_split_quantity">Jml</string>
+    <string name="cd_delivery_locked">Status final, tidak dapat diubah</string>
+    <string name="delivery_final_hint">Final — tidak dapat diubah</string>
     <string name="delivery_save">Simpan pengiriman</string>
     <string name="delivery_status_pending">Tertunda</string>
     <string name="delivery_status_delivered">Terkirim</string>

@@ -124,9 +124,6 @@ class SessionRepository @Inject constructor(
         if (existing.finalized && !finalized && !isSuperAdmin()) {
             return Result.failure(IllegalStateException("Only superadmin can unfinalize"))
         }
-        if (!existing.finalized && !canEdit(existing)) {
-            return Result.failure(IllegalStateException("Session is finalized"))
-        }
         return try {
             val updated = existing.copy(
                 finalized = finalized,
@@ -362,6 +359,9 @@ class SessionRepository @Inject constructor(
         if (existing.status == status && existing.packages == packagesText) {
             return Result.success(Unit)
         }
+        if (!canModifyDelivery(existing.status, status, existing.packages, packagesText)) {
+            return Result.failure(IllegalStateException("Delivered or returned deliveries cannot be changed"))
+        }
         return try {
             val updated = existing.copy(status = status, packages = packagesText)
             sessionDao.upsertDelivery(updated)
@@ -382,6 +382,71 @@ class SessionRepository @Inject constructor(
         }
     }
 
+    /**
+     * Split [splitCount] packages out of a delivery into a new delivery with
+     * [targetStatus]; the original keeps the remainder and its current status.
+     * Mirrors the web SplitModal / server split behavior, done client-side so
+     * it works offline (two upserts sync independently).
+     */
+    suspend fun splitDelivery(
+        id: String,
+        targetStatus: String,
+        splitCount: Int,
+    ): Result<Unit> {
+        if (targetStatus !in ALLOWED_STATUSES) {
+            return Result.failure(IllegalArgumentException("Invalid delivery status"))
+        }
+        val existing = sessionDao.getDeliveryById(id)
+            ?: return Result.failure(IllegalStateException("Delivery not found"))
+        val session = sessionDao.getById(existing.sessionId)
+            ?: return Result.failure(IllegalStateException("Session not found"))
+        if (!canEdit(session)) {
+            return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        if (isTerminalStatus(existing.status) || targetStatus == existing.status) {
+            return Result.failure(IllegalStateException("Delivered or returned deliveries cannot be changed"))
+        }
+        val currentPackages = existing.packages.toIntOrNull() ?: 1
+        if (splitCount >= currentPackages) {
+            return updateDelivery(id, targetStatus, currentPackages)
+        }
+        if (!isValidSplit(splitCount, currentPackages)) {
+            return Result.failure(IllegalArgumentException("Split count must be between 1 and ${currentPackages - 1}"))
+        }
+        return try {
+            val now = System.currentTimeMillis()
+            val remainder = existing.copy(packages = (currentPackages - splitCount).toString())
+            sessionDao.upsertDelivery(remainder)
+            outboxWriter.enqueueUpsert(
+                type = "session_delivery.upsert",
+                entityId = remainder.id,
+                payload = MutationPayloads.sessionDelivery(remainder),
+                baseVersion = existing.serverVersion.takeIf { it > 0 },
+            )
+            val split = SessionDeliveryEntity(
+                id = IdGenerator.newId(),
+                sessionId = existing.sessionId,
+                incomingId = existing.incomingId,
+                customerId = existing.customerId,
+                packages = splitCount.toString(),
+                status = targetStatus,
+                createdAt = now,
+                serverVersion = 0,
+            )
+            sessionDao.upsertDelivery(split)
+            outboxWriter.enqueueUpsert(
+                type = "session_delivery.upsert",
+                entityId = split.id,
+                payload = MutationPayloads.sessionDelivery(split),
+                baseVersion = null,
+            )
+            recalcSessionTotals(existing.sessionId)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun deleteDelivery(id: String): Result<Unit> {
         val existing = sessionDao.getDeliveryById(id)
             ?: return Result.failure(IllegalStateException("Delivery not found"))
@@ -389,6 +454,9 @@ class SessionRepository @Inject constructor(
             ?: return Result.failure(IllegalStateException("Session not found"))
         if (!canEdit(session)) {
             return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        if (isTerminalStatus(existing.status)) {
+            return Result.failure(IllegalStateException("Delivered or returned deliveries cannot be changed"))
         }
         return try {
             val incoming = sessionDao.getIncomingById(existing.incomingId)
@@ -459,8 +527,7 @@ class SessionRepository @Inject constructor(
         }
     }
 
-    private fun canEdit(session: SessionEntity): Boolean =
-        !session.finalized || isSuperAdmin()
+    private fun canEdit(session: SessionEntity): Boolean = !session.finalized
 
     private fun isSuperAdmin(): Boolean =
         sessionStore.session.value?.user?.role == "superadmin"
@@ -481,6 +548,23 @@ class SessionRepository @Inject constructor(
             STATUS_RETURNED,
             STATUS_RESCHEDULED,
         )
+        /** Delivered and returned are absolute/final: no further edits. */
+        val TERMINAL_STATUSES = setOf(STATUS_DELIVERED, STATUS_RETURNED)
+
+        fun isTerminalStatus(status: String): Boolean = status in TERMINAL_STATUSES
+
+        fun canModifyDelivery(
+            existingStatus: String,
+            newStatus: String,
+            existingPackages: String,
+            newPackages: String,
+        ): Boolean {
+            if (existingStatus == newStatus && existingPackages == newPackages) return true
+            return !isTerminalStatus(existingStatus)
+        }
+
+        fun isValidSplit(splitCount: Int, currentPackages: Int): Boolean =
+            splitCount >= 1 && splitCount < currentPackages
         private val DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
     }
 }

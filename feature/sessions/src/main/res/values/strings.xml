@@ -69,6 +69,13 @@
     <string name="delivery_delete">Delete delivery</string>
     <string name="delivery_delete_title">Delete delivery?</string>
     <string name="delivery_delete_body">This removes the delivery from the incoming batch.</string>
+    <string name="delivery_split_title">Mark as %1$s</string>
+    <string name="delivery_split_desc">This delivery has %1$d packages. How many will be %2$s?</string>
+    <string name="delivery_split_remainder">%1$d remain %2$s</string>
+    <string name="delivery_split_confirm">Confirm</string>
+    <string name="delivery_split_quantity">Qty</string>
+    <string name="cd_delivery_locked">Final status, cannot be changed</string>
+    <string name="delivery_final_hint">Final — cannot be changed</string>
     <string name="delivery_save">Save delivery</string>
     <string name="delivery_status_pending">Pending</string>
     <string name="delivery_status_delivered">Delivered</string>
