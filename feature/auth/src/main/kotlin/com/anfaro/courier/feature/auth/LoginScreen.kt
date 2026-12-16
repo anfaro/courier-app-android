@@ -22,7 +22,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -55,7 +57,7 @@ import com.anfaro.courier.core.designsystem.components.courierFieldColors
 import com.anfaro.courier.core.designsystem.theme.LocalCourierThemeState
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
-import com.anfaro.courier.core.designsystem.theme.ThemeStyle
+import com.anfaro.courier.core.designsystem.theme.ThemeMode
 
 @Composable
 fun LoginRoute(
@@ -94,43 +96,36 @@ fun LoginScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Compact theme style selector (web AuthThemeSelector)
+        // Light/dark mode toggle
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
         ) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = androidx.compose.foundation.shape.CircleShape,
                 color = tokens.inputBg.copy(alpha = 0.7f),
                 contentColor = tokens.textSecondary,
                 border = BorderStroke(1.dp, tokens.cardBorder),
                 shadowElevation = 1.dp,
             ) {
-                Row(modifier = Modifier.padding(4.dp)) {
-                    CompactThemeChip(
-                        label = "MD3",
-                        selected = themeState.style == ThemeStyle.MD3,
-                        selectedColor = Color(0xFF2563EB),
-                        onClick = { themeState.updateStyle(ThemeStyle.MD3) },
-                    )
-                    CompactThemeChip(
-                        label = "Clay",
-                        selected = themeState.style == ThemeStyle.CLAY,
-                        selectedColor = Color(0xFFC084FC),
-                        onClick = { themeState.updateStyle(ThemeStyle.CLAY) },
-                    )
-                    CompactThemeChip(
-                        label = "Neu",
-                        selected = themeState.style == ThemeStyle.NEU,
-                        selectedColor = Color(0xFF3B82F6),
-                        onClick = { themeState.updateStyle(ThemeStyle.NEU) },
-                    )
-                    CompactThemeChip(
-                        label = "CLI",
-                        selected = themeState.style == ThemeStyle.CLI,
-                        selectedColor = Color(0xFF3FB950),
-                        selectedContent = Color.Black,
-                        onClick = { themeState.updateStyle(ThemeStyle.CLI) },
+                androidx.compose.material3.IconButton(
+                    onClick = {
+                        themeState.updateMode(
+                            if (themeState.mode == ThemeMode.DARK) {
+                                ThemeMode.LIGHT
+                            } else {
+                                ThemeMode.DARK
+                            },
+                        )
+                    },
+                ) {
+                    Icon(
+                        imageVector = if (themeState.mode == ThemeMode.DARK) {
+                            Icons.Outlined.LightMode
+                        } else {
+                            Icons.Outlined.DarkMode
+                        },
+                        contentDescription = null,
                     )
                 }
             }
@@ -360,31 +355,5 @@ fun LoginScreen(
             color = tokens.textSecondary.copy(alpha = 0.7f),
         )
         Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun CompactThemeChip(
-    label: String,
-    selected: Boolean,
-    selectedColor: Color,
-    selectedContent: Color = Color.White,
-    onClick: () -> Unit,
-) {
-    val tokens = LocalCourierTokens.current
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) selectedColor else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Black,
-            color = if (selected) selectedContent else tokens.textSecondary,
-        )
     }
 }

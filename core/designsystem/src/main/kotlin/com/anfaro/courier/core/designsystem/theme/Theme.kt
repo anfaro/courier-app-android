@@ -1,90 +1,98 @@
 package com.anfaro.courier.core.designsystem.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private fun courierTypography(fontFamily: FontFamily): Typography = Typography(
+/**
+ * Material 3 Expressive typography: larger display/headline sizes with
+ * tight tracking and heavy weights for emphasis.
+ */
+private val ExpressiveTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 34.sp,
-        lineHeight = 40.sp,
+        fontSize = 48.sp,
+        lineHeight = 56.sp,
+        letterSpacing = (-0.8).sp,
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 36.sp,
+        lineHeight = 44.sp,
         letterSpacing = (-0.5).sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.25).sp,
+        fontSize = 30.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.4).sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.2).sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.1.sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
+        fontSize = 17.sp,
+        lineHeight = 26.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 14.sp,
+        fontSize = 15.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.8.sp,
     ),
 )
 
-private val CourierShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(36.dp),
-)
-
 /**
- * Mirrors the web ThemeProvider: style (MD3/Clay/Neu/CLI) × mode
- * (light/dark, defaulting to system), persisted locally.
+ * Material 3 Expressive theme.
+ *
+ * Uses Android dynamic color (wallpaper-based schemes on API 31+) by
+ * default, falling back to the Courier brand palette. Light/dark follows
+ * the persisted [ThemeMode] (defaulting to system).
  */
 @Composable
 fun CourierTheme(
-    dynamicColor: Boolean = false,
+    dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val context = LocalContext.current
     val themeState = rememberCourierThemeState()
     val systemDark = isSystemInDarkTheme()
     val dark = when (themeState.mode) {
@@ -92,11 +100,40 @@ fun CourierTheme(
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> systemDark
     }
-    val tokens = tokensFor(themeState.style, dark)
-    val typography = if (tokens.monospace) {
-        courierTypography(FontFamily.Monospace)
+    val baseTokens = tokensFor(dark)
+    val useDynamic = dynamicColor && themeState.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val colorScheme = if (useDynamic) {
+        if (dark) {
+            androidx.compose.material3.dynamicDarkColorScheme(context)
+        } else {
+            androidx.compose.material3.dynamicLightColorScheme(context)
+        }
     } else {
-        courierTypography(FontFamily.SansSerif)
+        baseTokens.toColorScheme()
+    }
+    // When dynamic color is active, derive glass tokens from the dynamic
+    // scheme so surfaces, blobs, and text stay in the wallpaper palette.
+    val tokens = if (useDynamic) {
+        baseTokens.copy(
+            backgroundSolid = colorScheme.background,
+            backgroundTint = colorScheme.background.copy(alpha = 0.5f),
+            textPrimary = colorScheme.onSurface,
+            textSecondary = colorScheme.onSurfaceVariant,
+            cardBg = colorScheme.surface.copy(alpha = 0.82f),
+            cardBorder = colorScheme.outline.copy(alpha = 0.35f),
+            inputBg = colorScheme.surfaceContainerHigh,
+            surfaceHover = colorScheme.surfaceContainerHighest,
+            primary = colorScheme.primary,
+            blobs = listOf(
+                colorScheme.primary.copy(alpha = 0.38f),
+                colorScheme.tertiary.copy(alpha = 0.32f),
+                colorScheme.secondary.copy(alpha = 0.34f),
+                colorScheme.primaryContainer.copy(alpha = 0.5f),
+            ),
+            scrim = colorScheme.background.copy(alpha = if (dark) 0.45f else 0.35f),
+        )
+    } else {
+        baseTokens
     }
 
     CompositionLocalProvider(
@@ -104,8 +141,8 @@ fun CourierTheme(
         LocalCourierTokens provides tokens,
     ) {
         MaterialTheme(
-            colorScheme = tokens.toColorScheme(),
-            typography = typography,
+            colorScheme = colorScheme,
+            typography = ExpressiveTypography,
             shapes = tokens.shapes,
             content = content,
         )

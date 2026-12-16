@@ -50,8 +50,6 @@ import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.SectionHeader
 import com.anfaro.courier.core.designsystem.theme.LocalCourierThemeState
 import com.anfaro.courier.core.designsystem.theme.ThemeMode
-import com.anfaro.courier.core.designsystem.theme.ThemeStyle
-import com.anfaro.courier.core.designsystem.theme.tokensFor
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -421,6 +419,8 @@ private fun IssueCard(issue: OutboxMutationEntity) {
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
 private fun AppearanceCard() {
     val themeState = LocalCourierThemeState.current
     CourierCard(modifier = Modifier.fillMaxWidth()) {
@@ -428,271 +428,57 @@ private fun AppearanceCard() {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                ThemeStyleOption(
-                    style = ThemeStyle.MD3,
-                    label = stringResource(R.string.settings_style_md3),
-                    desc = stringResource(R.string.settings_style_md3_desc),
-                    selected = themeState.style == ThemeStyle.MD3,
-                    onClick = { themeState.updateStyle(ThemeStyle.MD3) },
-                    modifier = Modifier.weight(1f),
-                )
-                ThemeStyleOption(
-                    style = ThemeStyle.CLAY,
-                    label = stringResource(R.string.settings_style_clay),
-                    desc = stringResource(R.string.settings_style_clay_desc),
-                    selected = themeState.style == ThemeStyle.CLAY,
-                    onClick = { themeState.updateStyle(ThemeStyle.CLAY) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ThemeStyleOption(
-                    style = ThemeStyle.NEU,
-                    label = stringResource(R.string.settings_style_neu),
-                    desc = stringResource(R.string.settings_style_neu_desc),
-                    selected = themeState.style == ThemeStyle.NEU,
-                    onClick = { themeState.updateStyle(ThemeStyle.NEU) },
-                    modifier = Modifier.weight(1f),
-                )
-                ThemeStyleOption(
-                    style = ThemeStyle.CLI,
-                    label = stringResource(R.string.settings_style_cli),
-                    desc = stringResource(R.string.settings_style_cli_desc),
-                    selected = themeState.style == ThemeStyle.CLI,
-                    onClick = { themeState.updateStyle(ThemeStyle.CLI) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    ThemeModeOption(
-                        label = stringResource(R.string.settings_mode_light),
-                        selected = themeState.mode == ThemeMode.LIGHT,
-                        onClick = { themeState.updateMode(ThemeMode.LIGHT) },
-                        modifier = Modifier.weight(1f),
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_dynamic_color),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                     )
-                    ThemeModeOption(
-                        label = stringResource(R.string.settings_mode_dark),
-                        selected = themeState.mode == ThemeMode.DARK,
-                        onClick = { themeState.updateMode(ThemeMode.DARK) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    ThemeModeOption(
-                        label = stringResource(R.string.settings_mode_system),
-                        selected = themeState.mode == ThemeMode.SYSTEM,
-                        onClick = { themeState.updateMode(ThemeMode.SYSTEM) },
-                        modifier = Modifier.weight(1f),
+                    Text(
+                        text = stringResource(R.string.settings_dynamic_color_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Switch(
+                    checked = themeState.dynamicColor,
+                    onCheckedChange = { themeState.updateDynamicColor(it) },
+                )
             }
-        }
-    }
-}
 
-@Composable
-private fun ThemeModeOption(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
-            .background(
-                if (selected) {
-                    MaterialTheme.colorScheme.surface
-                } else {
-                    Color.Transparent
-                },
-            )
-            .padding(vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
-    }
-}
-
-@Composable
-private fun ThemeStyleOption(
-    style: ThemeStyle,
-    label: String,
-    desc: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val previewTokens = tokensFor(style, dark = false)
-    Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(
-            width = if (selected) 2.dp else 0.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        ),
-        shadowElevation = if (selected) 4.dp else 0.dp,
-    ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            ThemeStylePreview(style = style, previewTokens = previewTokens)
             Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-            )
-            Text(
-                text = desc,
-                style = MaterialTheme.typography.bodySmall,
+                text = stringResource(R.string.settings_theme_style),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
             )
-        }
-    }
-}
-
-@Composable
-private fun ThemeStylePreview(
-    style: ThemeStyle,
-    previewTokens: com.anfaro.courier.core.designsystem.theme.CourierTokens,
-) {
-    when (style) {
-        ThemeStyle.MD3 -> Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF6366F1).copy(alpha = 0.35f),
-                            Color(0xFFEC4899).copy(alpha = 0.30f),
-                            Color.White.copy(alpha = 0.5f),
+            androidx.compose.material3.SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                val modes = listOf(
+                    ThemeMode.LIGHT to stringResource(R.string.settings_mode_light),
+                    ThemeMode.DARK to stringResource(R.string.settings_mode_dark),
+                    ThemeMode.SYSTEM to stringResource(R.string.settings_mode_system),
+                )
+                modes.forEachIndexed { index, (mode, label) ->
+                    androidx.compose.material3.SegmentedButton(
+                        selected = themeState.mode == mode,
+                        onClick = { themeState.updateMode(mode) },
+                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = modes.size,
                         ),
-                    ),
-                ),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            Box(
-                modifier = Modifier
-                    .padding(bottom = 8.dp)
-                    .size(width = 72.dp, height = 14.dp)
-                    .clip(MaterialTheme.shapes.extraSmall)
-                    .background(Color.White.copy(alpha = 0.7f)),
-            )
-        }
-        ThemeStyle.CLAY -> Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .background(Color(0xFFFFF7EF))
-                .padding(8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                previewTokens.pastels.take(3).forEach { (bg, _) ->
-                    Box(
-                        modifier = Modifier
-                            .size(width = 30.dp, height = 24.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(bg),
-                    )
+                    ) {
+                        Text(label)
+                    }
                 }
-            }
-        }
-        ThemeStyle.NEU -> Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .background(Color(0xFFE0E5EC))
-                .padding(8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 30.dp, height = 24.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(Color(0xFFE0E5EC)),
-                )
-                Box(
-                    modifier = Modifier
-                        .size(width = 30.dp, height = 24.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(Color(0xFF4A7DFF)),
-                )
-                Box(
-                    modifier = Modifier
-                        .size(width = 30.dp, height = 24.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(Color(0xFFD3DCE8)),
-                )
-            }
-        }
-        ThemeStyle.CLI -> Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(Color(0xFF0D1117))
-                .padding(8.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = "$ courier --status",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF3FB950),
-                )
-                Text(
-                    text = "0 errors · 12 routes",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = Color(0xFF8B949E),
-                )
             }
         }
     }

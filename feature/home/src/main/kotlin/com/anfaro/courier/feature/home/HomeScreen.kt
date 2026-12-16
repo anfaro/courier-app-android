@@ -65,7 +65,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
-import com.anfaro.courier.core.designsystem.theme.ThemeStyle
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 import java.time.Instant
 import java.time.LocalTime
@@ -234,7 +233,7 @@ fun HomeScreen(
                 showAll = showAllVisits,
                 onToggleShowAll = { showAllVisits = !showAllVisits },
                 locale = locale,
-                clay = tokens.style == ThemeStyle.CLAY,
+                clay = false,
                 modifier = Modifier.staggeredEnter(9),
             )
         }
@@ -281,20 +280,14 @@ private fun HeroCard(
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalCourierTokens.current
-    val clayPastel = tokens.pastels.getOrNull(5)
-    val isClay = tokens.style == ThemeStyle.CLAY && clayPastel != null
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(36.dp))
             .background(
-                if (isClay) {
-                    SolidBrush(clayPastel.first)
-                } else {
-                    Brush.linearGradient(
-                        listOf(Color(0xFF2563EB), Color(0xFF2563EB), Color(0xFF4338CA)),
-                    )
-                },
+                Brush.linearGradient(
+                    listOf(Color(0xFF2563EB), Color(0xFF2563EB), Color(0xFF4338CA)),
+                ),
             )
             .padding(24.dp),
     ) {
@@ -315,27 +308,25 @@ private fun HeroCard(
                 text = dateText.uppercase(locale),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Black,
-                color = if (isClay) clayPastel.second.copy(alpha = 0.75f) else Color(0xFFBFDBFE),
+                color = Color(0xFFBFDBFE),
             )
             Text(
                 text = greeting,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (isClay) clayPastel.second else Color.White.copy(alpha = 0.92f),
+                color = Color.White.copy(alpha = 0.92f),
             )
             Text(
                 text = userName,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (isClay) clayPastel.second else Color(0xFFDBEAFE),
+                color = Color(0xFFDBEAFE),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
-
-private fun SolidBrush(color: Color): Brush = Brush.linearGradient(listOf(color, color))
 
 @Composable
 private fun StatCard(
@@ -349,11 +340,7 @@ private fun StatCard(
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalCourierTokens.current
-    val clayPastel = if (tokens.style == ThemeStyle.CLAY) {
-        tokens.pastels.getOrNull(pastelIndex)
-    } else {
-        null
-    }
+    val clayPastel: Pair<Color, Color>? = null
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -421,12 +408,12 @@ private fun EarningsWidget(
     val tokens = LocalCourierTokens.current
     val dark = tokens.dark
     if (state.earningsDelivered > 0) {
-        val clayPastel = if (tokens.style == ThemeStyle.CLAY) tokens.pastels.getOrNull(2) else null
+        val clayPastel: Pair<Color, Color>? = null
         Surface(
             modifier = modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             color = clayPastel?.first ?: if (dark) Color(0xFF022C22).copy(alpha = 0.35f) else Color(0xFFECFDF5),
             contentColor = clayPastel?.second ?: Color(0xFF065F46),
             border = if (clayPastel == null) BorderStroke(1.dp, Color(0xFF059669).copy(alpha = 0.35f)) else null,
@@ -481,7 +468,7 @@ private fun EarningsWidget(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(32.dp))
                 .background(
                     Brush.linearGradient(listOf(Color(0xFF059669), Color(0xFF047857))),
                 )
@@ -545,7 +532,7 @@ private fun GetStartedCard(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(32.dp))
             .background(
                 Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF4338CA))),
             )
@@ -623,7 +610,7 @@ private fun QuickActionCard(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 168.dp)
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(32.dp))
             .background(containerColor)
             .clickable(onClick = onClick)
             .padding(20.dp),
@@ -677,7 +664,7 @@ private fun GalleryBannerCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(32.dp))
             .background(
                 Brush.linearGradient(
                     listOf(Color(0xFFEC4899), Color(0xFFF43F5E), Color(0xFF9333EA)),
@@ -864,11 +851,7 @@ private fun SecondaryLinkCard(
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalCourierTokens.current
-    val clayPastel = if (tokens.style == ThemeStyle.CLAY) {
-        tokens.pastels.getOrNull(pastelIndex)
-    } else {
-        null
-    }
+    val clayPastel: Pair<Color, Color>? = null
     Surface(
         modifier = modifier
             .fillMaxWidth()

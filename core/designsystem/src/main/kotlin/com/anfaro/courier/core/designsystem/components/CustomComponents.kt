@@ -290,31 +290,30 @@ fun CourierBottomNav(
                 .fillMaxWidth()
                 .background(tokens.cardBg.copy(alpha = maxOf(0.72f, tokens.cardBg.alpha)))
                 .navigationBarsPadding()
-                .height(64.dp),
+                .height(76.dp),
         ) {
             val itemWidth = maxWidth / items.size
+            val indicatorWidth = 56.dp
             val pillOffset by animateDpAsState(
-                targetValue = itemWidth * selectedIndex,
+                targetValue = itemWidth * selectedIndex + (itemWidth - indicatorWidth) / 2,
                 animationSpec = spring(
                     dampingRatio = 0.82f,
                     stiffness = Spring.StiffnessHigh,
                 ),
                 label = "bottom-nav-pill",
             )
-            // Sliding active pill (web: layoutId="nav-pill")
+            // M3 Expressive navigation indicator: 56x32 pill centered on
+            // the selected item's icon, sliding with spring physics.
             Box(
                 modifier = Modifier
-                    .offset(x = pillOffset)
-                    .width(itemWidth)
-                    .fillMaxHeight()
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .offset(x = pillOffset, y = 12.dp)
+                    .width(indicatorWidth)
+                    .height(32.dp)
                     .background(
-                        color = if (tokens.dark) {
-                            Color(0xFF60A5FA).copy(alpha = 0.15f)
-                        } else {
-                            Color(0xFF2563EB).copy(alpha = 0.10f)
-                        },
-                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(
+                            alpha = if (tokens.dark) 0.20f else 0.13f,
+                        ),
+                        shape = CircleShape,
                     ),
             )
             Row(modifier = Modifier.fillMaxSize()) {
@@ -345,7 +344,7 @@ fun CourierBottomNav(
                             Icon(
                                 imageVector = item.icon,
                                 contentDescription = item.label,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(24.dp),
                                 tint = if (selected) {
                                     tokens.textPrimary
                                 } else {

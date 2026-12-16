@@ -26,13 +26,7 @@ fun CourierCard(
     content: @Composable () -> Unit,
 ) {
     val tokens = LocalCourierTokens.current
-    val containerColor = when {
-        tokens.style == com.anfaro.courier.core.designsystem.theme.ThemeStyle.MD3 && !tokens.dark ->
-            androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f)
-        tokens.style == com.anfaro.courier.core.designsystem.theme.ThemeStyle.MD3 && tokens.dark ->
-            androidx.compose.ui.graphics.Color(0xFF18203A).copy(alpha = 0.82f)
-        else -> glassSurfaceColor(alpha = 0.66f)
-    }
+    val containerColor = tokens.cardBg.copy(alpha = maxOf(0.82f, tokens.cardBg.alpha))
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
