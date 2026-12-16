@@ -119,7 +119,7 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             ),
             showBlobs = true,
             scrim = Color.White.copy(alpha = 0.35f),
-            cardElevation = 2.dp, cardBorderWidth = 1.dp,
+            cardElevation = 1.dp, cardBorderWidth = 1.dp,
             monospace = false, shapes = shapes, pastels = emptyList(),
         ) else CourierTokens(
             style = style, dark = true,
@@ -145,7 +145,7 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             ),
             showBlobs = true,
             scrim = Color(0xFF080A14).copy(alpha = 0.45f),
-            cardElevation = 2.dp, cardBorderWidth = 1.dp,
+            cardElevation = 1.dp, cardBorderWidth = 1.dp,
             monospace = false, shapes = shapes, pastels = emptyList(),
         )
 
@@ -167,7 +167,7 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             errorContainer = Color(0xFFFBDbe4), onErrorContainer = Color(0xFFA13458),
             blobs = emptyList(), showBlobs = false,
             scrim = Color.Transparent,
-            cardElevation = 8.dp, cardBorderWidth = 0.dp,
+            cardElevation = 4.dp, cardBorderWidth = 0.dp,
             monospace = false, shapes = shapes,
             pastels = listOf(
                 Color(0xFFE6D8F8) to Color(0xFF5B3FA0),
@@ -195,7 +195,7 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             errorContainer = Color(0xFF6B3A4D), onErrorContainer = Color(0xFFFFD4E0),
             blobs = emptyList(), showBlobs = false,
             scrim = Color.Transparent,
-            cardElevation = 8.dp, cardBorderWidth = 0.dp,
+            cardElevation = 4.dp, cardBorderWidth = 0.dp,
             monospace = false, shapes = shapes,
             pastels = listOf(
                 Color(0xFF4A3A6B) to Color(0xFFE0D4FF),
@@ -225,7 +225,7 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             errorContainer = Color(0xFFF3D9DC), onErrorContainer = Color(0xFFD64550),
             blobs = emptyList(), showBlobs = false,
             scrim = Color.Transparent,
-            cardElevation = 8.dp, cardBorderWidth = 0.dp,
+            cardElevation = 4.dp, cardBorderWidth = 0.dp,
             monospace = false, shapes = shapes, pastels = emptyList(),
         ) else CourierTokens(
             style = style, dark = true,
@@ -245,7 +245,7 @@ fun tokensFor(style: ThemeStyle, dark: Boolean): CourierTokens {
             errorContainer = Color(0xFF5E2B31), onErrorContainer = Color(0xFFFFC9CD),
             blobs = emptyList(), showBlobs = false,
             scrim = Color.Transparent,
-            cardElevation = 8.dp, cardBorderWidth = 0.dp,
+            cardElevation = 4.dp, cardBorderWidth = 0.dp,
             monospace = false, shapes = shapes, pastels = emptyList(),
         )
 

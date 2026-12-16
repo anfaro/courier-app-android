@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -335,6 +336,7 @@ private fun GlassHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(glassSurfaceColor(alpha = 0.55f))
+                .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             val showWordmark = maxWidth >= 600.dp
@@ -503,7 +505,7 @@ private fun AvatarMenuOverlay(
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 76.dp, end = 16.dp)
+                    .padding(top = 104.dp, end = 16.dp)
                     .width(288.dp),
                 shape = RoundedCornerShape(32.dp),
                 color = glassSurfaceColor(alpha = 0.85f),

@@ -26,15 +26,25 @@ fun CourierCard(
     content: @Composable () -> Unit,
 ) {
     val tokens = LocalCourierTokens.current
+    val containerColor = when {
+        tokens.style == com.anfaro.courier.core.designsystem.theme.ThemeStyle.MD3 && !tokens.dark ->
+            androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f)
+        tokens.style == com.anfaro.courier.core.designsystem.theme.ThemeStyle.MD3 && tokens.dark ->
+            androidx.compose.ui.graphics.Color(0xFF18203A).copy(alpha = 0.82f)
+        else -> glassSurfaceColor(alpha = 0.66f)
+    }
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = glassSurfaceColor(alpha = 0.66f),
+            containerColor = containerColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = BorderStroke(tokens.cardBorderWidth, glassBorderColor()),
         elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation),
+        // Translucent glass containers must not get M3's tonal elevation
+        // overlay tint, which renders as a gray wash over the backdrop.
+        // (Card's surfaceTintColor is supplied via colors above in M3.)
     ) {
         content()
     }
