@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -656,8 +657,7 @@ private data class Tier(
     val labelRes: Int,
 )
 
-private fun Modifier.borderTile(color: Color): Modifier =
-    this.then(androidx.compose.foundation.border(4.dp, color, CircleShape))
+private fun Modifier.borderTile(color: Color): Modifier = border(4.dp, color, CircleShape)
 
 @Composable
 private fun TimelineCard(

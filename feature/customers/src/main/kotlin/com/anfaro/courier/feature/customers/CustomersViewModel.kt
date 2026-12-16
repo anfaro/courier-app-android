@@ -127,6 +127,13 @@ data class CustomerDetailUiState(
     val activeVisit: CustomerVisitEntity? = null,
 )
 
+private data class DetailBase(
+    val customer: CustomerEntity?,
+    val links: List<com.anfaro.courier.core.database.entity.CustomerClusterEntity>,
+    val clustersWithCount: List<com.anfaro.courier.core.database.dao.ClusterWithCount>,
+    val visits: List<CustomerVisitEntity>,
+)
+
 data class CustomerEditorState(
     val customerId: String,
     val name: String = "",
@@ -214,13 +221,21 @@ class CustomersViewModel @Inject constructor(
                 flowOf(null)
             } else {
                 combine(
-                    customerRepository.observeCustomer(customerId),
-                    customerRepository.observeAllLinks(),
-                    clusterRepository.observeClusters(),
-                    visitRepository.observeVisits(customerId),
+                    combine(
+                        customerRepository.observeCustomer(customerId),
+                        customerRepository.observeAllLinks(),
+                        clusterRepository.observeClusters(),
+                        visitRepository.observeVisits(customerId),
+                    ) { customer, links, clustersWithCount, visits ->
+                        DetailBase(customer, links, clustersWithCount, visits)
+                    },
                     sessionRepository.observeDeliveriesForCustomer(customerId),
                     sessionRepository.observeSessions(),
-                ) { customer, links, clustersWithCount, visits, deliveries, sessions ->
+                ) { base, deliveries, sessions ->
+                    val customer = base.customer
+                    val links = base.links
+                    val clustersWithCount = base.clustersWithCount
+                    val visits = base.visits
                     if (customer == null) {
                         null
                     } else {
