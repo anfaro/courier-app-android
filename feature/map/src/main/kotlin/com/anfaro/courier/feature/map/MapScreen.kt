@@ -25,6 +25,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,13 +51,19 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.List
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Navigation
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +81,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -73,7 +89,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -81,6 +96,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.database.entity.SavedRouteEntity
 import com.anfaro.courier.core.designsystem.components.EmptyState
+import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
 import com.anfaro.courier.core.network.RouteCoordinate
@@ -213,6 +229,7 @@ fun MapRoute(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.animation.ExperimentalAnimationApi::class)
 @Composable
 private fun MapScreen(
     state: MapUiState,
@@ -237,6 +254,12 @@ private fun MapScreen(
     onDismissMessage: () -> Unit,
 ) {
     var clusterMenuExpanded by remember { mutableStateOf(false) }
+    var plannerExpanded by remember { mutableStateOf(false) }
+    val plannerChevronRotation by animateFloatAsState(
+        targetValue = if (plannerExpanded) 180f else 0f,
+        animationSpec = CourierMotion.snappy(),
+        label = "plannerChevron",
+    )
     val selectedClusterName = state.clusters
         .firstOrNull { it.id == state.clusterFilterId }?.name
 
@@ -247,34 +270,61 @@ private fun MapScreen(
         }
     }
 
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val panelMaxHeight = maxHeight * 0.62f
     Column(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 2.dp,
+            shadowElevation = 1.dp,
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(modifier = Modifier.weight(1f)) {
-                    OutlinedButton(
-                        onClick = { clusterMenuExpanded = true },
-                        modifier = Modifier.fillMaxWidth(),
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { clusterMenuExpanded = true },
                     ) {
-                        Text(
-                            text = selectedClusterName
-                                ?: stringResource(R.string.map_all_customers, state.filteredCustomers.size),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text("▼")
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Place,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = selectedClusterName
+                                    ?: stringResource(R.string.map_all_customers, state.filteredCustomers.size),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                     DropdownMenu(
                         expanded = clusterMenuExpanded,
@@ -300,43 +350,33 @@ private fun MapScreen(
                         }
                     }
                 }
-                IconButton(
-                    onClick = { onShowCustomerList(true) },
-                    modifier = if (state.showCustomerList) {
-                        Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
-                    } else {
-                        Modifier
+                BadgedBox(
+                    badge = {
+                        if (state.selectedIds.isNotEmpty()) {
+                            Badge { Text(state.selectedIds.size.toString()) }
+                        }
                     },
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.List,
-                        contentDescription = stringResource(R.string.cd_map_customer_list),
-                    )
-                }
-                IconButton(
-                    onClick = { onShowSavedRoutes(true) },
-                    modifier = if (state.showSavedRoutes) {
-                        Modifier.background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
-                    } else {
-                        Modifier
-                    },
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.BookmarkBorder,
-                        contentDescription = stringResource(R.string.cd_map_saved_routes),
-                    )
-                }
-                IconButton(
-                    onClick = onMyLocation,
-                    enabled = !state.isLocating,
-                ) {
-                    if (state.isLocating) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.MyLocation,
-                            contentDescription = stringResource(R.string.cd_map_my_location),
-                        )
+                    Surface(
+                        shape = CircleShape,
+                        color = if (state.showCustomerList) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        contentColor = if (state.showCustomerList) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                    ) {
+                        IconButton(onClick = { onShowCustomerList(true) }) {
+                            Icon(
+                                imageVector = Icons.Outlined.List,
+                                contentDescription = stringResource(R.string.cd_map_customer_list),
+                            )
+                        }
                     }
                 }
             }
@@ -374,6 +414,31 @@ private fun MapScreen(
                 }
             }
 
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 16.dp),
+                shape = CircleShape,
+                color = glassSurfaceColor(alpha = 0.92f),
+                contentColor = LocalCourierTokens.current.textPrimary,
+                border = BorderStroke(1.dp, LocalCourierTokens.current.cardBorder),
+                shadowElevation = 4.dp,
+            ) {
+                IconButton(
+                    onClick = onMyLocation,
+                    enabled = !state.isLocating,
+                ) {
+                    if (state.isLocating) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.MyLocation,
+                            contentDescription = stringResource(R.string.cd_map_my_location),
+                        )
+                    }
+                }
+            }
+
             state.message?.let { message ->
                 Surface(
                     modifier = Modifier
@@ -396,149 +461,287 @@ private fun MapScreen(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            color = glassSurfaceColor(alpha = 0.9f),
+            color = glassSurfaceColor(alpha = 0.92f),
             contentColor = LocalCourierTokens.current.textPrimary,
             border = BorderStroke(1.dp, LocalCourierTokens.current.cardBorder),
             shadowElevation = 8.dp,
         ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 420.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(
+            Column(
                 modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .background(
-                        LocalCourierTokens.current.textSecondary.copy(alpha = 0.4f),
-                        androidx.compose.foundation.shape.CircleShape,
-                    ),
-            )
-            Text(
-                text = stringResource(R.string.map_start_label),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = state.startLink,
-                onValueChange = onStartLinkChange,
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                placeholder = {
-                    val start = state.startCoordinate
-                    Text(
-                        text = if (start != null) {
-                            stringResource(
-                                R.string.map_start_coords,
-                                start.latitude,
-                                start.longitude,
-                            )
-                        } else {
-                            stringResource(R.string.map_start_hint)
-                        },
-                    )
-                },
-                trailingIcon = {
-                    when {
-                        state.isResolvingStart -> CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        state.startCoordinate != null && state.startLink.isEmpty() -> IconButton(
-                            onClick = onClearStart,
+                    .fillMaxWidth()
+                    .heightIn(max = if (plannerExpanded) panelMaxHeight else 240.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(36.dp)
+                        .height(4.dp)
+                        .clickable { plannerExpanded = !plannerExpanded }
+                        .background(
+                            LocalCourierTokens.current.textSecondary.copy(alpha = 0.4f),
+                            androidx.compose.foundation.shape.CircleShape,
+                        ),
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { plannerExpanded = !plannerExpanded }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Surface(
+                        modifier = Modifier.size(44.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = stringResource(R.string.cd_map_clear_start),
-                                tint = MaterialTheme.colorScheme.error,
+                                imageVector = Icons.Outlined.Navigation,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
                             )
                         }
                     }
-                },
-            )
-
-            state.routeStats?.let { stats ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        RouteStatColumn(
-                            label = stringResource(R.string.map_distance),
-                            value = formatDistanceKm(stats.distanceMeters),
-                        )
-                        RouteStatColumn(
-                            label = stringResource(R.string.map_duration),
-                            value = formatRouteDuration(stats.durationSeconds),
-                        )
-                        RouteStatColumn(
-                            label = stringResource(R.string.map_etc),
-                            value = stats.completionTimeLabel,
-                        )
-                    }
-                }
-            }
-
-            Button(
-                onClick = onCalculate,
-                enabled = state.selectedFiltered.isNotEmpty() && !state.isCalculating,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (state.isCalculating) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.map_calculating))
-                } else {
-                    Text(stringResource(R.string.map_calculate_count, state.selectedFiltered.size))
-                }
-            }
-
-            if (state.routeCoordinates.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(
-                        onClick = onOpenSaveDialog,
+                    Column(
                         modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.map_save_route))
-                    }
-                    OutlinedButton(
-                        onClick = onClearRoute,
-
-                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.map_clear),
-                            color = MaterialTheme.colorScheme.error,
+                            text = stringResource(R.string.map_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
                         )
+                        Text(
+                            text = state.routeStats?.let { stats ->
+                                "${formatDistanceKm(stats.distanceMeters)} · ${formatRouteDuration(stats.durationSeconds)} · ${stats.completionTimeLabel}"
+                            } ?: if (state.selectedFiltered.isEmpty()) {
+                                stringResource(R.string.map_no_selection)
+                            } else {
+                                stringResource(R.string.map_selected_count, state.selectedFiltered.size)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Outlined.ExpandMore,
+                        contentDescription = stringResource(
+                            if (plannerExpanded) R.string.map_planner_collapse else R.string.map_planner_expand,
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .rotate(plannerChevronRotation),
+                    )
+                }
+
+                Button(
+                    onClick = onCalculate,
+                    enabled = state.selectedFiltered.isNotEmpty() && !state.isCalculating,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = CircleShape,
+                ) {
+                    if (state.isCalculating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.map_calculating))
+                    } else {
+                        Text(stringResource(R.string.map_calculate_count, state.selectedFiltered.size))
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = plannerExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = stringResource(R.string.map_start_label),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedTextField(
+                            value = state.startLink,
+                            onValueChange = onStartLinkChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.medium,
+                            placeholder = {
+                                val start = state.startCoordinate
+                                Text(
+                                    text = if (start != null) {
+                                        stringResource(
+                                            R.string.map_start_coords,
+                                            start.latitude,
+                                            start.longitude,
+                                        )
+                                    } else {
+                                        stringResource(R.string.map_start_hint)
+                                    },
+                                )
+                            },
+                            trailingIcon = {
+                                when {
+                                    state.isResolvingStart -> CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                    state.startCoordinate != null && state.startLink.isEmpty() -> IconButton(
+                                        onClick = onClearStart,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = stringResource(R.string.cd_map_clear_start),
+                                            tint = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                    else -> IconButton(onClick = onMyLocation, enabled = !state.isLocating) {
+                                        if (state.isLocating) {
+                                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Outlined.MyLocation,
+                                                contentDescription = stringResource(R.string.cd_map_my_location),
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                        )
+
+                        state.routeStats?.let { stats ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 14.dp, horizontal = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RouteStatColumn(
+                                        label = stringResource(R.string.map_distance),
+                                        value = formatDistanceKm(stats.distanceMeters),
+                                    )
+                                    Box(
+                                        Modifier
+                                            .width(1.dp)
+                                            .height(34.dp)
+                                            .background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.25f)),
+                                    )
+                                    RouteStatColumn(
+                                        label = stringResource(R.string.map_duration),
+                                        value = formatRouteDuration(stats.durationSeconds),
+                                    )
+                                    Box(
+                                        Modifier
+                                            .width(1.dp)
+                                            .height(34.dp)
+                                            .background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.25f)),
+                                    )
+                                    RouteStatColumn(
+                                        label = stringResource(R.string.map_etc),
+                                        value = stats.completionTimeLabel,
+                                    )
+                                }
+                            }
+                        }
+
+                        if (state.routeCoordinates.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Button(
+                                    onClick = onOpenSaveDialog,
+                                    modifier = Modifier.weight(1f),
+                                    shape = CircleShape,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.BookmarkBorder,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.map_save_route))
+                                }
+                                OutlinedButton(
+                                    onClick = onClearRoute,
+                                    modifier = Modifier.weight(1f),
+                                    shape = CircleShape,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.map_clear),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { onShowCustomerList(true) },
+                                modifier = Modifier.weight(1f),
+                                shape = CircleShape,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.List,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.cd_map_customer_list))
+                            }
+                            OutlinedButton(
+                                onClick = { onShowSavedRoutes(true) },
+                                modifier = Modifier.weight(1f),
+                                shape = CircleShape,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.BookmarkBorder,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.map_saved_routes))
+                            }
+                        }
                     }
                 }
             }
         }
-        }
+    }
     }
 
     if (state.showCustomerList) {
-        CustomerListDialog(
+        CustomerListSheet(
             state = state,
             onToggleCustomer = onToggleCustomer,
             onSelectAllFiltered = onSelectAllFiltered,
@@ -548,7 +751,7 @@ private fun MapScreen(
     }
 
     if (state.showSavedRoutes) {
-        SavedRoutesDialog(
+        SavedRoutesSheet(
             routes = state.savedRoutes,
             onLoad = onLoadRoute,
             onDelete = onDeleteSavedRoute,
@@ -586,120 +789,146 @@ private fun RouteStatColumn(label: String, value: String) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CustomerListDialog(
+private fun CustomerListSheet(
     state: MapUiState,
     onToggleCustomer: (String) -> Unit,
     onSelectAllFiltered: () -> Unit,
     onDeselectAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+    )
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 560.dp),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
+                .fillMaxHeight(0.88f)
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp),
         ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.map_selected_count, state.selectedIds.size),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Row {
-                        TextButton(onClick = onSelectAllFiltered) {
-                            Text(stringResource(R.string.map_select_all))
-                        }
-                        TextButton(onClick = onDeselectAll) {
-                            Text(stringResource(R.string.map_select_none))
-                        }
-                        TextButton(onClick = onDismiss) {
-                            Text(stringResource(R.string.map_cancel))
-                        }
-                    }
-                }
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    items(state.filteredCustomers, key = { it.customer.id }) { item ->
-                        val selected = item.customer.id in state.selectedIds
-                        val orderIndex = state.routeOrderIds.indexOf(item.customer.id)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onToggleCustomer(item.customer.id) }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Text(
+                        text = stringResource(R.string.map_customer_list_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(R.string.map_selected_count, state.selectedIds.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.map_cancel),
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onSelectAllFiltered) {
+                    Text(stringResource(R.string.map_select_all))
+                }
+                TextButton(onClick = onDeselectAll) {
+                    Text(stringResource(R.string.map_select_none))
+                }
+            }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(state.filteredCustomers, key = { it.customer.id }) { item ->
+                    val selected = item.customer.id in state.selectedIds
+                    val orderIndex = state.routeOrderIds.indexOf(item.customer.id)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleCustomer(item.customer.id) }
+                            .padding(horizontal = 4.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Checkbox(
+                            checked = selected,
+                            onCheckedChange = { onToggleCustomer(item.customer.id) },
+                        )
+                        Surface(
+                            modifier = Modifier.size(40.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         ) {
-                            Checkbox(
-                                checked = selected,
-                                onCheckedChange = { onToggleCustomer(item.customer.id) },
-                            )
-                            Surface(
-                                modifier = Modifier.size(36.dp),
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = if (orderIndex >= 0) {
-                                            (orderIndex + 1).toString()
-                                        } else {
-                                            item.customer.name.firstOrNull()?.uppercase() ?: "?"
-                                        },
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = item.customer.name,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    text = if (orderIndex >= 0) {
+                                        (orderIndex + 1).toString()
+                                    } else {
+                                        item.customer.name.firstOrNull()?.uppercase() ?: "?"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = item.customer.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (item.customer.address.isNotBlank()) {
+                                Text(
+                                    text = item.customer.address,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (item.customer.address.isNotBlank()) {
-                                    Text(
-                                        text = item.customer.address,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                if (orderIndex >= 0) {
-                                    Text(
-                                        text = stringResource(R.string.map_route_order, orderIndex + 1),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
                             }
-                            if (selected) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                            if (orderIndex >= 0) {
+                                Text(
+                                    text = stringResource(R.string.map_route_order, orderIndex + 1),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
+                        }
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
                 }
@@ -708,102 +937,123 @@ private fun CustomerListDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SavedRoutesDialog(
+private fun SavedRoutesSheet(
     routes: List<SavedRouteEntity>,
     onLoad: (SavedRouteEntity) -> Unit,
     onDelete: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+    )
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 560.dp),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
+                .fillMaxHeight(0.88f)
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp),
         ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.map_saved_routes),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = routes.size.toString(),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (routes.isEmpty()) {
-                    EmptyState(
-                        title = stringResource(R.string.map_no_saved_routes),
-                        body = "",
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.map_cancel),
                     )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        items(routes, key = { it.id }) { route ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onLoad(route) }
-                                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                }
+            }
+            if (routes.isEmpty()) {
+                EmptyState(
+                    title = stringResource(R.string.map_no_saved_routes),
+                    body = "",
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(routes, key = { it.id }) { route ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onLoad(route) }
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(40.dp),
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             ) {
-                                Surface(
-                                    modifier = Modifier.size(36.dp),
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = route.name.firstOrNull()?.uppercase() ?: "?",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = route.name.ifBlank { "Untitled" },
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        text = route.name.firstOrNull()?.uppercase() ?: "?",
+                                        style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = route.createdAt?.let { formatSavedRouteDate(it) } ?: "-",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Icon(
-                                    imageVector = Icons.Outlined.Check,
-                                    contentDescription = stringResource(R.string.cd_map_load_route),
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = route.name.ifBlank { "Untitled" },
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                IconButton(onClick = { onDelete(route.id) }) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Delete,
-                                        contentDescription = stringResource(R.string.cd_map_delete_route),
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
-                                }
+                                Text(
+                                    text = route.createdAt?.let { formatSavedRouteDate(it) } ?: "-",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = stringResource(R.string.cd_map_load_route),
+                            )
+                            IconButton(onClick = { onDelete(route.id) }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = stringResource(R.string.cd_map_delete_route),
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
                             }
                         }
                     }

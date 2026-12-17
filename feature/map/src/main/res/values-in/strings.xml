@@ -34,6 +34,9 @@
     <string name="map_save_action">Simpan</string>
     <string name="map_cancel">Batal</string>
     <string name="map_route_order">Berhenti %1$d</string>
+    <string name="map_customer_list_title">Pelanggan</string>
+    <string name="map_planner_expand">Bentangkan perencana rute</string>
+    <string name="map_planner_collapse">Ciutkan perencana rute</string>
     <string name="cd_map_customer_list">Daftar pelanggan</string>
     <string name="cd_map_saved_routes">Rute tersimpan</string>
     <string name="cd_map_my_location">Lokasi saya</string>

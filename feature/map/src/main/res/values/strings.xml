@@ -34,6 +34,9 @@
     <string name="map_save_action">Save</string>
     <string name="map_cancel">Cancel</string>
     <string name="map_route_order">Stop %1$d</string>
+    <string name="map_customer_list_title">Customers</string>
+    <string name="map_planner_expand">Expand route planner</string>
+    <string name="map_planner_collapse">Collapse route planner</string>
     <string name="cd_map_customer_list">Customer list</string>
     <string name="cd_map_saved_routes">Saved routes</string>
     <string name="cd_map_my_location">My location</string>
