@@ -210,8 +210,8 @@ fun tokensFromColorScheme(scheme: ColorScheme, dark: Boolean): CourierTokens = C
 )
 
 fun CourierTokens.toColorScheme(): ColorScheme {
-    val builder = if (dark) ::darkColorScheme else ::lightColorScheme
-    return builder(
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    return base.copy(
         primary = primary,
         onPrimary = onPrimary,
         primaryContainer = primaryContainer,
