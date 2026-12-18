@@ -54,7 +54,7 @@ data class SessionDetailUiState(
 @HiltViewModel
 class SessionsViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
-    customerRepository: CustomerRepository,
+    private val customerRepository: CustomerRepository,
     sessionStore: SessionStore,
     private val syncRepository: SyncRepository,
 ) : ViewModel() {

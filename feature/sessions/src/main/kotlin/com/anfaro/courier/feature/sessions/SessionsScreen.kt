@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
@@ -52,6 +53,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -845,7 +847,7 @@ private fun IncomingDetailScreen(
     onUpdateDelivery: (String, String, Int, (Result<Unit>) -> Unit) -> Unit,
     onSplitDelivery: (String, String, Int, (Result<Unit>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success(Unit)) },
     onAssignPlaceholder: (String, String, Int, String, (Result<Unit>) -> Unit) -> Unit = { _, _, _, _, cb -> cb(Result.success(Unit)) },
-    onCreateCustomer: (String, String, String, (Result<String>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success(Unit)) },
+    onCreateCustomer: (String, String, String, (Result<String>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success("")) },
     onDeleteDelivery: (String, (Result<Unit>) -> Unit) -> Unit,
     onOpenMap: (List<String>) -> Unit = {},
 ) {
