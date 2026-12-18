@@ -16,8 +16,6 @@ import com.anfaro.courier.core.database.entity.OutboxMutationEntity
 import com.anfaro.courier.core.database.entity.OutboxStatus
 import com.anfaro.courier.core.database.entity.SyncStateEntity
 import com.anfaro.courier.core.network.ApiException
-import io.ktor.client.plugins.ConnectTimeoutException
-import io.ktor.client.plugins.HttpRequestTimeoutException
 import com.anfaro.courier.core.network.SyncApi
 import com.anfaro.courier.core.network.model.PullChangeDto
 import com.anfaro.courier.core.network.model.PushMutationDto
@@ -106,19 +104,25 @@ class SyncEngine @Inject constructor(
                         baseUrl = activeSession.baseUrl,
                     )
                 }
-            } catch (e: HttpRequestTimeoutException) {
+            } catch (e: Exception) {
                 // Server applies mutations sequentially and records each
                 // result in its idempotency ledger, so a timed-out batch
                 // replays the applied prefix fast on immediate retry.
-                runAuthorized(sessionStore.session.value ?: session) { activeSession ->
-                    syncApi.push(
-                        token = activeSession.token,
-                        mutations = mutations,
-                        baseUrl = activeSession.baseUrl,
-                    )
+                // (Ktor types aren't on this module's classpath; match by name.)
+                val typeName = e.javaClass.simpleName.lowercase()
+                val isTimeout = "timeout" in typeName || "timed out" in (e.message?.lowercase().orEmpty())
+                val isConnectTimeout = "connect" in typeName
+                if (isTimeout && !isConnectTimeout) {
+                    runAuthorized(sessionStore.session.value ?: session) { activeSession ->
+                        syncApi.push(
+                            token = activeSession.token,
+                            mutations = mutations,
+                            baseUrl = activeSession.baseUrl,
+                        )
+                    }
+                } else {
+                    throw e
                 }
-            } catch (e: ConnectTimeoutException) {
-                throw e
             }
             val now = System.currentTimeMillis()
             for (result in response.results) {
@@ -675,5 +679,8 @@ class SyncEngine @Inject constructor(
         private const val MAX_MUTATIONS_PER_PUSH = 10
         private const val PULL_LIMIT = 300
         private const val MAX_PULL_PAGES = 200
+        private const val REPAIR_COOLDOWN_MS = 3_600_000L
+        private const val MAX_PHOTO_UPLOADS_PER_RUN = 3
+        private const val PHOTO_UPLOAD_BUDGET_MS = 60_000L
     }
 }
