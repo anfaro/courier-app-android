@@ -65,6 +65,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1999,15 +2011,12 @@ private fun SplitDeliveryDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    IconButton(
-                        onClick = { if (splitCount > 1) splitCount -= 1 },
+                    RepeatStepperButton(
+                        icon = Icons.Outlined.Remove,
+                        contentDescription = stringResource(R.string.cd_session_decrease),
                         enabled = !busy && splitCount > 1,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Remove,
-                            contentDescription = stringResource(R.string.cd_session_decrease),
-                        )
-                    }
+                        onStep = { if (splitCount > 1) splitCount -= 1 },
+                    )
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.width(72.dp),
@@ -2024,15 +2033,12 @@ private fun SplitDeliveryDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(
-                        onClick = { if (splitCount < request.currentPackages) splitCount += 1 },
+                    RepeatStepperButton(
+                        icon = Icons.Outlined.Add,
+                        contentDescription = stringResource(R.string.cd_session_increase),
                         enabled = !busy && splitCount < request.currentPackages,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = stringResource(R.string.cd_session_increase),
-                        )
-                    }
+                        onStep = { if (splitCount < request.currentPackages) splitCount += 1 },
+                    )
                 }
                 Text(
                     text = stringResource(
@@ -2920,6 +2926,85 @@ private fun CustomerAssignmentRow(
 }
 
 @Composable
+/**
+ * Stepper button with long-press repeat: tap steps once; holding for
+ * [LONG_PRESS_DELAY_MS] then repeats every [REPEAT_INTERVAL_MS] until
+ * release (with a haptic tick when the repeat starts).
+ */
+@Composable
+private fun RepeatStepperButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    onStep: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val currentOnStep by rememberUpdatedState(onStep)
+    val currentEnabled by rememberUpdatedState(enabled)
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val interactionSource = remember { MutableInteractionSource() }
+    var pressed by remember { mutableStateOf(false) }
+    var pressInteraction by remember { mutableStateOf<PressInteraction.Press?>(null) }
+
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .indication(interactionSource, ripple(bounded = false))
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = { offset ->
+                        if (!currentEnabled) return@detectTapGestures
+                        pressed = true
+                        val press = PressInteraction.Press(offset)
+                        pressInteraction = press
+                        scope.launch { interactionSource.emit(press) }
+                        val job = scope.launch {
+                            delay(LONG_PRESS_DELAY_MS)
+                            if (pressed && currentEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                while (pressed && currentEnabled) {
+                                    currentOnStep()
+                                    delay(REPEAT_INTERVAL_MS)
+                                }
+                            }
+                        }
+                        try {
+                            awaitRelease()
+                        } finally {
+                            pressed = false
+                            job.cancel()
+                            pressInteraction?.let { interaction ->
+                                scope.launch {
+                                    interactionSource.emit(PressInteraction.Release(interaction))
+                                }
+                            }
+                            pressInteraction = null
+                        }
+                    },
+                    onTap = {
+                        if (currentEnabled) currentOnStep()
+                    },
+                    onLongPress = { /* repeat handled in onPress; presence suppresses tap */ },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            },
+        )
+    }
+}
+
+private const val LONG_PRESS_DELAY_MS = 380L
+private const val REPEAT_INTERVAL_MS = 90L
+
 private fun PackageStepper(
     packages: Int,
     min: Int,
@@ -2930,30 +3015,24 @@ private fun PackageStepper(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        IconButton(
-            onClick = { if (packages > min) onChange(packages - 1) },
+        RepeatStepperButton(
+            icon = Icons.Outlined.Remove,
+            contentDescription = stringResource(R.string.cd_session_decrease),
             enabled = enabled && packages > min,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Remove,
-                contentDescription = stringResource(R.string.cd_session_decrease),
-            )
-        }
+            onStep = { if (packages > min) onChange(packages - 1) },
+        )
         Text(
             text = packages.toString(),
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier.width(28.dp),
         )
-        IconButton(
-            onClick = { onChange(packages + 1) },
+        RepeatStepperButton(
+            icon = Icons.Outlined.Add,
+            contentDescription = stringResource(R.string.cd_session_increase),
             enabled = enabled,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Add,
-                contentDescription = stringResource(R.string.cd_session_increase),
-            )
-        }
+            onStep = { onChange(packages + 1) },
+        )
     }
 }
 
