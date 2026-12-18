@@ -14,12 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.DateRangePicker
-import androidx.compose.material3.DateRangePickerDialog
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -257,7 +258,7 @@ fun CustomerDeliveryHistoryScreen(
                 it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
             },
         )
-        DateRangePickerDialog(
+        AlertDialog(
             onDismissRequest = { showRangePicker = false },
             confirmButton = {
                 Button(
@@ -283,9 +284,10 @@ fun CustomerDeliveryHistoryScreen(
                     Text(stringResource(R.string.customer_cancel))
                 }
             },
-        ) {
-            DateRangePicker(state = rangeState)
-        }
+            text = {
+                DateRangePicker(state = rangeState)
+            },
+        )
     }
 }
 
