@@ -248,6 +248,8 @@ fun SessionsRoute(
                 SessionDetailScreen(
                     session = session,
                     incomings = detail.incomings,
+                    topCustomers = detail.topCustomers,
+                    onOpenCustomer = onOpenCustomer,
                     customers = detail.customers,
                     canEdit = !session.finalized,
                     isSuperAdmin = isSuperAdmin,
@@ -510,6 +512,8 @@ private fun SessionCard(
 private fun SessionDetailScreen(
     session: SessionEntity,
     incomings: List<IncomingSummary>,
+    topCustomers: List<SessionCustomerRank> = emptyList(),
+    onOpenCustomer: (String) -> Unit = {},
     customers: List<CustomerEntity>,
     canEdit: Boolean,
     isSuperAdmin: Boolean,
@@ -532,6 +536,9 @@ private fun SessionDetailScreen(
 
     val total = incomings.sumOf { it.totalPackages }
     val delivered = incomings.sumOf { it.deliveredPackages }
+    val returned = incomings.sumOf { it.returnedPackages }
+    val rescheduled = incomings.sumOf { it.rescheduledPackages }
+    val pending = incomings.sumOf { it.pendingPackages }
     val progress = if (total > 0) {
         (delivered.toFloat() / total.toFloat()).coerceIn(0f, 1f)
     } else {
