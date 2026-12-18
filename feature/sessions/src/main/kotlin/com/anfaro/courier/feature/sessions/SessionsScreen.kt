@@ -467,8 +467,17 @@ private fun SessionCard(
     onClick: () -> Unit,
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    val total = session.totalPackages.toIntOrNull() ?: 0
-    val delivered = session.deliveredPackages.toIntOrNull() ?: 0
+    val storedTotal = session.totalPackages.toIntOrNull() ?: 0
+    val storedDelivered = session.deliveredPackages.toIntOrNull() ?: 0
+    // Live delivery-derived counts win over the stored counter, which can
+    // drift when deliveries change without a following recalc.
+    val effectiveCounts = counts?.takeIf { it.total > 0 }
+        ?: SessionStatusCounts(
+            delivered = storedDelivered,
+            pending = (storedTotal - storedDelivered).coerceAtLeast(0),
+        )
+    val total = effectiveCounts.total
+    val delivered = effectiveCounts.delivered
     val progress = if (total > 0) {
         (delivered.toFloat() / total.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -510,11 +519,6 @@ private fun SessionCard(
                     StatusPill(text = stringResource(R.string.session_finalized_badge))
                 }
             }
-            val effectiveCounts = counts?.takeIf { it.total > 0 }
-                ?: SessionStatusCounts(
-                    delivered = delivered,
-                    pending = (total - delivered).coerceAtLeast(0),
-                )
             StatusStackedBar(
                 segments = effectiveCounts.barSegments(),
                 height = 10.dp,
@@ -563,8 +567,8 @@ private fun SessionDetailScreen(
     var message by remember { mutableStateOf<String?>(null) }
     val genericError = stringResource(R.string.session_error_generic)
 
-    val total = session.totalPackages.toIntOrNull() ?: 0
-    val delivered = session.deliveredPackages.toIntOrNull() ?: 0
+    val total = incomings.sumOf { it.totalPackages }
+    val delivered = incomings.sumOf { it.deliveredPackages }
     val progress = if (total > 0) {
         (delivered.toFloat() / total.toFloat()).coerceIn(0f, 1f)
     } else {

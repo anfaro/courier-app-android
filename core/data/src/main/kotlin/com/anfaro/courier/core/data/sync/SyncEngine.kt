@@ -76,6 +76,7 @@ class SyncEngine @Inject constructor(
         val pushed = pushOutbox(initialSession)
         val activeSession = sessionStore.session.value ?: initialSession
         val pulled = pullAll(activeSession, fullPull)
+        recalcAllSessionTotalsLocally()
         syncStateDao.put(
             SyncStateEntity(KEY_LAST_SYNC_AT, System.currentTimeMillis().toString()),
         )
@@ -374,6 +375,33 @@ class SyncEngine @Inject constructor(
             )
         }
         return processed
+    }
+
+    /**
+     * Recomputes every session's stored totals from local delivery rows.
+     * Heals drift caused by delivery upserts/deletes applied without a
+     * following session change (e.g. cascade deletes, interrupted syncs).
+     * Local-only: totals are server-derived and re-synced via pull.
+     */
+    private suspend fun recalcAllSessionTotalsLocally() {
+        val sessions = runCatching { sessionDao.observeAll().first() }.getOrDefault(emptyList())
+        for (session in sessions) {
+            val deliveries = sessionDao.deliveriesForSession(session.id)
+            val total = deliveries.sumOf { it.packages.toIntOrNull() ?: 0 }
+            val delivered = deliveries
+                .filter { it.status == "delivered" }
+                .sumOf { it.packages.toIntOrNull() ?: 0 }
+            if (session.totalPackages != total.toString() ||
+                session.deliveredPackages != delivered.toString()
+            ) {
+                sessionDao.upsert(
+                    session.copy(
+                        totalPackages = total.toString(),
+                        deliveredPackages = delivered.toString(),
+                    ),
+                )
+            }
+        }
     }
 
     private suspend fun pullAll(initialSession: Session, fullPull: Boolean): PullOutcome {
