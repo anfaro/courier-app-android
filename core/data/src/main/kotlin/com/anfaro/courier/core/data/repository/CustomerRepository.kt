@@ -96,6 +96,9 @@ class CustomerRepository @Inject constructor(
     }
 
     suspend fun delete(id: String): Result<Unit> {
+        if (PlaceholderCustomer.isPlaceholder(id)) {
+            return Result.failure(IllegalStateException("Placeholder customer cannot be deleted"))
+        }
         return try {
             val existing = customerDao.getById(id)
             val visitIds = visitDao.getForCustomer(id).map { it.id }

@@ -1,5 +1,6 @@
 package com.anfaro.courier.core.data
 
+import com.anfaro.courier.core.data.repository.PlaceholderCustomer
 import com.anfaro.courier.core.data.repository.SessionRepository
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -36,6 +37,23 @@ class SessionDeliveryGuardTest {
         assertTrue(SessionRepository.canModifyDelivery("pending", "delivered", "2", "2"))
         assertTrue(SessionRepository.canModifyDelivery("pending", "returned", "2", "2"))
         assertTrue(SessionRepository.canModifyDelivery("rescheduled", "delivered", "1", "2"))
+    }
+
+    @Test
+    fun assignmentCountsMustBeWithinPlaceholder() {
+        assertTrue(SessionRepository.isValidAssignment(1, 60))
+        assertTrue(SessionRepository.isValidAssignment(2, 60))
+        assertTrue(SessionRepository.isValidAssignment(60, 60))
+        assertFalse(SessionRepository.isValidAssignment(0, 60))
+        assertFalse(SessionRepository.isValidAssignment(61, 60))
+        assertFalse(SessionRepository.isValidAssignment(1, 0))
+    }
+
+    @Test
+    fun placeholderIdIsSevenChars() {
+        assertTrue(PlaceholderCustomer.ID.length == 7)
+        assertTrue(PlaceholderCustomer.isPlaceholder(PlaceholderCustomer.ID))
+        assertFalse(PlaceholderCustomer.isPlaceholder("ABC1234"))
     }
 
     @Test

@@ -22,6 +22,7 @@ data class PackageAssignment(
 @Singleton
 class SessionRepository @Inject constructor(
     private val sessionDao: SessionDao,
+    private val customerDao: com.anfaro.courier.core.database.dao.CustomerDao,
     private val outboxDao: OutboxDao,
     private val outboxWriter: OutboxWriter,
     private val sessionStore: SessionStore,
@@ -170,16 +171,40 @@ class SessionRepository @Inject constructor(
         }
     }
 
+    /** Creates the singleton placeholder customer locally + in the outbox, once. */
+    suspend fun ensurePlaceholderCustomer(): Result<Unit> {
+        if (customerDao.getById(PlaceholderCustomer.ID) != null) {
+            return Result.success(Unit)
+        }
+        return try {
+            val entity = PlaceholderCustomer.entity(System.currentTimeMillis())
+            customerDao.upsert(entity)
+            outboxWriter.enqueueUpsert(
+                type = "customer.upsert",
+                entityId = entity.id,
+                payload = MutationPayloads.customer(entity, emptyList()),
+                baseVersion = null,
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun addIncoming(
         sessionId: String,
         timeMillis: Long,
         assignments: List<PackageAssignment>,
+        placeholderCount: Int = 0,
     ): Result<String> {
         if (timeMillis <= 0) {
             return Result.failure(IllegalArgumentException("Incoming time is required"))
         }
-        if (assignments.isEmpty()) {
-            return Result.failure(IllegalArgumentException("Add at least one customer"))
+        if (placeholderCount < 0) {
+            return Result.failure(IllegalArgumentException("Placeholder packages cannot be negative"))
+        }
+        if (assignments.isEmpty() && placeholderCount == 0) {
+            return Result.failure(IllegalArgumentException("Add at least one customer or placeholder packages"))
         }
         if (assignments.any { it.customerId.isBlank() || it.packages < 1 }) {
             return Result.failure(IllegalArgumentException("Packages must be at least 1"))
@@ -189,10 +214,16 @@ class SessionRepository @Inject constructor(
         if (!canEdit(session)) {
             return Result.failure(IllegalStateException("Session is finalized"))
         }
+        if (placeholderCount > 0) {
+            val ensured = ensurePlaceholderCustomer()
+            if (ensured.isFailure) {
+                return Result.failure(ensured.exceptionOrNull() ?: IllegalStateException("Placeholder customer unavailable"))
+            }
+        }
         return try {
             val now = System.currentTimeMillis()
             val incomingId = IdGenerator.newId()
-            val totalPackages = assignments.sumOf { it.packages }
+            val totalPackages = assignments.sumOf { it.packages } + placeholderCount
             val incoming = IncomingEntity(
                 id = incomingId,
                 sessionId = sessionId,
@@ -220,8 +251,22 @@ class SessionRepository @Inject constructor(
                     serverVersion = 0,
                 )
             }
-            sessionDao.upsertDeliveries(deliveries)
-            deliveries.forEach { delivery ->
+            val allDeliveries = if (placeholderCount > 0) {
+                deliveries + SessionDeliveryEntity(
+                    id = IdGenerator.newId(),
+                    sessionId = sessionId,
+                    incomingId = incomingId,
+                    customerId = PlaceholderCustomer.ID,
+                    packages = placeholderCount.toString(),
+                    status = STATUS_PENDING,
+                    createdAt = now,
+                    serverVersion = 0,
+                )
+            } else {
+                deliveries
+            }
+            sessionDao.upsertDeliveries(allDeliveries)
+            allDeliveries.forEach { delivery ->
                 outboxWriter.enqueueUpsert(
                     type = "session_delivery.upsert",
                     entityId = delivery.id,
@@ -447,6 +492,101 @@ class SessionRepository @Inject constructor(
         }
     }
 
+    /**
+     * Assign [count] packages from a placeholder delivery to a real customer
+     * with [targetStatus]. The placeholder row is decremented (or deleted
+     * when fully assigned) and a new delivery row is created for the
+     * customer — mirroring the split behavior, done client-side for offline use.
+     */
+    suspend fun assignFromPlaceholder(
+        placeholderDeliveryId: String,
+        customerId: String,
+        count: Int,
+        targetStatus: String,
+    ): Result<Unit> {
+        if (targetStatus !in ALLOWED_STATUSES) {
+            return Result.failure(IllegalArgumentException("Invalid delivery status"))
+        }
+        if (PlaceholderCustomer.isPlaceholder(customerId)) {
+            return Result.failure(IllegalArgumentException("Choose a real customer"))
+        }
+        val existing = sessionDao.getDeliveryById(placeholderDeliveryId)
+            ?: return Result.failure(IllegalStateException("Delivery not found"))
+        if (!PlaceholderCustomer.isPlaceholder(existing.customerId) || existing.status != STATUS_PENDING) {
+            return Result.failure(IllegalStateException("Delivery is not an assignable placeholder"))
+        }
+        val session = sessionDao.getById(existing.sessionId)
+            ?: return Result.failure(IllegalStateException("Session not found"))
+        if (!canEdit(session)) {
+            return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        val currentPackages = existing.packages.toIntOrNull() ?: 0
+        if (!isValidAssignment(count, currentPackages)) {
+            return Result.failure(IllegalArgumentException("Count must be between 1 and $currentPackages"))
+        }
+        customerDao.getById(customerId)
+            ?: return Result.failure(IllegalStateException("Customer not found"))
+        val incoming = sessionDao.getIncomingById(existing.incomingId)
+            ?: return Result.failure(IllegalStateException("Incoming not found"))
+        return try {
+            val now = System.currentTimeMillis()
+            if (count >= currentPackages) {
+                sessionDao.deleteDeliveryById(existing.id)
+                outboxDao.deletePendingForEntity(existing.id)
+                outboxWriter.enqueue(
+                    type = "session_delivery.delete",
+                    entityId = existing.id,
+                    payload = MutationPayloads.deleteById(existing.id),
+                    baseVersion = existing.serverVersion.takeIf { it > 0 },
+                )
+            } else {
+                val remainder = existing.copy(packages = (currentPackages - count).toString())
+                sessionDao.upsertDelivery(remainder)
+                outboxWriter.enqueueUpsert(
+                    type = "session_delivery.upsert",
+                    entityId = remainder.id,
+                    payload = MutationPayloads.sessionDelivery(remainder),
+                    baseVersion = existing.serverVersion.takeIf { it > 0 },
+                )
+            }
+            val assigned = SessionDeliveryEntity(
+                id = IdGenerator.newId(),
+                sessionId = existing.sessionId,
+                incomingId = existing.incomingId,
+                customerId = customerId,
+                packages = count.toString(),
+                status = targetStatus,
+                createdAt = now,
+                serverVersion = 0,
+            )
+            sessionDao.upsertDelivery(assigned)
+            outboxWriter.enqueueUpsert(
+                type = "session_delivery.upsert",
+                entityId = assigned.id,
+                payload = MutationPayloads.sessionDelivery(assigned),
+                baseVersion = null,
+            )
+            // The server decrements incoming packages on delivery delete but
+            // may not restore them on the compensating create; force a full
+            // incoming upsert with the correct total after the mutations.
+            val total = sessionDao.deliveriesForIncoming(incoming.id)
+                .sumOf { it.packages.toIntOrNull() ?: 0 }
+            val updatedIncoming = incoming.copy(packages = total.toString())
+            sessionDao.upsertIncoming(updatedIncoming)
+            outboxDao.deletePendingForEntity(incoming.id)
+            outboxWriter.enqueue(
+                type = "incoming.upsert",
+                entityId = incoming.id,
+                payload = MutationPayloads.incoming(updatedIncoming),
+                baseVersion = null,
+            )
+            recalcSessionTotals(existing.sessionId)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun deleteDelivery(id: String): Result<Unit> {
         val existing = sessionDao.getDeliveryById(id)
             ?: return Result.failure(IllegalStateException("Delivery not found"))
@@ -565,6 +705,9 @@ class SessionRepository @Inject constructor(
 
         fun isValidSplit(splitCount: Int, currentPackages: Int): Boolean =
             splitCount >= 1 && splitCount < currentPackages
+
+        fun isValidAssignment(count: Int, currentPackages: Int): Boolean =
+            count >= 1 && count <= currentPackages
         private val DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
     }
 }
