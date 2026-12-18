@@ -12,6 +12,7 @@ import com.anfaro.courier.core.network.model.ShareTokenResponse
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -54,6 +55,13 @@ class SyncApi @Inject constructor(
             bearerAuth(token)
             contentType(ContentType.Application.Json)
             setBody(PushRequest(mutations))
+            timeout {
+                // Server processes mutations sequentially; a full batch can
+                // legitimately take longer than the global 30s request cap.
+                requestTimeoutMillis = 90_000
+                socketTimeoutMillis = 90_000
+                connectTimeoutMillis = 15_000
+            }
         }
         return response.requireBody()
     }

@@ -325,7 +325,11 @@ fun SettingsScreen(
                     val syncError = syncState.error
                     if (!syncError.isNullOrBlank()) {
                         Text(
-                            text = syncError,
+                            text = if (syncError == com.anfaro.courier.core.data.repository.SyncRepository.SYNC_TIMEOUT_ERROR) {
+                                stringResource(R.string.settings_sync_timeout)
+                            } else {
+                                syncError
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                         )

@@ -30,11 +30,21 @@ class SyncRepository @Inject constructor(
     private val _state = MutableStateFlow(SyncUiState())
     val state: StateFlow<SyncUiState> = _state.asStateFlow()
 
+    companion object {
+        const val SYNC_TIMEOUT_ERROR = "SYNC_TIMEOUT"
+    }
+
     val pendingCount: Flow<Int> = outboxDao.observePendingCount()
     val issueCount: Flow<Int> = outboxDao.observeIssueCount()
     val issues: Flow<List<OutboxMutationEntity>> = outboxDao.observeIssues()
     val cursor: Flow<Long?> = syncStateDao.observe(SyncEngine.KEY_CURSOR).map { it?.toLongOrNull() }
     val lastSyncAt: Flow<Long?> = syncStateDao.observe(SyncEngine.KEY_LAST_SYNC_AT).map { it?.toLongOrNull() }
+
+    private fun isTimeoutError(e: Exception): Boolean {
+        val name = e.javaClass.simpleName.lowercase()
+        val message = e.message?.lowercase().orEmpty()
+        return "timeout" in name || "timeout" in message || "timed out" in message
+    }
 
     suspend fun sync(fullPull: Boolean = false): Result<SyncSummary> {
         if (_state.value.isSyncing) {

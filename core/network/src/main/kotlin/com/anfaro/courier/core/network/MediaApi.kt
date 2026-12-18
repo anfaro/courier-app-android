@@ -45,9 +45,9 @@ class MediaApi @Inject constructor(
         ) {
             bearerAuth(token)
             timeout {
-                requestTimeoutMillis = 120_000
-                connectTimeoutMillis = 30_000
-                socketTimeoutMillis = 120_000
+                requestTimeoutMillis = 45_000
+                connectTimeoutMillis = 15_000
+                socketTimeoutMillis = 45_000
             }
         }
         if (!response.status.isSuccess()) {
