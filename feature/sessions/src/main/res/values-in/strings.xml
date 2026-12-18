@@ -2,7 +2,8 @@
 <resources>
     <string name="session_add">Sesi baru</string>
     <string name="session_new_title">Sesi baru</string>
-    <string name="session_date_label">Tanggal (YYYY-MM-DD)</string>
+    <string name="session_date_label">Tanggal</string>
+    <string name="session_date_pick_required">Pilih tanggal terlebih dahulu</string>
     <string name="session_create">Buat</string>
     <string name="session_cancel">Batal</string>
     <string name="session_save">Simpan</string>
@@ -48,7 +49,8 @@
     <string name="incoming_new_title">Tambah paket masuk</string>
     <string name="incoming_empty_title">Belum ada paket masuk</string>
     <string name="incoming_empty_body">Tambah paket masuk beserta pelanggan yang menerima paket.</string>
-    <string name="incoming_time_label">Jam (HH:mm)</string>
+    <string name="incoming_time_label">Jam</string>
+    <string name="cd_incoming_pick_time">Pilih waktu</string>
     <string name="incoming_time_title">Jam paket masuk</string>
     <string name="incoming_delete">Hapus paket masuk</string>
     <string name="incoming_delete_title">Hapus paket masuk?</string>

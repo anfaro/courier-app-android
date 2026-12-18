@@ -2,7 +2,8 @@
 <resources>
     <string name="session_add">New session</string>
     <string name="session_new_title">New session</string>
-    <string name="session_date_label">Date (YYYY-MM-DD)</string>
+    <string name="session_date_label">Date</string>
+    <string name="session_date_pick_required">Please select a date</string>
     <string name="session_create">Create</string>
     <string name="session_cancel">Cancel</string>
     <string name="session_save">Save</string>
@@ -48,7 +49,8 @@
     <string name="incoming_new_title">Add incoming</string>
     <string name="incoming_empty_title">No incoming packages</string>
     <string name="incoming_empty_body">Add an incoming batch with the customers receiving packages.</string>
-    <string name="incoming_time_label">Time (HH:mm)</string>
+    <string name="incoming_time_label">Time</string>
+    <string name="cd_incoming_pick_time">Pick time</string>
     <string name="incoming_time_title">Incoming time</string>
     <string name="incoming_delete">Delete incoming</string>
     <string name="incoming_delete_title">Delete incoming?</string>

@@ -36,11 +36,15 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -51,6 +55,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -84,9 +92,11 @@ import com.anfaro.courier.core.designsystem.theme.SuccessGreen
 import com.anfaro.courier.core.designsystem.theme.WarningAmber
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 import java.time.Instant
+import android.text.format.DateFormat
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -1611,6 +1621,7 @@ private fun deliveryStatusText(status: String): String = stringResource(
     },
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SessionDateDialog(
     title: String,
@@ -1619,46 +1630,40 @@ private fun SessionDateDialog(
     onDismiss: () -> Unit,
     onConfirm: (String, (Result<Unit>) -> Unit) -> Unit,
 ) {
-    var dateText by rememberSaveable(initialDate) { mutableStateOf(initialDate) }
+    val initial = remember(initialDate) {
+        runCatching { LocalDate.parse(initialDate.trim()) }.getOrDefault(LocalDate.now())
+    }
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+    )
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val genericError = stringResource(R.string.session_error_generic)
+    val pickDateRequired = stringResource(R.string.session_date_pick_required)
 
-    AlertDialog(
+    DatePickerDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = dateText,
-                    onValueChange = { dateText = it; error = null },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.session_date_label)) },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
-                )
-                val currentError = error
-                if (!currentError.isNullOrBlank()) {
-                    Text(
-                        text = currentError,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        },
         confirmButton = {
             Button(
                 onClick = {
                     if (saving) return@Button
+                    val millis = datePickerState.selectedDateMillis
+                    if (millis == null) {
+                        error = pickDateRequired
+                        return@Button
+                    }
+                    val date = Instant.ofEpochMilli(millis)
+                        .atZone(ZoneOffset.UTC)
+                        .toLocalDate()
+                        .toString()
                     saving = true
                     error = null
-                    onConfirm(dateText) { result ->
+                    onConfirm(date) { result ->
                         saving = false
                         result.onFailure { error = it.message ?: genericError }
                     }
                 },
-                enabled = !saving,
+                enabled = !saving && datePickerState.selectedDateMillis != null,
             ) {
                 if (saving) {
                     CircularProgressIndicator(
@@ -1675,6 +1680,86 @@ private fun SessionDateDialog(
                 Text(stringResource(R.string.session_cancel))
             }
         },
+    ) {
+        Column {
+            DatePicker(
+                state = datePickerState,
+                title = { Text(text = title) },
+            )
+            val currentError = error
+            if (!currentError.isNullOrBlank()) {
+                Text(
+                    text = currentError,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SessionTimePickerDialog(
+    initialTime: LocalTime,
+    title: String,
+    confirmLabel: String,
+    busy: Boolean = false,
+    error: String? = null,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalTime) -> Unit,
+) {
+    val context = LocalContext.current
+    val timePickerState = rememberTimePickerState(
+        initialHour = initialTime.hour,
+        initialMinute = initialTime.minute,
+        is24Hour = DateFormat.is24HourFormat(context),
+    )
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(title) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TimePicker(state = timePickerState)
+                if (!error.isNullOrBlank()) {
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (!busy) {
+                        onConfirm(LocalTime.of(timePickerState.hour, timePickerState.minute))
+                    }
+                },
+                enabled = !busy,
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Text(confirmLabel)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) {
+                Text(stringResource(R.string.session_cancel))
+            }
+        },
     )
 }
 
@@ -1685,71 +1770,29 @@ private fun TimeEditDialog(
     onDismiss: () -> Unit,
     onConfirm: (String, (Result<Unit>) -> Unit) -> Unit,
 ) {
-    var timeText by rememberSaveable(initialTime) { mutableStateOf(initialTime) }
+    val initial = remember(initialTime) {
+        runCatching { LocalTime.parse(initialTime.trim(), TIME_FORMATTER) }
+            .getOrDefault(LocalTime.now())
+    }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val genericError = stringResource(R.string.session_error_generic)
-    val invalidTime = stringResource(R.string.incoming_time_invalid)
 
-    AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = timeText,
-                    onValueChange = { timeText = it; error = null },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.incoming_time_label)) },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
-                )
-                val currentError = error
-                if (!currentError.isNullOrBlank()) {
-                    Text(
-                        text = currentError,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (saving) return@Button
-                    if (runCatching {
-                            LocalTime.parse(timeText.trim(), TIME_FORMATTER)
-                        }.isFailure
-                    ) {
-                        error = invalidTime
-                        return@Button
-                    }
-                    saving = true
-                    error = null
-                    onConfirm(timeText.trim()) { result ->
-                        saving = false
-                        result.onFailure { error = it.message ?: genericError }
-                    }
-                },
-                enabled = !saving,
-            ) {
-                if (saving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                    )
-                } else {
-                    Text(stringResource(R.string.session_save))
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) {
-                Text(stringResource(R.string.session_cancel))
-            }
-        },
-    )
+    SessionTimePickerDialog(
+        initialTime = initial,
+        title = title,
+        confirmLabel = stringResource(R.string.session_save),
+        busy = saving,
+        error = error,
+        onDismiss = onDismiss,
+    ) { picked ->
+        saving = true
+        error = null
+        onConfirm(picked.format(TIME_FORMATTER)) { result ->
+            saving = false
+            result.onFailure { error = it.message ?: genericError }
+        }
+    }
 }
 
 @Composable
@@ -1764,6 +1807,7 @@ private fun AddIncomingDialog(
     }
     var assignments by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var saving by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val genericError = stringResource(R.string.session_error_generic)
     val invalidTime = stringResource(R.string.incoming_time_invalid)
@@ -1805,13 +1849,22 @@ private fun AddIncomingDialog(
 
                 OutlinedTextField(
                     value = timeText,
-                    onValueChange = { timeText = it; error = null },
+                    onValueChange = {},
+                    readOnly = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp),
                     label = { Text(stringResource(R.string.incoming_time_label)) },
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
+                    trailingIcon = {
+                        IconButton(onClick = { showTimePicker = true }, enabled = !saving) {
+                            Icon(
+                                imageVector = Icons.Outlined.Schedule,
+                                contentDescription = stringResource(R.string.cd_incoming_pick_time),
+                            )
+                        }
+                    },
                 )
 
                 if (customers.isEmpty()) {
@@ -1898,6 +1951,20 @@ private fun AddIncomingDialog(
                     }
                 }
             }
+        }
+    }
+
+    if (showTimePicker) {
+        SessionTimePickerDialog(
+            initialTime = runCatching { LocalTime.parse(timeText.trim(), TIME_FORMATTER) }
+                .getOrDefault(LocalTime.now()),
+            title = stringResource(R.string.incoming_time_label),
+            confirmLabel = stringResource(R.string.session_ok),
+            onDismiss = { showTimePicker = false },
+        ) { picked ->
+            timeText = picked.format(TIME_FORMATTER)
+            error = null
+            showTimePicker = false
         }
     }
 }
