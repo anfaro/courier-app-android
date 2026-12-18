@@ -38,7 +38,7 @@ class SyncMappersTest {
             landmark = "Near mosque",
             serverVersion = 3,
         )
-        val partial = jsonObject(`{"id":"CUST001","name":"Ani Updated","version":4}`)
+        val partial = jsonObject("""{"id":"CUST001","name":"Ani Updated","version":4}""")
         val parsed = customerFromJson(partial)!!
         val merged = mergeCustomerPayload(existing, parsed, partial)
         assertEquals("Ani Updated", merged.name)
@@ -50,7 +50,7 @@ class SyncMappersTest {
         assertEquals("Near mosque", merged.landmark)
         assertEquals(4, merged.serverVersion)
 
-        val cleared = jsonObject(`{"id":"CUST001","name":"Ani","housePictures":[],"version":5}`)
+        val cleared = jsonObject("""{"id":"CUST001","name":"Ani","housePictures":[],"version":5}""")
         val mergedCleared = mergeCustomerPayload(existing, customerFromJson(cleared)!!, cleared)
         assertEquals("[]", mergedCleared.housePicturesJson)
         assertNull(mergedCleared.housePictureUrl)
