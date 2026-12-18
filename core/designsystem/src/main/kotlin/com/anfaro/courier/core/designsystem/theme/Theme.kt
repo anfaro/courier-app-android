@@ -1,16 +1,21 @@
 package com.anfaro.courier.core.designsystem.theme
 
+import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 
 /**
  * Material 3 Expressive typography: larger display/headline sizes with
@@ -159,9 +164,26 @@ fun CourierTheme(
     // dynamic color on API 31+, baseline brand scheme otherwise).
     val tokens = if (useDynamic) tokensFromColorScheme(colorScheme, dark) else baseTokens
 
+    // Keep system-bar icon appearance in sync with the RESOLVED app theme
+    // (enableEdgeToEdge's auto style follows the system setting instead,
+    // which makes dark icons sit on dark backgrounds when app != system).
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as? Activity)?.window
+        if (window != null && !view.isInEditMode) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !dark
+            controller.isAppearanceLightNavigationBars = !dark
+        }
+    }
+
     CompositionLocalProvider(
         LocalCourierThemeState provides themeState,
         LocalCourierTokens provides tokens,
+        // Default content color for the whole app: headings/text that don't
+        // set an explicit color (list titles, detail headers) otherwise
+        // inherit Compose's black default outside any Surface/Card.
+        LocalContentColor provides colorScheme.onBackground,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
