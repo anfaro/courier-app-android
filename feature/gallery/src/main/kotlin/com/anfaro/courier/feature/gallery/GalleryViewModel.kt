@@ -204,7 +204,8 @@ class GalleryViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val pending = housePhotoRepository.pendingStagedPhotos(customerId)
-            val draft = item?.photos.orEmpty() + pending.filter { it !in item.photos }
+            val existingPhotos = item?.photos.orEmpty()
+            val draft = existingPhotos + pending.filter { it !in existingPhotos }
             housePhotoRepository.cleanupOrphanedStaged(draft)
             localState.update { current ->
                 if (current.editingCustomerId == customerId) {
