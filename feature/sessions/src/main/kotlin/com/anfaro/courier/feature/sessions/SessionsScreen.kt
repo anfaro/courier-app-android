@@ -107,6 +107,9 @@ import com.anfaro.courier.core.database.entity.SessionEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.SectionHeader
+import com.anfaro.courier.core.designsystem.components.StatusBarSegment
+import com.anfaro.courier.core.designsystem.components.StatusLegendRow
+import com.anfaro.courier.core.designsystem.components.StatusStackedBar
 import com.anfaro.courier.core.designsystem.components.StatusPill
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 import java.time.Instant
@@ -159,8 +162,12 @@ fun SessionsRoute(
             val isSyncingSessions by viewModel.isSyncing.collectAsStateWithLifecycle()
             val periodFilter by viewModel.periodFilter.collectAsStateWithLifecycle()
             val cutoffRange by viewModel.cutoffRange.collectAsStateWithLifecycle()
+            val statusTotals by viewModel.statusTotals.collectAsStateWithLifecycle()
+            val statusBySession by viewModel.statusBySession.collectAsStateWithLifecycle()
             SessionsListScreen(
                 sessions = sessions,
+                statusTotals = statusTotals,
+                statusBySession = statusBySession,
                 onOpenSession = viewModel::openSession,
                 onAddSession = { showNewSessionDialog = true },
                 isRefreshing = isSyncingSessions,
@@ -279,6 +286,8 @@ private fun LoadingScreen() {
 @Composable
 private fun SessionsListScreen(
     sessions: List<SessionEntity>,
+    statusTotals: SessionStatusCounts = SessionStatusCounts(),
+    statusBySession: Map<String, SessionStatusCounts> = emptyMap(),
     onOpenSession: (String) -> Unit,
     onAddSession: () -> Unit,
     isRefreshing: Boolean = false,
@@ -348,6 +357,64 @@ private fun SessionsListScreen(
                     }
                 }
             }
+            if (statusTotals.total > 0) {
+                item {
+                    CourierCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.session_chart_title).uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = stringResource(R.string.session_delivery_packages, statusTotals.total),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            StatusStackedBar(
+                                segments = statusTotals.barSegments(),
+                                height = 14.dp,
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                StatusLegendRow(
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    label = stringResource(R.string.delivery_status_delivered),
+                                    count = statusTotals.delivered,
+                                    percent = (statusTotals.fraction(statusTotals.delivered) * 100).roundToInt(),
+                                )
+                                StatusLegendRow(
+                                    color = MaterialTheme.colorScheme.error,
+                                    label = stringResource(R.string.delivery_status_returned),
+                                    count = statusTotals.returned,
+                                    percent = (statusTotals.fraction(statusTotals.returned) * 100).roundToInt(),
+                                )
+                                StatusLegendRow(
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    label = stringResource(R.string.delivery_status_rescheduled),
+                                    count = statusTotals.rescheduled,
+                                    percent = (statusTotals.fraction(statusTotals.rescheduled) * 100).roundToInt(),
+                                )
+                                StatusLegendRow(
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    label = stringResource(R.string.delivery_status_pending),
+                                    count = statusTotals.pending,
+                                    percent = (statusTotals.fraction(statusTotals.pending) * 100).roundToInt(),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             if (sessions.isEmpty()) {
                 item {
                     CourierCard(modifier = Modifier.fillMaxWidth()) {
@@ -362,6 +429,7 @@ private fun SessionsListScreen(
                     SessionCard(
                         modifier = Modifier.animateItem().staggeredEnter(index),
                         session = session,
+                        counts = statusBySession[session.id],
                         onClick = { onOpenSession(session.id) },
                     )
                 }
@@ -385,9 +453,21 @@ private fun SessionsListScreen(
 }
 
 @Composable
+private fun SessionStatusCounts.barSegments(): List<StatusBarSegment> {
+    val scheme = MaterialTheme.colorScheme
+    return listOf(
+        StatusBarSegment(color = scheme.tertiary, fraction = fraction(delivered)),
+        StatusBarSegment(color = scheme.error, fraction = fraction(returned)),
+        StatusBarSegment(color = scheme.secondary, fraction = fraction(rescheduled)),
+        StatusBarSegment(color = scheme.surfaceVariant, fraction = fraction(pending)),
+    )
+}
+
+@Composable
 private fun SessionCard(
     modifier: Modifier = Modifier,
     session: SessionEntity,
+    counts: SessionStatusCounts? = null,
     onClick: () -> Unit,
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -434,9 +514,14 @@ private fun SessionCard(
                     StatusPill(text = stringResource(R.string.session_finalized_badge))
                 }
             }
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth(),
+            val effectiveCounts = counts?.takeIf { it.total > 0 }
+                ?: SessionStatusCounts(
+                    delivered = delivered,
+                    pending = (total - delivered).coerceAtLeast(0),
+                )
+            StatusStackedBar(
+                segments = effectiveCounts.barSegments(),
+                height = 10.dp,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -129,6 +129,9 @@ data class CustomerDetailUiState(
     val photos: List<String>,
     val totalPackages: Int = 0,
     val deliveredPackages: Int = 0,
+    val returnedPackages: Int = 0,
+    val rescheduledPackages: Int = 0,
+    val pendingPackages: Int = 0,
     val deliveredPercent: Int = 0,
     val sessionHistory: List<SessionHistoryItem> = emptyList(),
     val visits: List<CustomerVisitEntity> = emptyList(),
@@ -262,6 +265,13 @@ class CustomersViewModel @Inject constructor(
                         val deliveredPackages = deliveries
                             .filter { it.status == SessionRepository.STATUS_DELIVERED }
                             .sumOf { it.packages.toIntOrNull() ?: 0 }
+                        val returnedPackages = deliveries
+                            .filter { it.status == SessionRepository.STATUS_RETURNED }
+                            .sumOf { it.packages.toIntOrNull() ?: 0 }
+                        val rescheduledPackages = deliveries
+                            .filter { it.status == SessionRepository.STATUS_RESCHEDULED }
+                            .sumOf { it.packages.toIntOrNull() ?: 0 }
+                        val pendingPackages = (totalPackages - deliveredPackages - returnedPackages - rescheduledPackages).coerceAtLeast(0)
                         val percent = if (totalPackages > 0) {
                             (deliveredPackages * 100f / totalPackages).toInt()
                         } else {
@@ -286,6 +296,9 @@ class CustomersViewModel @Inject constructor(
                             photos = housePhotoUrls(customer),
                             totalPackages = totalPackages,
                             deliveredPackages = deliveredPackages,
+                            returnedPackages = returnedPackages,
+                            rescheduledPackages = rescheduledPackages,
+                            pendingPackages = pendingPackages,
                             deliveredPercent = percent,
                             sessionHistory = history,
                             visits = visits,

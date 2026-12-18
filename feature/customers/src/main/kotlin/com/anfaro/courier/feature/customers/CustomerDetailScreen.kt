@@ -58,6 +58,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.anfaro.courier.core.database.entity.CustomerVisitEntity
+import com.anfaro.courier.core.designsystem.components.StatusBarSegment
+import com.anfaro.courier.core.designsystem.components.StatusLegendRow
+import com.anfaro.courier.core.designsystem.components.StatusStackedBar
 import com.anfaro.courier.core.designsystem.components.CourierPageHeader
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
@@ -552,44 +555,33 @@ private fun DeliveryPerformanceCard(
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalCourierTokens.current
+    val scheme = MaterialTheme.colorScheme
     val percent = detail.deliveredPercent
-    val tier = when {
-        percent >= 85 -> Tier(
-            border = MaterialTheme.colorScheme.onTertiaryContainer,
-            bg = if (tokens.dark) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f) else MaterialTheme.colorScheme.tertiaryContainer,
-            circleBg = if (tokens.dark) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.tertiaryContainer,
-            text = if (tokens.dark) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
-            badge = MaterialTheme.colorScheme.tertiary,
-            labelRes = R.string.customer_tier_high,
-        )
-        percent >= 50 -> Tier(
-            border = MaterialTheme.colorScheme.onSecondaryContainer,
-            bg = if (tokens.dark) MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f) else MaterialTheme.colorScheme.secondaryContainer,
-            circleBg = if (tokens.dark) MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.primaryContainer,
-            text = if (tokens.dark) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-            badge = MaterialTheme.colorScheme.secondary,
-            labelRes = R.string.customer_tier_medium,
-        )
-        else -> Tier(
-            border = MaterialTheme.colorScheme.onErrorContainer,
-            bg = if (tokens.dark) MaterialTheme.colorScheme.error.copy(alpha = 0.25f) else MaterialTheme.colorScheme.errorContainer,
-            circleBg = if (tokens.dark) MaterialTheme.colorScheme.error.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-            text = if (tokens.dark) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onErrorContainer,
-            badge = MaterialTheme.colorScheme.error,
-            labelRes = R.string.customer_tier_low,
-        )
+    val total = detail.totalPackages
+    val tierColor = when {
+        percent >= 85 -> scheme.tertiary
+        percent >= 50 -> scheme.secondary
+        else -> scheme.error
     }
+    val tierLabelRes = when {
+        percent >= 85 -> R.string.customer_tier_high
+        percent >= 50 -> R.string.customer_tier_medium
+        else -> R.string.customer_tier_low
+    }
+    fun pct(count: Int): Int = if (total > 0) (count * 100f / total).toInt() else 0
+    fun fraction(count: Int): Float = if (total > 0) count.toFloat() / total.toFloat() else 0f
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(40.dp),
-        color = tier.bg,
+        color = scheme.surfaceContainerLow,
         contentColor = tokens.textPrimary,
-        border = BorderStroke(1.dp, tier.border),
+        border = BorderStroke(1.dp, scheme.outlineVariant),
         shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -608,63 +600,86 @@ private fun DeliveryPerformanceCard(
                     color = tokens.textSecondary,
                 )
             }
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(112.dp)
-                        .background(tier.circleBg, CircleShape)
-                        .borderTile(tier.border),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "$percent%",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Black,
-                        color = tier.text,
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .background(tier.badge, CircleShape),
-                    )
-                    Text(
-                        text = stringResource(tier.labelRes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = tier.text,
-                    )
-                }
                 Text(
-                    text = if (detail.totalPackages > 0) {
-                        "${detail.deliveredPackages} of ${detail.totalPackages} ${stringResource(R.string.customer_detail_packages_delivered)}"
-                    } else {
-                        stringResource(R.string.customer_detail_no_delivery_data)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.textSecondary,
+                    text = "$percent%",
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Black,
+                    color = tierColor,
                 )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .background(tierColor, CircleShape),
+                        )
+                        Text(
+                            text = stringResource(tierLabelRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = tierColor,
+                        )
+                    }
+                    Text(
+                        text = if (total > 0) {
+                            "${detail.deliveredPackages} of $total ${stringResource(R.string.customer_detail_packages_delivered)}"
+                        } else {
+                            stringResource(R.string.customer_detail_no_delivery_data)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textSecondary,
+                    )
+                }
+            }
+
+            if (total > 0) {
+                StatusStackedBar(
+                    segments = listOf(
+                        StatusBarSegment(scheme.tertiary, fraction(detail.deliveredPackages)),
+                        StatusBarSegment(scheme.error, fraction(detail.returnedPackages)),
+                        StatusBarSegment(scheme.secondary, fraction(detail.rescheduledPackages)),
+                        StatusBarSegment(scheme.surfaceVariant, fraction(detail.pendingPackages)),
+                    ),
+                    height = 14.dp,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StatusLegendRow(
+                        color = scheme.tertiary,
+                        label = stringResource(R.string.delivery_status_delivered),
+                        count = detail.deliveredPackages,
+                        percent = pct(detail.deliveredPackages),
+                    )
+                    StatusLegendRow(
+                        color = scheme.error,
+                        label = stringResource(R.string.delivery_status_returned),
+                        count = detail.returnedPackages,
+                        percent = pct(detail.returnedPackages),
+                    )
+                    StatusLegendRow(
+                        color = scheme.secondary,
+                        label = stringResource(R.string.delivery_status_rescheduled),
+                        count = detail.rescheduledPackages,
+                        percent = pct(detail.rescheduledPackages),
+                    )
+                    StatusLegendRow(
+                        color = scheme.surfaceVariant,
+                        label = stringResource(R.string.delivery_status_pending),
+                        count = detail.pendingPackages,
+                        percent = pct(detail.pendingPackages),
+                    )
+                }
             }
         }
     }
 }
-
-private data class Tier(
-    val border: Color,
-    val bg: Color,
-    val circleBg: Color,
-    val text: Color,
-    val badge: Color,
-    val labelRes: Int,
-)
 
 private fun Modifier.borderTile(color: Color): Modifier = border(4.dp, color, CircleShape)
 

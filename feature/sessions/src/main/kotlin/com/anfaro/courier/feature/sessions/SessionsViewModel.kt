@@ -50,6 +50,42 @@ data class SessionDetailUiState(
     val customers: List<CustomerEntity> = emptyList(),
 )
 
+data class SessionStatusCounts(
+    val delivered: Int = 0,
+    val returned: Int = 0,
+    val rescheduled: Int = 0,
+    val pending: Int = 0,
+) {
+    val total: Int get() = delivered + returned + rescheduled + pending
+
+    fun fraction(count: Int): Float =
+        if (total > 0) count.toFloat() / total.toFloat() else 0f
+
+    operator fun plus(other: SessionStatusCounts): SessionStatusCounts = SessionStatusCounts(
+        delivered = delivered + other.delivered,
+        returned = returned + other.returned,
+        rescheduled = rescheduled + other.rescheduled,
+        pending = pending + other.pending,
+    )
+}
+
+internal fun statusCountsOf(deliveries: List<SessionDeliveryEntity>): SessionStatusCounts {
+    var delivered = 0
+    var returned = 0
+    var rescheduled = 0
+    var pending = 0
+    for (delivery in deliveries) {
+        val packages = delivery.packages.toIntOrNull() ?: 0
+        when (delivery.status) {
+            SessionRepository.STATUS_DELIVERED -> delivered += packages
+            SessionRepository.STATUS_RETURNED -> returned += packages
+            SessionRepository.STATUS_RESCHEDULED -> rescheduled += packages
+            else -> pending += packages
+        }
+    }
+    return SessionStatusCounts(delivered, returned, rescheduled, pending)
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SessionsViewModel @Inject constructor(
@@ -79,6 +115,29 @@ class SessionsViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList(),
     )
+
+    val statusBySession: StateFlow<Map<String, SessionStatusCounts>> = combine(
+        sessions,
+        sessionRepository.observeAllDeliveries(),
+    ) { filteredSessions, deliveries ->
+        val ids = filteredSessions.map { it.id }.toSet()
+        deliveries
+            .filter { it.sessionId in ids }
+            .groupBy { it.sessionId }
+            .mapValues { (_, sessionDeliveries) -> statusCountsOf(sessionDeliveries) }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyMap(),
+    )
+
+    val statusTotals: StateFlow<SessionStatusCounts> = statusBySession
+        .map { bySession -> bySession.values.fold(SessionStatusCounts()) { acc, counts -> acc + counts } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = SessionStatusCounts(),
+        )
 
     fun setPeriodFilter(filter: SessionPeriodFilter) {
         periodFilter.value = filter

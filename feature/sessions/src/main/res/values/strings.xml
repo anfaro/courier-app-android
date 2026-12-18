@@ -13,6 +13,7 @@
     <string name="session_back">Back</string>
     <string name="session_edit_date_title">Edit session date</string>
     <string name="session_empty_title">No sessions yet</string>
+    <string name="session_chart_title">Packages by status</string>
     <string name="session_list_title">Sessions</string>
     <string name="session_filter_current">Current period</string>
     <string name="session_filter_all">All sessions</string>

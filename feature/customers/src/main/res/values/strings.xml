@@ -100,4 +100,8 @@
     <string name="customer_check_in_failed">Failed to check in</string>
     <string name="customer_check_out_failed">Failed to check out</string>
     <string name="cd_customer_visit_history">Visit history</string>
+    <string name="delivery_status_pending">Pending</string>
+    <string name="delivery_status_delivered">Delivered</string>
+    <string name="delivery_status_returned">Returned</string>
+    <string name="delivery_status_rescheduled">Rescheduled</string>
 </resources>

@@ -100,4 +100,8 @@
     <string name="customer_check_in_failed">Gagal check in</string>
     <string name="customer_check_out_failed">Gagal check out</string>
     <string name="cd_customer_visit_history">Riwayat kunjungan</string>
+    <string name="delivery_status_pending">Tertunda</string>
+    <string name="delivery_status_delivered">Terkirim</string>
+    <string name="delivery_status_returned">Dikembalikan</string>
+    <string name="delivery_status_rescheduled">Dijadwalkan ulang</string>
 </resources>

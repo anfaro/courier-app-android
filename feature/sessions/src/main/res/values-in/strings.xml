@@ -13,6 +13,7 @@
     <string name="session_back">Kembali</string>
     <string name="session_edit_date_title">Ubah tanggal sesi</string>
     <string name="session_empty_title">Belum ada sesi</string>
+    <string name="session_chart_title">Paket berdasarkan status</string>
     <string name="session_list_title">Sesi</string>
     <string name="session_filter_current">Periode ini</string>
     <string name="session_filter_all">Semua sesi</string>
