@@ -3,6 +3,8 @@ package com.anfaro.courier.core.data
 import com.anfaro.courier.core.data.sync.clusterFromJson
 import com.anfaro.courier.core.data.sync.customerClusterFromJson
 import com.anfaro.courier.core.data.sync.customerFromJson
+import com.anfaro.courier.core.data.sync.mergeCustomerPayload
+import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.data.sync.customerVisitFromJson
 import com.anfaro.courier.core.data.sync.incomingFromJson
 import com.anfaro.courier.core.data.sync.parseIsoMillis
@@ -21,6 +23,38 @@ import java.time.Instant
 
 class SyncMappersTest {
     private fun jsonObject(raw: String) = Json.parseToJsonElement(raw).jsonObject
+
+    @Test
+    fun `merge preserves absent fields from existing customer`() {
+        val existing = CustomerEntity(
+            id = "CUST001",
+            name = "Ani",
+            phoneNumber = "0812",
+            address = "Street 1",
+            latitude = "-6.2",
+            longitude = "106.8",
+            housePictureUrl = "https://img/1.jpg",
+            housePicturesJson = "[\"https://img/1.jpg\"]",
+            landmark = "Near mosque",
+            serverVersion = 3,
+        )
+        val partial = jsonObject(`{"id":"CUST001","name":"Ani Updated","version":4}`)
+        val parsed = customerFromJson(partial)!!
+        val merged = mergeCustomerPayload(existing, parsed, partial)
+        assertEquals("Ani Updated", merged.name)
+        assertEquals("0812", merged.phoneNumber)
+        assertEquals("Street 1", merged.address)
+        assertEquals("-6.2", merged.latitude)
+        assertEquals("https://img/1.jpg", merged.housePictureUrl)
+        assertEquals("[\"https://img/1.jpg\"]", merged.housePicturesJson)
+        assertEquals("Near mosque", merged.landmark)
+        assertEquals(4, merged.serverVersion)
+
+        val cleared = jsonObject(`{"id":"CUST001","name":"Ani","housePictures":[],"version":5}`)
+        val mergedCleared = mergeCustomerPayload(existing, customerFromJson(cleared)!!, cleared)
+        assertEquals("[]", mergedCleared.housePicturesJson)
+        assertNull(mergedCleared.housePictureUrl)
+    }
 
     @Test
     fun `parses customer with nested pictures and ISO timestamps`() {

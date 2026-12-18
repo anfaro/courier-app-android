@@ -65,6 +65,7 @@
     <string name="incoming_quick_add_save">Simpan &amp; pilih</string>
     <string name="incoming_assign_confirm">Tugaskan</string>
     <string name="incoming_quick_add_invalid">Nama dan alamat wajib diisi</string>
+    <string name="incoming_assign_all_warning">Ini menugaskan semua paket tersisa — placeholder akan dihapus.</string>
     <string name="incoming_assign_hint">Pilih pelanggan untuk paket ini</string>
     <string name="incoming_time_label">Jam</string>
     <string name="cd_incoming_pick_time">Pilih waktu</string>

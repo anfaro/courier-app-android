@@ -38,6 +38,20 @@ data class SyncSummary(
     val snapshotApplied: Boolean = false,
 )
 
+/**
+ * True when a newer PENDING upsert for the same entity supersedes a
+ * FAILED/CONFLICT item — the stale item should be dropped, not reset.
+ */
+internal fun isSupersededByPending(
+    item: OutboxMutationEntity,
+    pending: List<OutboxMutationEntity>,
+): Boolean = pending.any { other ->
+    other.id != item.id &&
+        other.entityId == item.entityId &&
+        other.type == item.type &&
+        other.createdAt >= item.createdAt
+}
+
 @Singleton
 class SyncEngine @Inject constructor(
     private val sessionStore: SessionStore,
@@ -54,6 +68,7 @@ class SyncEngine @Inject constructor(
     private val housePhotoRepository: HousePhotoRepository,
 ) {
     private val syncMutex = Mutex()
+    private val refreshMutex = Mutex()
 
     suspend fun sync(fullPull: Boolean = false): SyncSummary = syncMutex.withLock {
         val initialSession = sessionStore.session.value
@@ -192,7 +207,12 @@ class SyncEngine @Inject constructor(
     private suspend fun repairKnownIssues() {
         val now = System.currentTimeMillis()
         val issues = runCatching { outboxDao.observeIssues().first() }.getOrDefault(emptyList())
+        val pendingSnapshot = outboxDao.pending()
         for (item in issues) {
+            if (isSupersededByPending(item, pendingSnapshot)) {
+                outboxDao.deleteById(item.id)
+                continue
+            }
             val repaired = repairIssueItem(item, now) ?: continue
             outboxDao.upsert(repaired)
         }
@@ -287,7 +307,21 @@ class SyncEngine @Inject constructor(
                 outboxDao.deleteById(item.id)
                 continue
             }
-            val result = housePhotoRepository.processPhotoUpload(customerId, fileName)
+            val session = sessionStore.session.value
+            if (session == null) return processed
+            val uploadResult = runCatching {
+                runAuthorized(session) { active ->
+                    housePhotoRepository.uploadStagedFile(fileName, active.token, active.baseUrl)
+                        .getOrThrow()
+                }
+            }
+            val result = uploadResult.fold(
+                onSuccess = { url ->
+                    housePhotoRepository.appendUploadedPhoto(customerId, url)
+                        .map { url }
+                },
+                onFailure = { Result.failure(it) },
+            )
             result.fold(
                 onSuccess = {
                     housePhotoRepository.deleteStagedFile(fileName)
@@ -385,7 +419,11 @@ class SyncEngine @Inject constructor(
             return
         }
         when (entity) {
-            "customer" -> customerFromJson(data)?.let { customerDao.upsert(it) }
+            /"customer" -> customerFromJson(data)?.let { parsed ->
+                val existing = customerDao.getById(parsed.id)
+                val merged = existing?.let { mergeCustomerPayload(it, parsed, data) } ?: parsed
+                customerDao.upsert(merged)
+            }
             "cluster" -> clusterFromJson(data)?.let { clusterDao.upsert(it) }
             "customer_cluster" -> customerClusterFromJson(data, fallbackId)?.let {
                 clusterDao.upsertLinks(listOf(it))
@@ -545,36 +583,50 @@ class SyncEngine @Inject constructor(
     }
 
     private suspend fun <T> runAuthorized(session: Session, call: suspend (Session) -> T): T {
+        val current = sessionStore.session.value ?: session
         return try {
-            call(session)
+            call(current)
         } catch (e: ApiException) {
             if (e.statusCode != 401) throw e
-            val refreshed = try {
-                syncApi.refresh(token = session.token, baseUrl = session.baseUrl)
-            } catch (refreshError: ApiException) {
-                if (refreshError.statusCode == 401 || refreshError.statusCode == 403) {
-                    sessionStore.clear()
+            val refreshedSession = refreshMutex.withLock {
+                val latest = sessionStore.session.value ?: current
+                if (latest.token != current.token) {
+                    // Another caller already refreshed; reuse that session.
+                    latest
+                } else {
+                    val refreshed = try {
+                        syncApi.refresh(token = latest.token, baseUrl = latest.baseUrl)
+                    } catch (refreshError: ApiException) {
+                        if ((refreshError.statusCode == 401 || refreshError.statusCode == 403) &&
+                            sessionStore.session.value?.token == latest.token
+                        ) {
+                            sessionStore.clear()
+                        }
+                        throw e
+                    }
+                    val mergedUser = latest.user.copy(
+                        name = refreshed.user.name.ifBlank { latest.user.name },
+                        email = refreshed.user.email.ifBlank { latest.user.email },
+                        role = refreshed.user.role.ifBlank { latest.user.role },
+                        rate = refreshed.user.rate ?: latest.user.rate,
+                        targetSystem = refreshed.user.targetSystem ?: latest.user.targetSystem,
+                        getGeocode = refreshed.user.getGeocode ?: latest.user.getGeocode,
+                    )
+                    val newSession = latest.copy(
+                        token = refreshed.token,
+                        user = mergedUser,
+                        expiresAt = refreshed.expiresAt ?: latest.expiresAt,
+                    )
+                    sessionStore.save(newSession)
+                    newSession
                 }
-                throw e
             }
-            val mergedUser = session.user.copy(
-                name = refreshed.user.name.ifBlank { session.user.name },
-                email = refreshed.user.email.ifBlank { session.user.email },
-                role = refreshed.user.role.ifBlank { session.user.role },
-                rate = refreshed.user.rate ?: session.user.rate,
-                targetSystem = refreshed.user.targetSystem ?: session.user.targetSystem,
-                getGeocode = refreshed.user.getGeocode ?: session.user.getGeocode,
-            )
-            val newSession = session.copy(
-                token = refreshed.token,
-                user = mergedUser,
-                expiresAt = refreshed.expiresAt ?: session.expiresAt,
-            )
-            sessionStore.save(newSession)
             try {
-                call(newSession)
+                call(refreshedSession)
             } catch (retryError: ApiException) {
-                if (retryError.statusCode == 401) {
+                if (retryError.statusCode == 401 &&
+                    sessionStore.session.value?.token == refreshedSession.token
+                ) {
                     sessionStore.clear()
                 }
                 throw retryError

@@ -1917,6 +1917,14 @@ private fun AssignPlaceholderDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (count >= remaining) {
+                            Text(
+                                text = stringResource(R.string.incoming_assign_all_warning),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
                     PackageStepper(
                         packages = count,

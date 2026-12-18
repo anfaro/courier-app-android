@@ -63,6 +63,43 @@ fun customerFromJson(obj: JsonObject): CustomerEntity? {
     )
 }
 
+/**
+ * Merges a freshly parsed customer payload onto the existing Room row.
+ * Fields ABSENT from [obj] keep their existing values instead of being
+ * defaulted away — partial payloads (geo side-effects, stale snapshots)
+ * must never clobber photos/name/address/coords.
+ */
+fun mergeCustomerPayload(
+    existing: CustomerEntity,
+    parsed: CustomerEntity,
+    obj: JsonObject,
+): CustomerEntity {
+    fun has(key: String) = obj.containsKey(key)
+    val hasPhotos = has("housePictures") || has("housePictureUrl")
+    return existing.copy(
+        name = parsed.name,
+        phoneNumber = if (has("phoneNumber")) parsed.phoneNumber else existing.phoneNumber,
+        address = if (has("address")) parsed.address else existing.address,
+        latitude = if (has("latitude")) parsed.latitude else existing.latitude,
+        longitude = if (has("longitude")) parsed.longitude else existing.longitude,
+        housePictureUrl = when {
+            has("housePictureUrl") -> parsed.housePictureUrl
+            hasPhotos -> null
+            else -> existing.housePictureUrl
+        },
+        housePicturesJson = if (has("housePictures")) parsed.housePicturesJson else existing.housePicturesJson,
+        validHousePictureUrl = if (has("validHousePictureUrl")) parsed.validHousePictureUrl else existing.validHousePictureUrl,
+        landmark = if (has("landmark")) parsed.landmark else existing.landmark,
+        accessInfo = if (has("accessInfo")) parsed.accessInfo else existing.accessInfo,
+        notes = if (has("notes")) parsed.notes else existing.notes,
+        shareToken = if (has("shareToken")) parsed.shareToken else existing.shareToken,
+        shareTokenExpiresAt = if (has("shareTokenExpiresAt")) parsed.shareTokenExpiresAt else existing.shareTokenExpiresAt,
+        createdAt = if (has("createdAt")) parsed.createdAt ?: existing.createdAt else existing.createdAt,
+        updatedAt = if (has("updatedAt")) parsed.updatedAt ?: existing.updatedAt else existing.updatedAt,
+        serverVersion = if (has("version")) parsed.serverVersion else existing.serverVersion,
+    )
+}
+
 fun clusterFromJson(obj: JsonObject): ClusterEntity? {
     val id = obj.stringOrNull("id") ?: return null
     val name = obj.stringOrNull("name") ?: return null

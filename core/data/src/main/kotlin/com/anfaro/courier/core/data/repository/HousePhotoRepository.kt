@@ -184,19 +184,20 @@ class HousePhotoRepository @Inject constructor(
         return persistPhotos(existing, photos)
     }
 
-    /**
-     * Sync-engine entry point: uploads one staged file and appends its URL
-     * to the customer. On success the caller deletes the staged file.
-     */
-    suspend fun processPhotoUpload(customerId: String, fileName: String): Result<String> {
+    /** Uploads one staged file with an explicit (refreshed) token. */
+    suspend fun uploadStagedFile(
+        fileName: String,
+        token: String,
+        baseUrl: String?,
+    ): Result<String> {
         val bytes = withContext(Dispatchers.IO) {
             StagedPhotos.fileFor(context, fileName).readBytes()
         }
-        val urlResult = uploadPhoto(bytes, fileName, "image/jpeg")
-        val url = urlResult.getOrNull()
-            ?: return Result.failure(urlResult.exceptionOrNull() ?: IllegalStateException("Upload failed"))
-        val appendResult = appendUploadedPhoto(customerId, url)
-        return appendResult.map { url }
+        return try {
+            Result.success(mediaApi.uploadHousePhoto(token, bytes, fileName, "image/jpeg", baseUrl))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     companion object {

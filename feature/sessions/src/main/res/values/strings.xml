@@ -65,6 +65,7 @@
     <string name="incoming_quick_add_save">Save &amp; select</string>
     <string name="incoming_assign_confirm">Assign</string>
     <string name="incoming_quick_add_invalid">Name and address are required</string>
+    <string name="incoming_assign_all_warning">This assigns all remaining packages — the placeholder will be removed.</string>
     <string name="incoming_assign_hint">Choose a customer for these packages</string>
     <string name="incoming_time_label">Time</string>
     <string name="cd_incoming_pick_time">Pick time</string>
