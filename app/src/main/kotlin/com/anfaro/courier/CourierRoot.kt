@@ -344,6 +344,10 @@ private fun MainScaffold(
                             }
                         }
                         MainTab.Deliveries -> SessionsRoute(
+                            onOpenCustomer = { customerId ->
+                                pendingOpenCustomerId = customerId
+                                selectedTab = MainTab.Customers
+                            },
                             onOpenMap = { customerIds ->
                                 pendingMapCustomerIds = customerIds
                                 selectedTab = MainTab.Map

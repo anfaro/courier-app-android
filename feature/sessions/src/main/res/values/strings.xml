@@ -28,6 +28,9 @@
     <string name="session_unfinalize_body">This reopens the session for editing.</string>
     <string name="session_delete_title">Delete session?</string>
     <string name="session_delete_body">This removes the session, its incomings, and deliveries from this device and syncs when online.</string>
+    <string name="session_top_customers">Top customers</string>
+    <string name="session_customers_count">%1$d customers</string>
+    <string name="session_packages_word">packages</string>
     <string name="session_summary">%1$d packages · %2$d delivered</string>
     <string name="session_progress_percent">%1$d%%</string>
     <string name="session_not_found">Session not found</string>

@@ -635,28 +635,162 @@ private fun SessionDetailScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
                                 Text(
-                                    text = stringResource(R.string.session_summary, total, delivered),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    text = "$percent%",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontWeight = FontWeight.Black,
+                                    color = when {
+                                        percent >= 80 -> MaterialTheme.colorScheme.tertiary
+                                        percent >= 50 -> MaterialTheme.colorScheme.secondary
+                                        else -> MaterialTheme.colorScheme.error
+                                    },
                                 )
-                                Text(
-                                    text = stringResource(R.string.session_progress_percent, percent),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.session_summary, total, delivered),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.incoming_delivery_count,
+                                            incomings.sumOf { it.deliveryCount },
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            if (total > 0) {
+                                val scheme = MaterialTheme.colorScheme
+                                StatusStackedBar(
+                                    segments = SessionStatusCounts(
+                                        delivered = delivered,
+                                        returned = returned,
+                                        rescheduled = rescheduled,
+                                        pending = pending,
+                                    ).barSegments(),
+                                    height = 14.dp,
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    StatusLegendRow(
+                                        color = scheme.tertiary,
+                                        label = stringResource(R.string.delivery_status_delivered),
+                                        count = delivered,
+                                        percent = (progress * 100).roundToInt(),
+                                    )
+                                    StatusLegendRow(
+                                        color = scheme.error,
+                                        label = stringResource(R.string.delivery_status_returned),
+                                        count = returned,
+                                        percent = if (total > 0) (returned * 100f / total).roundToInt() else 0,
+                                    )
+                                    StatusLegendRow(
+                                        color = scheme.secondary,
+                                        label = stringResource(R.string.delivery_status_rescheduled),
+                                        count = rescheduled,
+                                        percent = if (total > 0) (rescheduled * 100f / total).roundToInt() else 0,
+                                    )
+                                    StatusLegendRow(
+                                        color = scheme.surfaceVariant,
+                                        label = stringResource(R.string.delivery_status_pending),
+                                        count = pending,
+                                        percent = if (total > 0) (pending * 100f / total).roundToInt() else 0,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (topCustomers.isNotEmpty()) {
+                    item {
+                        CourierCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.session_top_customers).uppercase(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.session_customers_count, topCustomers.size),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                topCustomers.forEachIndexed { index, rank ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onOpenCustomer(rank.customerId) }
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Text(
+                                            text = "#${index + 1}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Black,
+                                            color = when (index) {
+                                                0 -> MaterialTheme.colorScheme.tertiary
+                                                1 -> MaterialTheme.colorScheme.secondary
+                                                2 -> MaterialTheme.colorScheme.error
+                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.width(28.dp),
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                                        ) {
+                                            Text(
+                                                text = rank.customerName,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = "${rank.delivered}/${rank.total} ${stringResource(R.string.delivery_status_delivered)}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Text(
+                                                text = rank.total.toString(),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Black,
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.session_packages_word),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -836,11 +970,6 @@ private fun IncomingCard(
     summary: IncomingSummary,
     onClick: () -> Unit,
 ) {
-    val progress = if (summary.totalPackages > 0) {
-        (summary.deliveredPackages.toFloat() / summary.totalPackages.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
     CourierCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -886,9 +1015,14 @@ private fun IncomingCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth(),
+            StatusStackedBar(
+                segments = SessionStatusCounts(
+                    delivered = summary.deliveredPackages,
+                    returned = summary.returnedPackages,
+                    rescheduled = summary.rescheduledPackages,
+                    pending = summary.pendingPackages,
+                ).barSegments(),
+                height = 10.dp,
             )
         }
     }

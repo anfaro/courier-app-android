@@ -28,6 +28,9 @@
     <string name="session_unfinalize_body">Ini membuka kembali sesi untuk diedit.</string>
     <string name="session_delete_title">Hapus sesi?</string>
     <string name="session_delete_body">Ini menghapus sesi, paket masuk, dan pengiriman dari perangkat ini dan sinkron saat online.</string>
+    <string name="session_top_customers">Pelanggan teratas</string>
+    <string name="session_customers_count">%1$d pelanggan</string>
+    <string name="session_packages_word">paket</string>
     <string name="session_summary">%1$d paket · %2$d terkirim</string>
     <string name="session_progress_percent">%1$d%%</string>
     <string name="session_not_found">Sesi tidak ditemukan</string>

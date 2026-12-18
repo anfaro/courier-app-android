@@ -1,6 +1,7 @@
 package com.anfaro.courier.feature.sessions
 
 import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
+import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -93,5 +94,42 @@ class SessionStatusCountsTest {
         assertEquals(java.time.LocalDate.of(2026, 1, 8), points[1].date)
         assertEquals(9, points[1].total)
         assertEquals(5, points[1].delivered)
+    }
+
+    @Test
+    fun topCustomersRanksByDeliveredThenTotalAndFilters() {
+        fun customer(id: String, name: String) = CustomerEntity(id = id, name = name, address = "Addr $name")
+        val customers = mapOf(
+            "CUST001" to customer("CUST001", "Ani"),
+            "CUST002" to customer("CUST002", "Budi"),
+            "CUST003" to customer("CUST003", "Citra"),
+            "PLACEH0" to customer("PLACEH0", "Placeholder"),
+        )
+        fun d(customerId: String, status: String, packages: Int) = SessionDeliveryEntity(
+            id = "D-$customerId-$status-$packages",
+            sessionId = "SESS001",
+            incomingId = "INC0001",
+            customerId = customerId,
+            packages = packages.toString(),
+            status = status,
+        )
+        val ranked = buildTopCustomers(
+            deliveries = listOf(
+                d("CUST001", "delivered", 5),
+                d("CUST001", "pending", 1),
+                d("CUST002", "delivered", 5),
+                d("CUST002", "returned", 3),
+                d("CUST003", "delivered", 1),
+                d("PLACEH0", "delivered", 50),
+                d("UNKNOWN", "delivered", 9),
+            ),
+            customerById = customers,
+        )
+        // Budi (5 delivered, 8 total) ahead of Ani (5 delivered, 6 total);
+        // Citra (total 1) filtered, placeholder + unknown excluded.
+        assertEquals(listOf("CUST002", "CUST001"), ranked.map { it.customerId })
+        assertEquals(8, ranked[0].total)
+        assertEquals(5, ranked[0].delivered)
+        assertEquals("Budi", ranked[0].customerName)
     }
 }

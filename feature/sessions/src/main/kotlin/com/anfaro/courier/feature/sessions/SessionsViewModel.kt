@@ -34,8 +34,48 @@ data class IncomingSummary(
     val incoming: IncomingEntity,
     val totalPackages: Int,
     val deliveredPackages: Int,
+    val returnedPackages: Int = 0,
+    val rescheduledPackages: Int = 0,
+    val pendingPackages: Int = 0,
     val deliveryCount: Int,
 )
+
+data class SessionCustomerRank(
+    val customerId: String,
+    val customerName: String,
+    val customerAddress: String,
+    val total: Int,
+    val delivered: Int,
+)
+
+internal fun buildTopCustomers(
+    deliveries: List<SessionDeliveryEntity>,
+    customerById: Map<String, CustomerEntity>,
+): List<SessionCustomerRank> {
+    return deliveries
+        .filter { !PlaceholderCustomer.isPlaceholder(it.customerId) }
+        .groupBy { it.customerId }
+        .mapNotNull { (customerId, customerDeliveries) ->
+            val customer = customerById[customerId] ?: return@mapNotNull null
+            val total = customerDeliveries.sumOf { it.packages.toIntOrNull() ?: 0 }
+            if (total <= 1) return@mapNotNull null
+            val delivered = customerDeliveries
+                .filter { it.status == SessionRepository.STATUS_DELIVERED }
+                .sumOf { it.packages.toIntOrNull() ?: 0 }
+            SessionCustomerRank(
+                customerId = customerId,
+                customerName = customer.name,
+                customerAddress = customer.address,
+                total = total,
+                delivered = delivered,
+            )
+        }
+        .sortedWith(
+            compareByDescending<SessionCustomerRank> { it.delivered }
+                .thenByDescending { it.total },
+        )
+        .take(10)
+}
 
 data class DeliveryItem(
     val delivery: SessionDeliveryEntity,
@@ -46,6 +86,7 @@ data class DeliveryItem(
 data class SessionDetailUiState(
     val session: SessionEntity? = null,
     val incomings: List<IncomingSummary> = emptyList(),
+    val topCustomers: List<SessionCustomerRank> = emptyList(),
     val deliveriesByIncoming: Map<String, List<DeliveryItem>> = emptyMap(),
     val customers: List<CustomerEntity> = emptyList(),
 )
@@ -208,12 +249,14 @@ class SessionsViewModel @Inject constructor(
                     val deliveriesByIncoming = deliveries.groupBy { it.incomingId }
                     val summaries = incomings.map { incoming ->
                         val incomingDeliveries = deliveriesByIncoming[incoming.id].orEmpty()
+                        val counts = statusCountsOf(incomingDeliveries)
                         IncomingSummary(
                             incoming = incoming,
-                            totalPackages = incomingDeliveries.sumOf { packagesOf(it) },
-                            deliveredPackages = incomingDeliveries
-                                .filter { it.status == SessionRepository.STATUS_DELIVERED }
-                                .sumOf { packagesOf(it) },
+                            totalPackages = counts.total,
+                            deliveredPackages = counts.delivered,
+                            returnedPackages = counts.returned,
+                            rescheduledPackages = counts.rescheduled,
+                            pendingPackages = counts.pending,
                             deliveryCount = incomingDeliveries.size,
                         )
                     }
@@ -228,6 +271,7 @@ class SessionsViewModel @Inject constructor(
                     SessionDetailUiState(
                         session = session,
                         incomings = summaries,
+                        topCustomers = buildTopCustomers(deliveries, customerById),
                         deliveriesByIncoming = deliveriesByIncoming.mapValues { (_, list) ->
                             list.mapNotNull { detailByDeliveryId[it.id] }
                         },
