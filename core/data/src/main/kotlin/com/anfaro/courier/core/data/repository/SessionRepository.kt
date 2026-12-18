@@ -3,6 +3,7 @@ package com.anfaro.courier.core.data.repository
 import com.anfaro.courier.core.data.auth.SessionStore
 import com.anfaro.courier.core.data.sync.MutationPayloads
 import com.anfaro.courier.core.data.sync.OutboxWriter
+import com.anfaro.courier.core.data.util.CurrentLocationFetcher
 import com.anfaro.courier.core.data.util.IdGenerator
 import com.anfaro.courier.core.database.dao.OutboxDao
 import com.anfaro.courier.core.database.dao.SessionDao
@@ -23,6 +24,8 @@ data class PackageAssignment(
 class SessionRepository @Inject constructor(
     private val sessionDao: SessionDao,
     private val customerDao: com.anfaro.courier.core.database.dao.CustomerDao,
+    private val profileDao: com.anfaro.courier.core.database.dao.ProfileDao,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val outboxDao: OutboxDao,
     private val outboxWriter: OutboxWriter,
     private val sessionStore: SessionStore,
@@ -410,10 +413,11 @@ class SessionRepository @Inject constructor(
         return try {
             val updated = existing.copy(status = status, packages = packagesText)
             sessionDao.upsertDelivery(updated)
+            val geo = captureGeocode(updated.customerId, status, existing.status)
             outboxWriter.enqueueUpsert(
                 type = "session_delivery.upsert",
                 entityId = updated.id,
-                payload = MutationPayloads.sessionDelivery(updated),
+                payload = MutationPayloads.sessionDelivery(updated, geo?.first, geo?.second),
                 baseVersion = existing.serverVersion.takeIf { it > 0 },
             )
             val incoming = sessionDao.getIncomingById(existing.incomingId)
@@ -479,10 +483,11 @@ class SessionRepository @Inject constructor(
                 serverVersion = 0,
             )
             sessionDao.upsertDelivery(split)
+            val splitGeo = captureGeocode(split.customerId, targetStatus, existing.status)
             outboxWriter.enqueueUpsert(
                 type = "session_delivery.upsert",
                 entityId = split.id,
-                payload = MutationPayloads.sessionDelivery(split),
+                payload = MutationPayloads.sessionDelivery(split, splitGeo?.first, splitGeo?.second),
                 baseVersion = null,
             )
             recalcSessionTotals(existing.sessionId)
@@ -560,10 +565,11 @@ class SessionRepository @Inject constructor(
                 serverVersion = 0,
             )
             sessionDao.upsertDelivery(assigned)
+            val assignGeo = captureGeocode(assigned.customerId, targetStatus, STATUS_PENDING)
             outboxWriter.enqueueUpsert(
                 type = "session_delivery.upsert",
                 entityId = assigned.id,
-                payload = MutationPayloads.sessionDelivery(assigned),
+                payload = MutationPayloads.sessionDelivery(assigned, assignGeo?.first, assignGeo?.second),
                 baseVersion = null,
             )
             // The server decrements incoming packages on delivery delete but
@@ -667,6 +673,39 @@ class SessionRepository @Inject constructor(
         }
     }
 
+
+    /**
+     * Best-effort auto-geocode: when a delivery is newly marked delivered,
+     * the auto-geocode setting is on, and the customer has no pin yet,
+     * capture the device location. On success the local customer row is
+     * updated immediately (the server applies the same fix from the
+     * payload and its version-bumped update arrives via pull).
+     */
+    private suspend fun captureGeocode(
+        customerId: String,
+        targetStatus: String,
+        previousStatus: String,
+    ): Pair<String, String>? {
+        val customer = customerDao.getById(customerId) ?: return null
+        val hasPin = parseCoordinateOrNull(customer.latitude) != null &&
+            parseCoordinateOrNull(customer.longitude) != null
+        val geocodeEnabled = profileDao.get()?.getGeocode ?: true
+        if (!shouldCaptureGeocode(targetStatus, previousStatus, geocodeEnabled, hasPin)) {
+            return null
+        }
+        val fix = CurrentLocationFetcher.fetch(context, timeoutMs = 5_000).getOrNull()
+            ?: return null
+        val lat = String.format(java.util.Locale.US, "%.6f", fix.first)
+        val lng = String.format(java.util.Locale.US, "%.6f", fix.second)
+        customerDao.upsert(customer.copy(latitude = lat, longitude = lng))
+        return lat to lng
+    }
+
+    private fun parseCoordinateOrNull(value: String?): Double? {
+        val parsed = value?.trim()?.toDoubleOrNull() ?: return null
+        return parsed.takeIf { it.isFinite() && it != 0.0 }
+    }
+
     private fun canEdit(session: SessionEntity): Boolean = !session.finalized
 
     private fun isSuperAdmin(): Boolean =
@@ -708,6 +747,17 @@ class SessionRepository @Inject constructor(
 
         fun isValidAssignment(count: Int, currentPackages: Int): Boolean =
             count >= 1 && count <= currentPackages
+
+        fun shouldCaptureGeocode(
+            targetStatus: String,
+            previousStatus: String,
+            geocodeEnabled: Boolean,
+            hasPin: Boolean,
+        ): Boolean =
+            targetStatus == STATUS_DELIVERED &&
+                previousStatus != STATUS_DELIVERED &&
+                geocodeEnabled &&
+                !hasPin
         private val DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
     }
 }

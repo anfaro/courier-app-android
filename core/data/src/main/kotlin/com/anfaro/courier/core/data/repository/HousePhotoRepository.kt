@@ -1,19 +1,33 @@
 package com.anfaro.courier.core.data.repository
 
+import android.content.Context
 import com.anfaro.courier.core.data.auth.SessionStore
+import com.anfaro.courier.core.data.sync.OutboxWriter
+import com.anfaro.courier.core.data.util.StagedPhotos
 import com.anfaro.courier.core.data.sync.housePhotoUrls
 import com.anfaro.courier.core.data.sync.housePhotoUrlsJson
 import com.anfaro.courier.core.data.sync.sanitizePhotoUrls
 import com.anfaro.courier.core.database.dao.ClusterDao
 import com.anfaro.courier.core.database.dao.CustomerDao
+import com.anfaro.courier.core.database.dao.OutboxDao
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.network.MediaApi
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class HousePhotoRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val customerDao: CustomerDao,
+    private val outboxDao: OutboxDao,
+    private val outboxWriter: OutboxWriter,
     private val clusterDao: ClusterDao,
     private val customerRepository: CustomerRepository,
     private val mediaApi: MediaApi,
@@ -75,6 +89,118 @@ class HousePhotoRepository @Inject constructor(
             ?: return Result.failure(IllegalStateException("Customer not found"))
         val remaining = housePhotoUrls(existing).filter { it != url }
         return persistPhotos(existing, remaining)
+    }
+
+
+    // --- Cache-first staging (deferred background upload) ---
+
+    /** Writes compressed bytes to staged storage; returns the draft entry (`local:<fileName>`). */
+    suspend fun stagePhoto(bytes: ByteArray): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val fileName = StagedPhotos.stage(context, bytes)
+            StagedPhotos.LOCAL_PREFIX + fileName
+        }
+    }
+
+    fun stagedFileExists(fileName: String): Boolean =
+        StagedPhotos.fileFor(context, fileName).exists()
+
+    fun stagedFile(fileName: String): java.io.File = StagedPhotos.fileFor(context, fileName)
+
+    /** Deletes a staged file (best-effort). */
+    fun deleteStagedFile(fileName: String) = StagedPhotos.delete(context, fileName)
+
+    /** Discards a staged draft entry: deletes its file and any queued upload. */
+    suspend fun discardStaged(entry: String) {
+        val fileName = StagedPhotos.stagedFileName(entry) ?: return
+        StagedPhotos.delete(context, fileName)
+        outboxDao.deletePendingForEntity(fileName)
+    }
+
+    /** Queues a background upload for a staged photo (processed by SyncEngine). */
+    suspend fun enqueuePhotoUpload(customerId: String, entry: String): Result<Unit> {
+        val fileName = StagedPhotos.stagedFileName(entry)
+            ?: return Result.success(Unit)
+        return try {
+            outboxWriter.enqueue(
+                type = PHOTO_UPLOAD_TYPE,
+                entityId = fileName,
+                payload = buildJsonObject {
+                    put("customerId", customerId)
+                    put("fileName", fileName)
+                },
+                baseVersion = null,
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** Staged draft entries still queued for upload for this customer, in queue order. */
+    suspend fun pendingStagedPhotos(customerId: String): List<String> {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        return outboxDao.pending()
+            .filter { it.type == PHOTO_UPLOAD_TYPE }
+            .mapNotNull { item ->
+                val payload = runCatching {
+                    json.parseToJsonElement(item.payloadJson).jsonObject
+                }.getOrNull() ?: return@mapNotNull null
+                val owner = payload["customerId"]?.let {
+                    runCatching { it.jsonPrimitive.content }.getOrNull()
+                }
+                val fileName = payload["fileName"]?.let {
+                    runCatching { it.jsonPrimitive.content }.getOrNull()
+                } ?: item.entityId
+                if (owner == customerId && stagedFileExists(fileName)) {
+                    StagedPhotos.LOCAL_PREFIX + fileName
+                } else {
+                    null
+                }
+            }
+    }
+
+    /** Deletes staged files not referenced by [keepEntries] (orphan sweep). */
+    suspend fun cleanupOrphanedStaged(keepEntries: Collection<String>) {
+        val keep = keepEntries.mapNotNull { StagedPhotos.stagedFileName(it) }.toSet()
+        val queued = outboxDao.pending()
+            .filter { it.type == PHOTO_UPLOAD_TYPE }
+            .map { it.entityId }
+            .toSet()
+        withContext(Dispatchers.IO) {
+            StagedPhotos.listStagedFileNames(context)
+                .filter { it !in keep && it !in queued }
+                .forEach { StagedPhotos.delete(context, it) }
+        }
+    }
+
+    /** Appends an uploaded photo URL to the customer (offline-first persist). */
+    suspend fun appendUploadedPhoto(customerId: String, url: String): Result<Unit> {
+        val existing = customerDao.getById(customerId)
+            ?: return Result.failure(IllegalStateException("Customer not found"))
+        val photos = (housePhotoUrls(existing).filter {
+            it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+        } + url).distinct()
+        return persistPhotos(existing, photos)
+    }
+
+    /**
+     * Sync-engine entry point: uploads one staged file and appends its URL
+     * to the customer. On success the caller deletes the staged file.
+     */
+    suspend fun processPhotoUpload(customerId: String, fileName: String): Result<String> {
+        val bytes = withContext(Dispatchers.IO) {
+            StagedPhotos.fileFor(context, fileName).readBytes()
+        }
+        val urlResult = uploadPhoto(bytes, fileName, "image/jpeg")
+        val url = urlResult.getOrNull()
+            ?: return Result.failure(urlResult.exceptionOrNull() ?: IllegalStateException("Upload failed"))
+        val appendResult = appendUploadedPhoto(customerId, url)
+        return appendResult.map { url }
+    }
+
+    companion object {
+        const val PHOTO_UPLOAD_TYPE = "photo.upload"
     }
 
     private suspend fun persistPhotos(existing: CustomerEntity, photos: List<String>): Result<Unit> {

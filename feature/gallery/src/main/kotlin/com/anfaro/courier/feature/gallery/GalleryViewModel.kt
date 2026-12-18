@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anfaro.courier.core.data.repository.CustomerRepository
 import com.anfaro.courier.core.data.repository.HousePhotoRepository
+import com.anfaro.courier.core.data.util.StagedPhotos
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -201,6 +202,18 @@ class GalleryViewModel @Inject constructor(
                 draftPhotos = item?.photos.orEmpty(),
             )
         }
+        viewModelScope.launch {
+            val pending = housePhotoRepository.pendingStagedPhotos(customerId)
+            val draft = item?.photos.orEmpty() + pending.filter { it !in item.photos }
+            housePhotoRepository.cleanupOrphanedStaged(draft)
+            localState.update { current ->
+                if (current.editingCustomerId == customerId) {
+                    current.copy(draftPhotos = draft)
+                } else {
+                    current
+                }
+            }
+        }
     }
 
     fun closeEditorFor() {
@@ -209,6 +222,9 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun removeDraftPhoto(url: String) {
+        if (StagedPhotos.isStaged(url)) {
+            viewModelScope.launch { housePhotoRepository.discardStaged(url) }
+        }
         localState.update { current ->
             current.copy(draftPhotos = current.draftPhotos.filter { it != url })
         }
@@ -226,7 +242,7 @@ class GalleryViewModel @Inject constructor(
         }
         localState.update { it.copy(isUploading = true) }
         viewModelScope.launch {
-            val result = housePhotoRepository.uploadPhoto(bytes, filename, contentType)
+            val result = housePhotoRepository.stagePhoto(bytes)
             result.onSuccess { url ->
                 localState.update { current ->
                     current.copy(
@@ -257,7 +273,17 @@ class GalleryViewModel @Inject constructor(
         val draft = localState.value.draftPhotos
         localState.update { it.copy(isSavingEditor = true) }
         viewModelScope.launch {
-            val result = housePhotoRepository.setHousePictures(customerId, draft)
+            val remoteOnly = draft.filterNot { StagedPhotos.isStaged(it) }
+            var result = housePhotoRepository.setHousePictures(customerId, remoteOnly)
+            if (result.isSuccess) {
+                for (entry in draft.filter { StagedPhotos.isStaged(it) }) {
+                    val enqueueResult = housePhotoRepository.enqueuePhotoUpload(customerId, entry)
+                    if (enqueueResult.isFailure) {
+                        result = enqueueResult
+                        break
+                    }
+                }
+            }
             result.onSuccess {
                 localState.update {
                     it.copy(

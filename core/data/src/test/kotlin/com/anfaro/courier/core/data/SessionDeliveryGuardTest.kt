@@ -40,6 +40,28 @@ class SessionDeliveryGuardTest {
     }
 
     @Test
+    fun geocodeCapturedOnlyForNewDeliveredWithoutPinWhenEnabled() {
+        assertTrue(
+            SessionRepository.shouldCaptureGeocode("delivered", "pending", true, false),
+        )
+        assertTrue(
+            SessionRepository.shouldCaptureGeocode("delivered", "rescheduled", true, false),
+        )
+        assertFalse(
+            SessionRepository.shouldCaptureGeocode("delivered", "pending", false, false),
+        )
+        assertFalse(
+            SessionRepository.shouldCaptureGeocode("delivered", "pending", true, true),
+        )
+        assertFalse(
+            SessionRepository.shouldCaptureGeocode("delivered", "delivered", true, false),
+        )
+        assertFalse(
+            SessionRepository.shouldCaptureGeocode("returned", "pending", true, false),
+        )
+    }
+
+    @Test
     fun assignmentCountsMustBeWithinPlaceholder() {
         assertTrue(SessionRepository.isValidAssignment(1, 60))
         assertTrue(SessionRepository.isValidAssignment(2, 60))

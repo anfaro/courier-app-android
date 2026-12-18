@@ -51,6 +51,20 @@
     <string name="cd_customer_close">Tutup</string>
 
     <string name="customer_visit_history">Riwayat Kunjungan</string>
+    <string name="customer_location_title">Lokasi</string>
+    <string name="customer_location_none">Belum ada pin</string>
+    <string name="customer_location_use_mine">Gunakan lokasi saya</string>
+    <string name="customer_location_pick_map">Pilih di peta</string>
+    <string name="customer_location_clear">Hapus</string>
+    <string name="customer_latitude">Lintang</string>
+    <string name="customer_longitude">Bujur</string>
+    <string name="customer_location_failed">Tidak dapat mengambil lokasi Anda</string>
+    <string name="customer_photos_empty">Belum ada foto rumah</string>
+    <string name="customer_photo_uploading">Menyimpan foto…</string>
+    <string name="customer_photo_from_gallery">Dari galeri</string>
+    <string name="customer_photo_take_photo">Ambil foto</string>
+    <string name="cd_customer_remove_photo">Hapus foto</string>
+    <string name="customer_photo_upload_failed">Tidak dapat memproses foto</string>
     <string name="customer_house_photos">Foto Rumah</string>
     <string name="customer_detail_address">Alamat</string>
     <string name="customer_detail_landmark">Patokan</string>

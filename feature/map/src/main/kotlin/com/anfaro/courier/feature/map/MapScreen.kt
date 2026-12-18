@@ -95,6 +95,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.database.entity.SavedRouteEntity
+import com.anfaro.courier.core.data.util.CurrentLocationFetcher
+import kotlinx.coroutines.launch
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
@@ -159,6 +161,9 @@ fun MapRoute(
     preselectedCustomerIds: List<String>? = null,
     modifier: Modifier = Modifier,
     bottomInset: Boolean = true,
+    locationPickMode: Boolean = false,
+    onLocationPicked: (Double, Double) -> Unit = { _, _ -> },
+    onLocationPickExit: () -> Unit = {},
     viewModel: MapViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -209,6 +214,10 @@ fun MapRoute(
         state = state,
         modifier = modifier,
         bottomInset = bottomInset,
+        locationPickMode = locationPickMode,
+        onLocationPicked = onLocationPicked,
+        onLocationPickExit = onLocationPickExit,
+        onPickedCoordinateChange = viewModel::setPickedCoordinate,
         onToggleCustomer = viewModel::toggleCustomer,
         onSelectAllFiltered = viewModel::selectAllFiltered,
         onDeselectAll = viewModel::deselectAll,
@@ -236,6 +245,10 @@ private fun MapScreen(
     state: MapUiState,
     modifier: Modifier = Modifier,
     bottomInset: Boolean = true,
+    locationPickMode: Boolean = false,
+    onLocationPicked: (Double, Double) -> Unit = { _, _ -> },
+    onLocationPickExit: () -> Unit = {},
+    onPickedCoordinateChange: (RouteCoordinate?) -> Unit = {},
     onToggleCustomer: (String) -> Unit,
     onSelectAllFiltered: () -> Unit,
     onDeselectAll: () -> Unit,
@@ -255,6 +268,10 @@ private fun MapScreen(
     onDeleteSavedRoute: (String) -> Unit,
     onDismissMessage: () -> Unit,
 ) {
+    LaunchedEffect(locationPickMode) {
+        if (locationPickMode) onPickedCoordinateChange(null)
+    }
+
     var clusterMenuExpanded by remember { mutableStateOf(false) }
     var plannerExpanded by remember { mutableStateOf(false) }
     val plannerChevronRotation by animateFloatAsState(
@@ -392,7 +409,12 @@ private fun MapScreen(
             CourierMapView(
                 customers = state.filteredCustomers,
                 selectedIds = state.selectedIds,
-                start = state.startCoordinate,
+                start = if (locationPickMode) state.pickedCoordinate else state.startCoordinate,
+                onMapTapCoordinate = if (locationPickMode) {
+                    { coordinate -> onPickedCoordinateChange(coordinate) }
+                } else {
+                    null
+                },
                 route = state.routeCoordinates,
                 cameraRequest = state.cameraRequest,
                 onCustomerTap = onToggleCustomer,
@@ -441,6 +463,25 @@ private fun MapScreen(
                 }
             }
 
+            if (locationPickMode) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(12.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    shadowElevation = 4.dp,
+                ) {
+                    Text(
+                        text = stringResource(R.string.map_pick_location_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                }
+            }
+
             state.message?.let { message ->
                 Surface(
                     modifier = Modifier
@@ -460,6 +501,7 @@ private fun MapScreen(
             }
         }
 
+        if (!locationPickMode) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -736,6 +778,61 @@ private fun MapScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.map_saved_routes))
                             }
+                        }
+                    }
+                }
+            }
+        }
+        }
+        if (locationPickMode) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = if (bottomInset) 96.dp else 16.dp),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = 3.dp,
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    val picked = state.pickedCoordinate
+                    Text(
+                        text = if (picked != null) {
+                            stringResource(
+                                R.string.map_start_coords,
+                                picked.latitude,
+                                picked.longitude,
+                            )
+                        } else {
+                            stringResource(R.string.map_pick_tap_hint)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onLocationPickExit,
+                            modifier = Modifier.weight(1f),
+                            shape = CircleShape,
+                        ) {
+                            Text(stringResource(R.string.map_cancel))
+                        }
+                        Button(
+                            onClick = {
+                                picked?.let { onLocationPicked(it.latitude, it.longitude) }
+                            },
+                            enabled = picked != null,
+                            modifier = Modifier.weight(1f),
+                            shape = CircleShape,
+                        ) {
+                            Text(stringResource(R.string.map_pick_use))
                         }
                     }
                 }
@@ -1129,6 +1226,7 @@ private class MapHolder(val mapView: MapView) {
     var lastRouteKey: String? = null
     var lastStartKey: String? = null
     var onCustomerTap: (String) -> Unit = {}
+    var onMapTapCoordinate: ((RouteCoordinate) -> Unit)? = null
     var pendingCustomers: List<MapCustomer> = emptyList()
     var pendingSelectedIds: Set<String> = emptySet()
     var pendingStart: RouteCoordinate? = null
@@ -1145,6 +1243,7 @@ private fun CourierMapView(
     cameraRequest: MapCameraRequest?,
     onCustomerTap: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onMapTapCoordinate: ((RouteCoordinate) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1166,6 +1265,10 @@ private fun CourierMapView(
                 map.setMinZoomPreference(3.0)
                 map.setMaxZoomPreference(19.0)
                 map.addOnMapClickListener { latLng ->
+                    created.onMapTapCoordinate?.let { onTap ->
+                        onTap(RouteCoordinate(latitude = latLng.latitude, longitude = latLng.longitude))
+                        return@addOnMapClickListener true
+                    }
                     val screenPoint: PointF = map.projection.toScreenLocation(latLng)
                     val features = runCatching {
                         map.queryRenderedFeatures(screenPoint, SELECTED_LAYER, UNSELECTED_LAYER)
@@ -1234,6 +1337,7 @@ private fun CourierMapView(
         modifier = modifier,
         update = { _ ->
             holder.onCustomerTap = onCustomerTap
+            holder.onMapTapCoordinate = onMapTapCoordinate
             holder.pendingCustomers = customers
             holder.pendingSelectedIds = selectedIds
             holder.pendingStart = start
@@ -1428,99 +1532,17 @@ private fun Context.hasLocationPermission(): Boolean {
     return fine || coarse
 }
 
-// Permission is verified via hasLocationPermission() (ContextCompat.checkSelfPermission)
-// before any LocationManager call below; lint does not trace the helper.
-@SuppressLint("MissingPermission")
+// Delegates to the shared fetcher in core:data.
 private fun fetchCurrentLocation(
     context: Context,
     onFound: (RouteCoordinate) -> Unit,
     onError: () -> Unit,
 ) {
-    val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-    if (locationManager == null) {
-        onError()
-        return
-    }
-    if (!context.hasLocationPermission()) {
-        onError()
-        return
-    }
-
-    fun locationToCoordinate(location: Location): RouteCoordinate =
-        RouteCoordinate(latitude = location.latitude, longitude = location.longitude)
-
-    val lastKnown = listOf(
-        LocationManager.GPS_PROVIDER,
-        LocationManager.NETWORK_PROVIDER,
-        LocationManager.PASSIVE_PROVIDER,
-    ).firstNotNullOfOrNull { provider ->
-        runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull()
-    }
-    if (lastKnown != null) {
-        onFound(locationToCoordinate(lastKnown))
-        return
-    }
-
-    val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-    var finished = false
-    val listener = object : LocationListener {
-        override fun onLocationChanged(location: Location) {
-            if (!finished) {
-                finished = true
-                runCatching { locationManager.removeUpdates(this) }
-                onFound(locationToCoordinate(location))
-            }
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
-
-        override fun onProviderEnabled(provider: String) = Unit
-
-        override fun onProviderDisabled(provider: String) {
-            if (!finished) {
-                finished = true
-                onError()
-            }
-        }
-    }
-
-    try {
-        val provider = providers.firstOrNull { provider ->
-            runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false)
-        } ?: LocationManager.PASSIVE_PROVIDER
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            locationManager.getCurrentLocation(
-                provider,
-                null,
-                Executors.newSingleThreadExecutor(),
-            ) { location ->
-                if (!finished) {
-                    finished = true
-                    if (location != null) {
-                        onFound(locationToCoordinate(location))
-                    } else {
-                        try {
-                            locationManager.requestSingleUpdate(
-                                provider,
-                                listener,
-                                Looper.getMainLooper(),
-                            )
-                        } catch (_: Exception) {
-                            onError()
-                        }
-                    }
-                }
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            locationManager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
-        }
-    } catch (_: Exception) {
-        if (!finished) {
-            finished = true
-            onError()
-        }
+    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+        CurrentLocationFetcher.fetch(context).fold(
+            onSuccess = { (lat, lng) -> onFound(RouteCoordinate(latitude = lat, longitude = lng)) },
+            onFailure = { onError() },
+        )
     }
 }
 

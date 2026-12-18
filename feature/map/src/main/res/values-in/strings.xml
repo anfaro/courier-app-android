@@ -43,4 +43,7 @@
     <string name="cd_map_clear_start">Hapus titik mulai</string>
     <string name="cd_map_delete_route">Hapus rute tersimpan</string>
     <string name="cd_map_load_route">Muat rute</string>
+    <string name="map_pick_location_hint">Ketuk peta untuk menaruh pin</string>
+    <string name="map_pick_tap_hint">Ketuk di mana saja pada peta</string>
+    <string name="map_pick_use">Gunakan pin ini</string>
 </resources>

@@ -3,10 +3,10 @@ package com.anfaro.courier.feature.gallery
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
-import android.media.ExifInterface
 import android.net.Uri
+import com.anfaro.courier.core.designsystem.components.HousePhotoField
+import com.anfaro.courier.core.data.util.StagedPhotos
+import com.anfaro.courier.core.designsystem.components.createCameraTempFile
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -1001,84 +1001,6 @@ private fun GalleryEditorDialog(
     onSave: () -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
-    val uploadFailedText = stringResource(R.string.gallery_upload_failed)
-
-    val galleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents(),
-    ) { uris: List<Uri> ->
-        if (uris.isNotEmpty()) {
-            scope.launch {
-                for (uri in uris) {
-                    val compressed = withContext(Dispatchers.IO) {
-                        compressImage(context, uri)
-                    }
-                    if (compressed == null) {
-                        onUploadError(uploadFailedText)
-                        continue
-                    }
-                    val (bytes, filename) = compressed
-                    val result = suspendCancellableCoroutine { continuation ->
-                        onAddPhoto(bytes, filename, "image/jpeg") { uploadResult ->
-                            if (continuation.isActive) continuation.resume(uploadResult)
-                        }
-                    }
-                    result.onFailure { error ->
-                        onUploadError(error.message ?: uploadFailedText)
-                    }
-                }
-            }
-        }
-    }
-
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture(),
-    ) { success: Boolean ->
-        val file = pendingCameraFile
-        pendingCameraFile = null
-        if (success && file != null && file.exists()) {
-            scope.launch {
-                val compressed = withContext(Dispatchers.IO) {
-                    compressImage(context, Uri.fromFile(file))
-                }
-                file.delete()
-                if (compressed == null) {
-                    onUploadError(uploadFailedText)
-                } else {
-                    val (bytes, filename) = compressed
-                    onAddPhoto(bytes, filename, "image/jpeg") { result ->
-                        result.onFailure { error ->
-                            onUploadError(error.message ?: uploadFailedText)
-                        }
-                    }
-                }
-            }
-        } else {
-            file?.delete()
-        }
-    }
-
-    fun launchCamera() {
-        val file = createCameraTempFile(context)
-        pendingCameraFile = file
-        val uri = runCatching {
-            FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                file,
-            )
-        }.getOrNull()
-        if (uri == null) {
-            pendingCameraFile = null
-            onUploadError(uploadFailedText)
-            return
-        }
-        runCatching { cameraLauncher.launch(uri) }.onFailure {
-            pendingCameraFile = null
-            onUploadError(it.message ?: uploadFailedText)
-        }
-    }
 
     Dialog(
         onDismissRequest = {
@@ -1128,102 +1050,22 @@ private fun GalleryEditorDialog(
                     }
                 }
 
-                Text(
-                    text = stringResource(R.string.gallery_house_photos),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                HousePhotoField(
+                    photos = draftPhotos,
+                    photosLabel = stringResource(R.string.gallery_house_photos),
+                    emptyText = stringResource(R.string.gallery_empty),
+                    uploadingText = stringResource(R.string.gallery_uploading),
+                    fromGalleryText = stringResource(R.string.gallery_from_gallery),
+                    takePhotoText = stringResource(R.string.gallery_take_photo),
+                    removeContentDescription = stringResource(R.string.cd_gallery_remove_photo),
+                    uploadFailedText = stringResource(R.string.gallery_upload_failed),
+                    onAddPhoto = onAddPhoto,
+                    onRemovePhoto = onRemovePhoto,
+                    onUploadError = onUploadError,
+                    isUploading = isUploading,
+                    busy = isSaving,
+                    imageModelFor = { entry -> StagedPhotos.fileForEntry(context, entry) ?: entry },
                 )
-
-                if (draftPhotos.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.gallery_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        draftPhotos.forEach { url ->
-                            key(url) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(92.dp)
-                                        .clip(MaterialTheme.shapes.medium)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                                ) {
-                                    GalleryImage(urls = listOf(url), modifier = Modifier.fillMaxSize())
-                                    Surface(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(4.dp)
-                                            .size(26.dp),
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.error,
-                                        contentColor = MaterialTheme.colorScheme.onError,
-                                    ) {
-                                        IconButton(
-                                            onClick = { onRemovePhoto(url) },
-                                            modifier = Modifier.size(26.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Close,
-                                                contentDescription = stringResource(R.string.cd_gallery_remove_photo),
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (isUploading) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text(
-                            text = stringResource(R.string.gallery_uploading),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = { galleryLauncher.launch("image/*") },
-                        enabled = !isUploading && !isSaving,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.PhotoLibrary,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.gallery_from_gallery))
-                    }
-                    OutlinedButton(
-                        onClick = { launchCamera() },
-                        enabled = !isUploading && !isSaving,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.PhotoCamera,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.gallery_take_photo))
-                    }
-                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1260,76 +1102,5 @@ private fun GalleryEditorDialog(
 private fun openExternal(context: Context, intent: Intent) {
     runCatching {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-}
-
-private fun createCameraTempFile(context: Context): File {
-    val dir = File(context.cacheDir, "photos").apply { mkdirs() }
-    return File(dir, "house_${System.currentTimeMillis()}.jpg")
-}
-
-private const val MAX_IMAGE_DIMENSION = 1600
-
-/** Decodes, rotates (EXIF), downscales to [MAX_IMAGE_DIMENSION], and JPEG-compresses an image. */
-private fun compressImage(context: Context, uri: Uri): Pair<ByteArray, String>? {
-    val resolver = context.contentResolver
-    return try {
-        val rotationDegrees = resolver.openInputStream(uri)?.use { stream ->
-            val exif = runCatching { ExifInterface(stream) }.getOrNull()
-            when (exif?.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                else -> 0f
-            }
-        } ?: 0f
-
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, bounds)
-        }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-
-        var sampleSize = 1
-        var width = bounds.outWidth
-        var height = bounds.outHeight
-        while (max(width, height) > MAX_IMAGE_DIMENSION * 2) {
-            sampleSize *= 2
-            width /= 2
-            height /= 2
-        }
-
-        val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        var bitmap = resolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, decodeOptions)
-        } ?: return null
-
-        if (rotationDegrees != 0f) {
-            val matrix = Matrix().apply { postRotate(rotationDegrees) }
-            val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-            if (rotated !== bitmap) bitmap.recycle()
-            bitmap = rotated
-        }
-
-        val longest = max(bitmap.width, bitmap.height)
-        if (longest > MAX_IMAGE_DIMENSION) {
-            val scale = MAX_IMAGE_DIMENSION.toFloat() / longest.toFloat()
-            val scaled = Bitmap.createScaledBitmap(
-                bitmap,
-                (bitmap.width * scale).toInt().coerceAtLeast(1),
-                (bitmap.height * scale).toInt().coerceAtLeast(1),
-                true,
-            )
-            if (scaled !== bitmap) bitmap.recycle()
-            bitmap = scaled
-        }
-
-        val output = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)
-        bitmap.recycle()
-        val bytes = output.toByteArray()
-        if (bytes.isEmpty()) null else bytes to "house_${System.currentTimeMillis()}.jpg"
-    } catch (_: Exception) {
-        null
     }
 }

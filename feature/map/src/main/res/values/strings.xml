@@ -43,4 +43,7 @@
     <string name="cd_map_clear_start">Clear start point</string>
     <string name="cd_map_delete_route">Delete saved route</string>
     <string name="cd_map_load_route">Load route</string>
+    <string name="map_pick_location_hint">Tap the map to set the pin</string>
+    <string name="map_pick_tap_hint">Tap anywhere on the map</string>
+    <string name="map_pick_use">Use this pin</string>
 </resources>

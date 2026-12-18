@@ -59,6 +59,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,6 +86,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.database.entity.CustomerVisitEntity
+import com.anfaro.courier.core.data.util.StagedPhotos
+import com.anfaro.courier.core.data.util.LocationPickStore
+import com.anfaro.courier.core.data.util.CurrentLocationFetcher
+import com.anfaro.courier.core.designsystem.components.HousePhotoField
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.StatusPill
@@ -100,6 +110,7 @@ fun CustomersRoute(
     onOpenNewCustomerConsumed: () -> Unit = {},
     onOpenCluster: (String) -> Unit = {},
     onOpenSession: (String) -> Unit = {},
+    onPickLocationOnMap: () -> Unit = {},
     viewModel: CustomersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -210,6 +221,13 @@ fun CustomersRoute(
             onCheckOut = viewModel::checkOut,
             onSave = viewModel::saveCustomer,
             onDelete = viewModel::deleteCustomer,
+            onLatitudeChange = viewModel::onLatitudeChange,
+            onLongitudeChange = viewModel::onLongitudeChange,
+            onLocationCaptured = viewModel::onLocationCaptured,
+            onClearLocation = viewModel::onClearLocation,
+            onPickLocationOnMap = onPickLocationOnMap,
+            onAddEditorPhoto = viewModel::addEditorPhoto,
+            onRemoveEditorPhoto = viewModel::removeEditorPhoto,
         )
     }
 
@@ -700,6 +718,13 @@ private fun CustomerEditorDialog(
     onCheckOut: (String, (Result<Unit>) -> Unit) -> Unit,
     onSave: () -> Unit,
     onDelete: (String) -> Unit,
+    onLatitudeChange: (String) -> Unit = {},
+    onLongitudeChange: (String) -> Unit = {},
+    onLocationCaptured: (Double, Double) -> Unit = { _, _ -> },
+    onClearLocation: () -> Unit = {},
+    onPickLocationOnMap: () -> Unit = {},
+    onAddEditorPhoto: (ByteArray, String, String, (Result<String>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success("")) },
+    onRemoveEditorPhoto: (String) -> Unit = {},
 ) {
     var confirmDelete by remember(state.customerId) { mutableStateOf(false) }
     var showCheckInDialog by remember(state.customerId) { mutableStateOf(false) }
@@ -712,6 +737,41 @@ private fun CustomerEditorDialog(
     val checkInFailedText = stringResource(R.string.customer_check_in_failed)
     val checkOutFailedText = stringResource(R.string.customer_check_out_failed)
     val visitOkText = stringResource(R.string.customer_ok)
+    val editorContext = LocalContext.current
+    val editorScope = rememberCoroutineScope()
+    var locating by remember(state.customerId) { mutableStateOf(false) }
+    var locationError by remember(state.customerId) { mutableStateOf<String?>(null) }
+    var photoError by remember(state.customerId) { mutableStateOf<String?>(null) }
+    val locationFailedText = stringResource(R.string.customer_location_failed)
+    fun fetchMyLocation() {
+        if (locating) return
+        locating = true
+        locationError = null
+        editorScope.launch {
+            CurrentLocationFetcher.fetch(editorContext).fold(
+                onSuccess = { (lat, lng) ->
+                    locating = false
+                    onLocationCaptured(lat, lng)
+                },
+                onFailure = {
+                    locating = false
+                    locationError = locationFailedText
+                },
+            )
+        }
+    }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val granted = grants[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            CurrentLocationFetcher.hasLocationPermission(editorContext)
+        if (granted) {
+            fetchMyLocation()
+        } else {
+            locationError = locationFailedText
+        }
+    }
 
     val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
@@ -788,6 +848,116 @@ private fun CustomerEditorDialog(
                             label = { Text(stringResource(R.string.customer_address)) },
                             shape = MaterialTheme.shapes.medium,
                         )
+                        Text(
+                            text = stringResource(R.string.customer_location_title),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        val hasCoords = state.latitude.isNotBlank() || state.longitude.isNotBlank()
+                        Text(
+                            text = if (hasCoords) {
+                                "${state.latitude}, ${state.longitude}"
+                            } else {
+                                stringResource(R.string.customer_location_none)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = state.latitude,
+                                onValueChange = onLatitudeChange,
+                                modifier = Modifier.weight(1f),
+                                label = { Text(stringResource(R.string.customer_latitude)) },
+                                singleLine = true,
+                                shape = MaterialTheme.shapes.medium,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                                ),
+                            )
+                            OutlinedTextField(
+                                value = state.longitude,
+                                onValueChange = onLongitudeChange,
+                                modifier = Modifier.weight(1f),
+                                label = { Text(stringResource(R.string.customer_longitude)) },
+                                singleLine = true,
+                                shape = MaterialTheme.shapes.medium,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                                ),
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (CurrentLocationFetcher.hasLocationPermission(editorContext)) {
+                                        fetchMyLocation()
+                                    } else {
+                                        locationPermissionLauncher.launch(
+                                            arrayOf(
+                                                android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                                android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                                            ),
+                                        )
+                                    }
+                                },
+                                enabled = !locating && !state.isSaving,
+                                modifier = Modifier.weight(1f),
+                                shape = CircleShape,
+                            ) {
+                                if (locating) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MyLocation,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.customer_location_use_mine))
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    LocationPickStore.request(state.customerId)
+                                    onPickLocationOnMap()
+                                },
+                                enabled = !state.isSaving,
+                                modifier = Modifier.weight(1f),
+                                shape = CircleShape,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Place,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.customer_location_pick_map))
+                            }
+                        }
+                        if (hasCoords) {
+                            TextButton(
+                                onClick = onClearLocation,
+                                enabled = !state.isSaving,
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error,
+                                ),
+                            ) {
+                                Text(stringResource(R.string.customer_location_clear))
+                            }
+                        }
+                        locationError?.let { msg ->
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                         OutlinedTextField(
                             value = state.landmark,
                             onValueChange = onLandmarkChange,
@@ -836,36 +1006,28 @@ private fun CustomerEditorDialog(
                             }
                         }
 
-                        val existingCustomer = state.existing
-                        if (existingCustomer != null) {
-                            val photos = com.anfaro.courier.core.data.sync.housePhotoUrls(existingCustomer)
-                                .filter { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
-                            if (photos.isNotEmpty()) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = stringResource(R.string.customer_house_photos),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    photos.take(12).forEach { url ->
-                                        Surface(
-                                            modifier = Modifier.size(72.dp),
-                                            shape = MaterialTheme.shapes.medium,
-                                            color = MaterialTheme.colorScheme.surfaceVariant,
-                                        ) {
-                                            coil3.compose.AsyncImage(
-                                                model = url,
-                                                contentDescription = null,
-                                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                        HousePhotoField(
+                            photos = state.draftPhotos,
+                            photosLabel = stringResource(R.string.customer_house_photos),
+                            emptyText = stringResource(R.string.customer_photos_empty),
+                            uploadingText = stringResource(R.string.customer_photo_uploading),
+                            fromGalleryText = stringResource(R.string.customer_photo_from_gallery),
+                            takePhotoText = stringResource(R.string.customer_photo_take_photo),
+                            removeContentDescription = stringResource(R.string.cd_customer_remove_photo),
+                            uploadFailedText = stringResource(R.string.customer_photo_upload_failed),
+                            onAddPhoto = onAddEditorPhoto,
+                            onRemovePhoto = onRemoveEditorPhoto,
+                            onUploadError = { message -> photoError = message },
+                            isUploading = state.isUploadingPhoto,
+                            busy = state.isSaving,
+                            imageModelFor = { entry -> StagedPhotos.fileForEntry(editorContext, entry) ?: entry },
+                        )
+                        photoError?.let { msg ->
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
                         }
 
                         if (state.isExisting) {

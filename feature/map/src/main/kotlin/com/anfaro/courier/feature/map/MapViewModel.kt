@@ -67,6 +67,7 @@ data class MapUiState(
     val selectedIds: Set<String> = emptySet(),
     val selectedFiltered: List<MapCustomer> = emptyList(),
     val startCoordinate: RouteCoordinate? = null,
+    val pickedCoordinate: RouteCoordinate? = null,
     val startLink: String = "",
     val isResolvingStart: Boolean = false,
     val isLocating: Boolean = false,
@@ -88,6 +89,7 @@ private data class MapLocalState(
     val clusterFilterId: String? = null,
     val selectedIds: Set<String> = emptySet(),
     val startCoordinate: RouteCoordinate? = null,
+    val pickedCoordinate: RouteCoordinate? = null,
     val startLink: String = "",
     val isResolvingStart: Boolean = false,
     val isLocating: Boolean = false,
@@ -220,6 +222,7 @@ class MapViewModel @Inject constructor(
             selectedIds = local.selectedIds,
             selectedFiltered = filtered.filter { it.customer.id in local.selectedIds },
             startCoordinate = local.startCoordinate,
+            pickedCoordinate = local.pickedCoordinate,
             startLink = local.startLink,
             isResolvingStart = local.isResolvingStart,
             isLocating = local.isLocating,
@@ -422,6 +425,10 @@ class MapViewModel @Inject constructor(
 
     fun setLocating(locating: Boolean) {
         localState.update { it.copy(isLocating = locating) }
+    }
+
+    fun setPickedCoordinate(coordinate: RouteCoordinate?) {
+        localState.update { it.copy(pickedCoordinate = coordinate) }
     }
 
     fun setMyLocation(coordinate: RouteCoordinate) {

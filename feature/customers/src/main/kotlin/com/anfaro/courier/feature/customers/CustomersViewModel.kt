@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.anfaro.courier.core.data.auth.SessionStore
 import com.anfaro.courier.core.data.repository.ClusterRepository
 import com.anfaro.courier.core.data.repository.CustomerRepository
+import com.anfaro.courier.core.data.repository.HousePhotoRepository
 import com.anfaro.courier.core.data.repository.PlaceholderCustomer
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.data.repository.SyncRepository
@@ -12,6 +13,8 @@ import com.anfaro.courier.core.data.repository.VisitRepository
 import com.anfaro.courier.core.data.sync.housePhotoUrls
 import com.anfaro.courier.core.network.SyncApi
 import com.anfaro.courier.core.data.util.IdGenerator
+import com.anfaro.courier.core.data.util.LocationPickStore
+import com.anfaro.courier.core.data.util.StagedPhotos
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.CustomerVisitEntity
@@ -147,6 +150,10 @@ data class CustomerEditorState(
     val accessInfo: String = "",
     val notes: String = "",
     val selectedClusterIds: Set<String> = emptySet(),
+    val draftPhotos: List<String> = emptyList(),
+    val isUploadingPhoto: Boolean = false,
+    val latitude: String = "",
+    val longitude: String = "",
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isExisting: Boolean = false,
@@ -160,6 +167,7 @@ class CustomersViewModel @Inject constructor(
     private val customerRepository: CustomerRepository,
     clusterRepository: ClusterRepository,
     private val visitRepository: VisitRepository,
+    private val housePhotoRepository: HousePhotoRepository,
     private val sessionRepository: SessionRepository,
     private val syncRepository: SyncRepository,
     private val syncApi: SyncApi,
@@ -407,6 +415,26 @@ class CustomersViewModel @Inject constructor(
         }
     }
 
+    init {
+        viewModelScope.launch {
+            LocationPickStore.result.collect { result ->
+                if (result != null) {
+                    updateEditor { current ->
+                        if (current.customerId == result.customerId) {
+                            current.copy(
+                                latitude = String.format(java.util.Locale.US, "%.6f", result.latitude),
+                                longitude = String.format(java.util.Locale.US, "%.6f", result.longitude),
+                                error = null,
+                            )
+                        } else {
+                            current
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fun openNewCustomer() {
         _editorState.value = CustomerEditorState(
             customerId = IdGenerator.newId(),
@@ -427,6 +455,10 @@ class CustomersViewModel @Inject constructor(
                 _editorState.value = null
                 _message.value = "Customer not found"
             } else {
+                val remotePhotos = housePhotoUrls(customer).filter {
+                    it.startsWith("http://", ignoreCase = true) ||
+                        it.startsWith("https://", ignoreCase = true)
+                }
                 _editorState.value = CustomerEditorState(
                     customerId = customer.id,
                     name = customer.name,
@@ -435,10 +467,23 @@ class CustomersViewModel @Inject constructor(
                     landmark = customer.landmark.orEmpty(),
                     accessInfo = customer.accessInfo.orEmpty(),
                     notes = customer.notes.orEmpty(),
+                    latitude = customer.latitude.orEmpty(),
+                    longitude = customer.longitude.orEmpty(),
+                    draftPhotos = remotePhotos,
                     selectedClusterIds = clusterIds.toSet(),
                     isExisting = true,
                     existing = customer,
                 )
+                val pending = housePhotoRepository.pendingStagedPhotos(customer.id)
+                val merged = remotePhotos + pending.filter { it !in remotePhotos }
+                housePhotoRepository.cleanupOrphanedStaged(merged)
+                _editorState.update { current ->
+                    if (current?.customerId == customer.id) {
+                        current.copy(draftPhotos = merged)
+                    } else {
+                        current
+                    }
+                }
             }
         }
     }
@@ -453,6 +498,59 @@ class CustomersViewModel @Inject constructor(
     fun onLandmarkChange(value: String) = updateEditor { it.copy(landmark = value, error = null) }
     fun onAccessInfoChange(value: String) = updateEditor { it.copy(accessInfo = value, error = null) }
     fun onNotesChange(value: String) = updateEditor { it.copy(notes = value, error = null) }
+    fun onLatitudeChange(value: String) = updateEditor { it.copy(latitude = value, error = null) }
+    fun onLongitudeChange(value: String) = updateEditor { it.copy(longitude = value, error = null) }
+
+    fun onLocationCaptured(latitude: Double, longitude: Double) {
+        updateEditor { current ->
+            current.copy(
+                latitude = String.format(java.util.Locale.US, "%.6f", latitude),
+                longitude = String.format(java.util.Locale.US, "%.6f", longitude),
+                error = null,
+            )
+        }
+    }
+
+    fun onClearLocation() {
+        updateEditor { it.copy(latitude = "", longitude = "", error = null) }
+    }
+
+    fun addEditorPhoto(
+        bytes: ByteArray,
+        filename: String,
+        contentType: String,
+        onResult: (Result<String>) -> Unit = {},
+    ) {
+        val current = _editorState.value ?: return
+        if (current.isUploadingPhoto) {
+            onResult(Result.failure(IllegalStateException("Upload already in progress")))
+            return
+        }
+        updateEditor { it.copy(isUploadingPhoto = true) }
+        viewModelScope.launch {
+            val result = housePhotoRepository.stagePhoto(bytes)
+            result.onSuccess { entry ->
+                updateEditor { state ->
+                    state.copy(
+                        isUploadingPhoto = false,
+                        draftPhotos = if (entry in state.draftPhotos) state.draftPhotos else state.draftPhotos + entry,
+                    )
+                }
+            }.onFailure {
+                updateEditor { state -> state.copy(isUploadingPhoto = false) }
+            }
+            onResult(result)
+        }
+    }
+
+    fun removeEditorPhoto(entry: String) {
+        if (StagedPhotos.isStaged(entry)) {
+            viewModelScope.launch { housePhotoRepository.discardStaged(entry) }
+        }
+        updateEditor { state ->
+            state.copy(draftPhotos = state.draftPhotos.filter { it != entry })
+        }
+    }
 
     fun toggleClusterSelection(clusterId: String) {
         updateEditor { state ->
@@ -485,10 +583,27 @@ class CustomersViewModel @Inject constructor(
             _editorState.value = current.copy(error = "Address is required")
             return
         }
+        val latRaw = current.latitude.trim()
+        val lngRaw = current.longitude.trim()
+        val parsedLat = latRaw.toDoubleOrNull()
+        val parsedLng = lngRaw.toDoubleOrNull()
+        val locationValid = when {
+            latRaw.isEmpty() && lngRaw.isEmpty() -> true
+            parsedLat == null || parsedLng == null -> false
+            parsedLat.isNaN() || parsedLng.isNaN() -> false
+            parsedLat !in -90.0..90.0 || parsedLng !in -180.0..180.0 -> false
+            else -> true
+        }
+        if (!locationValid) {
+            _editorState.value = current.copy(error = "Invalid coordinates")
+            return
+        }
         viewModelScope.launch {
             _editorState.update { it?.copy(isSaving = true, error = null) }
             val base = current.existing
                 ?: CustomerEntity(id = current.customerId, name = "", address = "")
+            val remoteDraft = current.draftPhotos.filterNot { StagedPhotos.isStaged(it) }
+            val stagedDraft = current.draftPhotos.filter { StagedPhotos.isStaged(it) }
             val entity = base.copy(
                 name = current.name,
                 phoneNumber = current.phoneNumber,
@@ -496,16 +611,30 @@ class CustomersViewModel @Inject constructor(
                 landmark = current.landmark,
                 accessInfo = current.accessInfo,
                 notes = current.notes,
+                latitude = latRaw.ifBlank { null },
+                longitude = lngRaw.ifBlank { null },
+                housePictureUrl = remoteDraft.firstOrNull(),
+                housePicturesJson = housePhotoUrlsJson(remoteDraft),
             )
-            val result = customerRepository.save(entity, current.selectedClusterIds.toList())
-            result.onSuccess {
-                _editorState.value = null
+            val saveResult = customerRepository.save(entity, current.selectedClusterIds.toList())
+            var enqueueFailure: Throwable? = null
+            if (saveResult.isSuccess) {
+                for (entry in stagedDraft) {
+                    val enqueueResult = housePhotoRepository.enqueuePhotoUpload(entity.id, entry)
+                    if (enqueueResult.isFailure) {
+                        enqueueFailure = enqueueResult.exceptionOrNull()
+                        break
+                    }
+                }
             }
-            result.onFailure { error ->
+            if (saveResult.isSuccess && enqueueFailure == null) {
+                _editorState.value = null
+            } else {
+                val error = saveResult.exceptionOrNull() ?: enqueueFailure
                 _editorState.update {
                     it?.copy(
                         isSaving = false,
-                        error = error.message ?: "Unable to save customer",
+                        error = error?.message ?: "Unable to save customer",
                     )
                 }
             }

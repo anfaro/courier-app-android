@@ -2,6 +2,7 @@ package com.anfaro.courier.core.data.sync
 
 import com.anfaro.courier.core.data.auth.Session
 import com.anfaro.courier.core.data.auth.SessionStore
+import com.anfaro.courier.core.data.repository.HousePhotoRepository
 import com.anfaro.courier.core.database.dao.ClusterDao
 import com.anfaro.courier.core.database.dao.CustomerDao
 import com.anfaro.courier.core.database.dao.OutboxDao
@@ -20,6 +21,9 @@ import com.anfaro.courier.core.network.model.PushMutationDto
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import javax.inject.Inject
@@ -45,6 +49,7 @@ class SyncEngine @Inject constructor(
     private val savedRouteDao: SavedRouteDao,
     private val outboxDao: OutboxDao,
     private val syncStateDao: SyncStateDao,
+    private val housePhotoRepository: HousePhotoRepository,
 ) {
     private val syncMutex = Mutex()
 
@@ -66,10 +71,10 @@ class SyncEngine @Inject constructor(
     }
 
     private suspend fun pushOutbox(initialSession: Session): Int {
+        var pushed = processPendingPhotoUploads()
         val pending = outboxDao.pending()
-        if (pending.isEmpty()) return 0
-
-        var pushed = 0
+            .filter { it.type != HousePhotoRepository.PHOTO_UPLOAD_TYPE }
+        if (pending.isEmpty()) return pushed
         for (batch in pending.chunked(MAX_MUTATIONS_PER_PUSH)) {
             val session = sessionStore.session.value ?: initialSession
             val mutations = batch.map { it.toPushDto() }
@@ -159,6 +164,55 @@ class SyncEngine @Inject constructor(
             }
         }
         return pushed
+    }
+
+
+    /**
+     * Processes queued `photo.upload` items locally (cache-first staged
+     * house photos), oldest first. Each success appends the hosted URL to
+     * the customer (coalescing into its pending upsert). Stops at the
+     * first failure so an offline device doesn't burn connect timeouts.
+     */
+    private suspend fun processPendingPhotoUploads(): Int {
+        val items = outboxDao.pending()
+            .filter { it.type == HousePhotoRepository.PHOTO_UPLOAD_TYPE }
+        if (items.isEmpty()) return 0
+        var processed = 0
+        val now = System.currentTimeMillis()
+        for (item in items) {
+            val payload = runCatching {
+                json.parseToJsonElement(item.payloadJson).jsonObject
+            }.getOrNull()
+            val customerId = payload?.get("customerId")?.jsonPrimitive?.contentOrNull
+            val fileName = payload?.get("fileName")?.jsonPrimitive?.contentOrNull ?: item.entityId
+            if (customerId == null) {
+                outboxDao.deleteById(item.id)
+                continue
+            }
+            if (!housePhotoRepository.stagedFileExists(fileName)) {
+                outboxDao.deleteById(item.id)
+                continue
+            }
+            val result = housePhotoRepository.processPhotoUpload(customerId, fileName)
+            result.fold(
+                onSuccess = {
+                    housePhotoRepository.deleteStagedFile(fileName)
+                    outboxDao.deleteById(item.id)
+                    processed++
+                },
+                onFailure = { error ->
+                    outboxDao.upsert(
+                        item.copy(
+                            attempts = item.attempts + 1,
+                            lastError = error.message ?: "Photo upload failed",
+                            updatedAt = now,
+                        ),
+                    )
+                    return processed
+                },
+            )
+        }
+        return processed
     }
 
     private suspend fun pullAll(initialSession: Session, fullPull: Boolean): PullOutcome {

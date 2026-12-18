@@ -77,6 +77,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierBottomNav
 import com.anfaro.courier.core.designsystem.components.CourierBottomNavItem
 import com.anfaro.courier.core.designsystem.components.rememberFloatingBarScrollBehavior
+import com.anfaro.courier.core.data.util.LocationPickStore
 import com.anfaro.courier.core.designsystem.components.CourierLogo
 import com.anfaro.courier.core.designsystem.theme.CourierBackground
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
@@ -153,6 +154,7 @@ private fun MainScaffold(
     var pendingOpenNewCustomer by remember { mutableStateOf(false) }
     var pendingOpenClusterId by remember { mutableStateOf<String?>(null) }
     var pendingOpenSessionId by remember { mutableStateOf<String?>(null) }
+    var locationPickActive by rememberSaveable { mutableStateOf(false) }
     var showAvatarMenu by rememberSaveable { mutableStateOf(false) }
     val bottomBarBehavior = rememberFloatingBarScrollBehavior()
 
@@ -316,6 +318,10 @@ private fun MainScaffold(
                                         onOpenCustomerConsumed = { pendingOpenCustomerId = null },
                                         openNewCustomer = pendingOpenNewCustomer,
                                         onOpenNewCustomerConsumed = { pendingOpenNewCustomer = false },
+                                        onPickLocationOnMap = {
+                                            locationPickActive = true
+                                            selectedTab = MainTab.Map
+                                        },
                                         onOpenCluster = { clusterId ->
                                             pendingOpenClusterId = clusterId
                                             customersSegment = 1
@@ -349,6 +355,17 @@ private fun MainScaffold(
                             preselectedCustomerIds = pendingMapCustomerIds,
                             modifier = Modifier.fillMaxSize(),
                             bottomInset = !useRail,
+                            locationPickMode = locationPickActive,
+                            onLocationPicked = { lat, lng ->
+                                LocationPickStore.complete(lat, lng)
+                                locationPickActive = false
+                                selectedTab = MainTab.Customers
+                            },
+                            onLocationPickExit = {
+                                LocationPickStore.cancel()
+                                locationPickActive = false
+                                selectedTab = MainTab.Customers
+                            },
                         )
                         else -> HomeRoute()
                     }

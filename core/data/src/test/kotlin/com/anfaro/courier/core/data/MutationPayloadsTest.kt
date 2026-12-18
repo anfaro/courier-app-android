@@ -188,6 +188,25 @@ class MutationPayloadsTest {
     }
 
     @Test
+    fun `session delivery payload includes geocode only when provided`() {
+        val entity = SessionDeliveryEntity(
+            id = "DEL0002",
+            sessionId = "SESS001",
+            incomingId = "INC0001",
+            customerId = "CUST001",
+            packages = "1",
+            status = "delivered",
+        )
+        val withoutGeo = MutationPayloads.sessionDelivery(entity)
+        assertEquals(null, withoutGeo["latitude"])
+        assertEquals(null, withoutGeo["longitude"])
+
+        val withGeo = MutationPayloads.sessionDelivery(entity, "-6.208800", "106.845600")
+        assertEquals("-6.208800", withGeo["latitude"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("106.845600", withGeo["longitude"]?.jsonPrimitive?.contentOrNull)
+    }
+
+    @Test
     fun `customer visit payload serializes timestamps, notes and nullable checkout`() {
         val visitedAt = Instant.parse("2026-02-01T02:30:00.000Z").toEpochMilli()
         val active = MutationPayloads.customerVisit(

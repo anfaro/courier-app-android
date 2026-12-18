@@ -122,13 +122,19 @@ object MutationPayloads {
         put("packages", entity.packages)
     }
 
-    fun sessionDelivery(entity: SessionDeliveryEntity): JsonObject = buildJsonObject {
+    fun sessionDelivery(
+        entity: SessionDeliveryEntity,
+        latitude: String? = null,
+        longitude: String? = null,
+    ): JsonObject = buildJsonObject {
         put("id", entity.id)
         put("sessionId", entity.sessionId)
         put("incomingId", entity.incomingId)
         put("customerId", entity.customerId)
         put("packages", entity.packages)
         put("status", entity.status)
+        if (latitude != null) put("latitude", latitude)
+        if (longitude != null) put("longitude", longitude)
     }
 
     fun customerVisit(entity: CustomerVisitEntity): JsonObject = buildJsonObject {
