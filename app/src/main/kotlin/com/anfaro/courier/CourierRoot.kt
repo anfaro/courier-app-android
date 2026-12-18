@@ -76,7 +76,6 @@ import com.anfaro.courier.core.designsystem.components.CourierBottomNavItem
 import com.anfaro.courier.core.designsystem.components.CourierLogo
 import com.anfaro.courier.core.designsystem.theme.CourierBackground
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
-import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
 import com.anfaro.courier.feature.admin.AdminRoute
 import com.anfaro.courier.feature.auth.LoginRoute
 import com.anfaro.courier.feature.clusters.ClustersRoute
@@ -466,7 +465,7 @@ private fun GlassHeader(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(glassSurfaceColor(alpha = 0.55f))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
@@ -636,7 +635,7 @@ private fun AvatarMenuOverlay(
                     .padding(top = 104.dp, end = 16.dp)
                     .width(288.dp),
                 shape = RoundedCornerShape(32.dp),
-                color = glassSurfaceColor(alpha = 0.85f),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 contentColor = tokens.textPrimary,
                 border = androidx.compose.foundation.BorderStroke(1.dp, tokens.cardBorder),
                 shadowElevation = 12.dp,
@@ -678,39 +677,39 @@ private fun AvatarMenuOverlay(
                     AvatarMenuItem(
                         label = stringResource(R.string.nav_gallery),
                         icon = Icons.Outlined.Home,
-                        iconBg = Color(0xFFEC4899).copy(alpha = 0.12f),
-                        iconTint = Color(0xFFDB2777),
+                        iconBg = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
+                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = onGallery,
                     )
                     AvatarMenuItem(
                         label = stringResource(com.anfaro.courier.feature.home.R.string.earnings_title),
                         icon = Icons.Outlined.AttachMoney,
-                        iconBg = Color(0xFF059669).copy(alpha = 0.12f),
-                        iconTint = Color(0xFF059669),
+                        iconBg = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
+                        iconTint = MaterialTheme.colorScheme.tertiary,
                         onClick = onEarnings,
                     )
                     if (isSuperAdmin) {
                         AvatarMenuItem(
                             label = stringResource(R.string.nav_admin),
                             icon = Icons.Outlined.AdminPanelSettings,
-                            iconBg = Color(0xFF7C3AED).copy(alpha = 0.12f),
-                            iconTint = Color(0xFF7C3AED),
+                            iconBg = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
+                            iconTint = MaterialTheme.colorScheme.secondary,
                             onClick = onAdmin,
                         )
                     }
                     AvatarMenuItem(
                         label = stringResource(R.string.nav_settings),
                         icon = Icons.Outlined.Settings,
-                        iconBg = Color(0xFF2563EB).copy(alpha = 0.10f),
-                        iconTint = Color(0xFF2563EB),
+                        iconBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                        iconTint = MaterialTheme.colorScheme.primary,
                         onClick = onSettings,
                     )
                     AvatarMenuItem(
                         label = stringResource(R.string.cd_logout),
                         icon = Icons.Outlined.Logout,
-                        iconBg = Color(0xFFDC2626).copy(alpha = 0.10f),
-                        iconTint = Color(0xFFDC2626),
-                        textColor = Color(0xFFDC2626),
+                        iconBg = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+                        iconTint = MaterialTheme.colorScheme.error,
+                        textColor = MaterialTheme.colorScheme.error,
                         onClick = onLogout,
                     )
                 }

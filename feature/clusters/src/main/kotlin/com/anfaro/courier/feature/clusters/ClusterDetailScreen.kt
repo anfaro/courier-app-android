@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.CourierPageHeader
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
-import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 
 @Composable
@@ -87,7 +86,7 @@ fun ClusterDetailScreen(
                         .fillMaxWidth()
                         .staggeredEnter(0),
                     shape = RoundedCornerShape(40.dp),
-                    color = glassSurfaceColor(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     contentColor = tokens.textPrimary,
                     border = BorderStroke(1.dp, tokens.cardBorder),
                     shadowElevation = 1.dp,
@@ -103,11 +102,11 @@ fun ClusterDetailScreen(
                             Surface(
                                 modifier = Modifier.size(56.dp),
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF7C3AED).copy(alpha = if (tokens.dark) 0.25f else 0.12f),
-                                contentColor = if (tokens.dark) Color(0xFFC4B5FD) else Color(0xFF6D28D9),
+                                color = MaterialTheme.colorScheme.secondary.copy(alpha = if (tokens.dark) 0.25f else 0.12f),
+                                contentColor = if (tokens.dark) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
                                 border = BorderStroke(
                                     1.dp,
-                                    Color(0xFF7C3AED).copy(alpha = 0.3f),
+                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f),
                                 ),
                                 shadowElevation = 1.dp,
                             ) {
@@ -146,11 +145,11 @@ fun ClusterDetailScreen(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF7C3AED).copy(alpha = if (tokens.dark) 0.16f else 0.07f),
+                                color = MaterialTheme.colorScheme.secondary.copy(alpha = if (tokens.dark) 0.16f else 0.07f),
                                 contentColor = tokens.textPrimary,
                                 border = BorderStroke(
                                     1.dp,
-                                    Color(0xFF7C3AED).copy(alpha = 0.22f),
+                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
                                 ),
                             ) {
                                 Column(
@@ -161,7 +160,7 @@ fun ClusterDetailScreen(
                                         text = stringResource(R.string.cluster_notes).uppercase(),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Black,
-                                        color = if (tokens.dark) Color(0xFFC4B5FD) else Color(0xFF6D28D9),
+                                        color = if (tokens.dark) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
                                     )
                                     Text(
                                         text = cluster.notes.orEmpty(),

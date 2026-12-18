@@ -98,7 +98,6 @@ import com.anfaro.courier.core.database.entity.SavedRouteEntity
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
-import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
 import com.anfaro.courier.core.network.RouteCoordinate
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -419,7 +418,7 @@ private fun MapScreen(
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = 16.dp),
                 shape = CircleShape,
-                color = glassSurfaceColor(alpha = 0.92f),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 contentColor = LocalCourierTokens.current.textPrimary,
                 border = BorderStroke(1.dp, LocalCourierTokens.current.cardBorder),
                 shadowElevation = 4.dp,
@@ -461,7 +460,7 @@ private fun MapScreen(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            color = glassSurfaceColor(alpha = 0.92f),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = LocalCourierTokens.current.textPrimary,
             border = BorderStroke(1.dp, LocalCourierTokens.current.cardBorder),
             shadowElevation = 8.dp,

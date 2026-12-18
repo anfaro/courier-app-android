@@ -171,21 +171,21 @@ fun HomeScreen(
                     Surface(
                         shape = CircleShape,
                         color = if (state.pendingChanges > 0) {
-                            Color(0xFFD97706).copy(alpha = 0.14f)
+                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
                         } else {
-                            Color(0xFF059669).copy(alpha = 0.12f)
+                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f)
                         },
                         contentColor = if (state.pendingChanges > 0) {
-                            Color(0xFFB45309)
+                            MaterialTheme.colorScheme.onSecondaryContainer
                         } else {
-                            Color(0xFF047857)
+                            MaterialTheme.colorScheme.onTertiaryContainer
                         },
                         border = BorderStroke(
                             1.dp,
                             if (state.pendingChanges > 0) {
-                                Color(0xFFD97706).copy(alpha = 0.35f)
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
                             } else {
-                                Color(0xFF059669).copy(alpha = 0.3f)
+                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)
                             },
                         ),
                     ) {
@@ -280,8 +280,8 @@ fun HomeScreen(
                         Surface(
                             modifier = Modifier.size(44.dp),
                             shape = CircleShape,
-                            color = Color(0xFF059669).copy(alpha = 0.12f),
-                            contentColor = Color(0xFF059669),
+                            color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
+                            contentColor = MaterialTheme.colorScheme.tertiary,
                         ) {
                             Box(
                                 modifier = Modifier.fillMaxSize(),
@@ -432,8 +432,8 @@ fun HomeScreen(
                                     Surface(
                                         modifier = Modifier.size(32.dp),
                                         shape = CircleShape,
-                                        color = Color(0xFF059669).copy(alpha = 0.12f),
-                                        contentColor = Color(0xFF059669),
+                                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
+                                        contentColor = MaterialTheme.colorScheme.tertiary,
                                     ) {
                                         Box(
                                             modifier = Modifier.fillMaxSize(),
@@ -662,9 +662,9 @@ private fun EarningsMiniCard(
                 .fillMaxWidth()
                 .clickable(onClick = onClick),
             shape = RoundedCornerShape(28.dp),
-            color = if (tokens.dark) Color(0xFF022C22).copy(alpha = 0.4f) else Color(0xFFECFDF5),
-            contentColor = if (tokens.dark) Color(0xFF6EE7B7) else Color(0xFF065F46),
-            border = BorderStroke(1.dp, Color(0xFF059669).copy(alpha = 0.3f)),
+            color = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)),
             shadowElevation = 1.dp,
         ) {
             Row(
@@ -677,7 +677,7 @@ private fun EarningsMiniCard(
                         text = stringResource(R.string.home_current_earnings).uppercase(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF059669),
+                        color = MaterialTheme.colorScheme.tertiary,
                     )
                     Text(
                         text = formatRupiahHome(state.earningsTotal),
@@ -687,13 +687,13 @@ private fun EarningsMiniCard(
                     Text(
                         text = stringResource(R.string.earnings_total_delivered, state.earningsDelivered),
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF059669).copy(alpha = 0.8f),
+                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.8f),
                     )
                 }
                 Icon(
                     imageVector = Icons.Outlined.ChevronRight,
                     contentDescription = null,
-                    tint = Color(0xFF059669).copy(alpha = 0.6f),
+                    tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f),
                 )
             }
         }
@@ -702,7 +702,7 @@ private fun EarningsMiniCard(
             modifier = modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF059669), Color(0xFF047857))))
+                .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)))
                 .clickable(onClick = onClick)
                 .padding(20.dp),
         ) {
@@ -715,13 +715,13 @@ private fun EarningsMiniCard(
                         text = stringResource(R.string.earnings_title).uppercase(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFFD1FAE5),
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
                     )
                     Text(
                         text = stringResource(R.string.home_current_earnings),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onPrimary,
                     )
                     Text(
                         text = stringResource(R.string.home_track_performance),
@@ -732,8 +732,8 @@ private fun EarningsMiniCard(
                 Surface(
                     modifier = Modifier.size(52.dp),
                     shape = CircleShape,
-                    color = Color.White,
-                    contentColor = Color(0xFF059669),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     shadowElevation = 4.dp,
                 ) {
                     Box(

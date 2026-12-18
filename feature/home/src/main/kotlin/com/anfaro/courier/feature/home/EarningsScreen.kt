@@ -179,7 +179,7 @@ fun EarningsScreen(
                                     text = formatRupiah(day.earnings, locale),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF059669),
+                                    color = MaterialTheme.colorScheme.tertiary,
                                 )
                             }
                         }
@@ -213,7 +213,7 @@ private fun EarningsHeroCard(
             .clip(MaterialTheme.shapes.extraLarge)
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF10B981), Color(0xFF065F46)),
+                    listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary),
                 ),
             )
             .padding(24.dp),
@@ -234,7 +234,7 @@ private fun EarningsHeroCard(
                     text = stringResource(R.string.earnings_current_period).uppercase(locale),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFFA7F3D0),
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Surface(
@@ -274,12 +274,12 @@ private fun EarningsHeroCard(
                 style = MaterialTheme.typography.headlineMedium,
                 fontSize = androidx.compose.ui.unit.TextUnit(38f, androidx.compose.ui.unit.TextUnitType.Sp),
                 fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onPrimary,
             )
             Text(
                 text = stringResource(R.string.earnings_total_delivered, state.totalDelivered),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFA7F3D0),
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
             )
             Text(
                 text = stringResource(
@@ -287,7 +287,7 @@ private fun EarningsHeroCard(
                     formatDateShort(state.periodEnd, locale),
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF6EE7B7),
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
             )
         }
     }
@@ -365,7 +365,7 @@ private fun EarningsBarRow(
                     .clip(CircleShape)
                     .background(
                         Brush.horizontalGradient(
-                            listOf(Color(0xFF34D399), Color(0xFF10B981)),
+                            listOf(MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary),
                         ),
                     ),
             )

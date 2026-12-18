@@ -52,6 +52,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,9 +91,6 @@ import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.SectionHeader
 import com.anfaro.courier.core.designsystem.components.StatusPill
-import com.anfaro.courier.core.designsystem.theme.DangerRed
-import com.anfaro.courier.core.designsystem.theme.SuccessGreen
-import com.anfaro.courier.core.designsystem.theme.WarningAmber
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 import java.time.Instant
 import android.text.format.DateFormat
@@ -251,6 +252,7 @@ private fun LoadingScreen() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SessionsListScreen(
     sessions: List<SessionEntity>,
@@ -283,51 +285,28 @@ private fun SessionsListScreen(
                         fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
                         fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
                     )
-                    Surface(
+                    SingleChoiceSegmentedButtonRow(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = androidx.compose.foundation.shape.CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                        ),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            listOf(
-                                SessionPeriodFilter.CURRENT to stringResource(R.string.session_filter_current),
-                                SessionPeriodFilter.ALL to stringResource(R.string.session_filter_all),
-                            ).forEach { (filter, label) ->
-                                val selected = periodFilter == filter
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(androidx.compose.foundation.shape.CircleShape)
-                                        .background(
-                                            if (selected) {
-                                                MaterialTheme.colorScheme.secondaryContainer
-                                            } else {
-                                                androidx.compose.ui.graphics.Color.Transparent
-                                            },
-                                        )
-                                        .clickable { onPeriodFilterChange(filter) }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.onSecondaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    )
-                                }
+                        val periodOptions = listOf(
+                            SessionPeriodFilter.CURRENT to stringResource(R.string.session_filter_current),
+                            SessionPeriodFilter.ALL to stringResource(R.string.session_filter_all),
+                        )
+                        periodOptions.forEachIndexed { index, (filter, label) ->
+                            SegmentedButton(
+                                shape = SegmentedButtonDefaults.itemShape(
+                                    index = index,
+                                    count = periodOptions.size,
+                                ),
+                                onClick = { onPeriodFilterChange(filter) },
+                                selected = periodFilter == filter,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
                             }
                         }
                     }
@@ -1304,18 +1283,18 @@ private fun DeliveryStatusPill(status: String) {
     when (status) {
         SessionRepository.STATUS_DELIVERED -> StatusPill(
             text = stringResource(R.string.delivery_status_delivered),
-            containerColor = SuccessGreen.copy(alpha = 0.15f),
-            contentColor = SuccessGreen,
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         )
         SessionRepository.STATUS_RETURNED -> StatusPill(
             text = stringResource(R.string.delivery_status_returned),
-            containerColor = DangerRed.copy(alpha = 0.15f),
-            contentColor = DangerRed,
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
         )
         SessionRepository.STATUS_RESCHEDULED -> StatusPill(
             text = stringResource(R.string.delivery_status_rescheduled),
-            containerColor = WarningAmber.copy(alpha = 0.15f),
-            contentColor = WarningAmber,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         )
         else -> StatusPill(text = stringResource(R.string.delivery_status_pending))
     }

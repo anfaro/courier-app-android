@@ -313,9 +313,9 @@ fun CustomersScreen(
                             StatPill(
                                 count = state.pinnedCount,
                                 label = stringResource(R.string.customer_stat_pinned),
-                                container = Color(0xFF2563EB).copy(alpha = 0.10f),
-                                countColor = Color(0xFF1D4ED8),
-                                labelColor = Color(0xFF2563EB).copy(alpha = 0.75f),
+                                container = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                                countColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                labelColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
                                 icon = { tint ->
                                     Icon(
                                         imageVector = Icons.Outlined.Place,
@@ -328,9 +328,9 @@ fun CustomersScreen(
                             StatPill(
                                 count = state.visitedCount,
                                 label = stringResource(R.string.customer_stat_visited),
-                                container = Color(0xFF059669).copy(alpha = 0.10f),
-                                countColor = Color(0xFF047857),
-                                labelColor = Color(0xFF059669).copy(alpha = 0.75f),
+                                container = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.10f),
+                                countColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                labelColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.75f),
                                 icon = { tint ->
                                     Icon(
                                         imageVector = Icons.Outlined.Check,

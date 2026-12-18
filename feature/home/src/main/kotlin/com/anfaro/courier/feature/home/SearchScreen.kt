@@ -278,8 +278,8 @@ fun SearchScreen(
                                 icon = {
                                     CircleLetter(
                                         text = customer.name.firstOrNull()?.uppercase() ?: "?",
-                                        bg = Color(0xFFDBEAFE),
-                                        fg = Color(0xFF1D4ED8),
+                                        bg = MaterialTheme.colorScheme.primaryContainer,
+                                        fg = MaterialTheme.colorScheme.onPrimaryContainer,
                                     )
                                 },
                                 onClick = { onOpenCustomer(customer.id) },
@@ -300,8 +300,8 @@ fun SearchScreen(
                                 icon = {
                                     CircleIcon(
                                         icon = { tint -> Icon(Icons.Outlined.Place, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp)) },
-                                        bg = Color(0xFFFFEDD5),
-                                        fg = Color(0xFFEA580C),
+                                        bg = MaterialTheme.colorScheme.tertiaryContainer,
+                                        fg = MaterialTheme.colorScheme.onTertiaryContainer,
                                     )
                                 },
                                 onClick = { onOpenCluster(cluster.id) },
@@ -322,8 +322,8 @@ fun SearchScreen(
                                 icon = {
                                     CircleIcon(
                                         icon = { tint -> Icon(Icons.Outlined.Route, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp)) },
-                                        bg = Color(0xFFDBEAFE),
-                                        fg = Color(0xFF1D4ED8),
+                                        bg = MaterialTheme.colorScheme.primaryContainer,
+                                        fg = MaterialTheme.colorScheme.onPrimaryContainer,
                                     )
                                 },
                                 onClick = { onOpenSession(session.id) },
@@ -344,8 +344,8 @@ fun SearchScreen(
                                 icon = {
                                     CircleLetter(
                                         text = user.name.firstOrNull()?.uppercase() ?: "?",
-                                        bg = Color(0xFFEDE9FE),
-                                        fg = Color(0xFF6D28D9),
+                                        bg = MaterialTheme.colorScheme.secondaryContainer,
+                                        fg = MaterialTheme.colorScheme.onSecondaryContainer,
                                     )
                                 },
                                 onClick = { onOpenStaff(user.id) },

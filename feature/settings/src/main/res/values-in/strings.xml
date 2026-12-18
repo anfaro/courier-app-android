@@ -14,6 +14,10 @@
     <string name="settings_mode_light">Terang</string>
     <string name="settings_mode_dark">Gelap</string>
     <string name="settings_mode_system">Sistem</string>
+    <string name="settings_palette">Palet aktif</string>
+    <string name="settings_color_primary">Primer</string>
+    <string name="settings_color_secondary">Sekunder</string>
+    <string name="settings_color_tertiary">Tersier</string>
     <string name="settings_dynamic_color">Warna dinamis</string>
     <string name="settings_dynamic_color_desc">Gunakan warna dari wallpaper Anda</string>
     <string name="settings_section_account">Akun</string>

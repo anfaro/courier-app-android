@@ -14,6 +14,10 @@
     <string name="settings_mode_light">Light</string>
     <string name="settings_mode_dark">Dark</string>
     <string name="settings_mode_system">System</string>
+    <string name="settings_palette">Active palette</string>
+    <string name="settings_color_primary">Primary</string>
+    <string name="settings_color_secondary">Secondary</string>
+    <string name="settings_color_tertiary">Tertiary</string>
     <string name="settings_dynamic_color">Dynamic color</string>
     <string name="settings_dynamic_color_desc">Use colors from your wallpaper</string>
     <string name="settings_section_account">Account</string>

@@ -60,7 +60,6 @@ import coil3.compose.AsyncImage
 import com.anfaro.courier.core.database.entity.CustomerVisitEntity
 import com.anfaro.courier.core.designsystem.components.CourierPageHeader
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
-import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 import java.time.Instant
 import java.time.LocalDate
@@ -201,7 +200,7 @@ fun CustomerDetailScreen(
                         .fillMaxWidth()
                         .staggeredEnter(1),
                     shape = RoundedCornerShape(40.dp),
-                    color = glassSurfaceColor(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     contentColor = tokens.textPrimary,
                     border = BorderStroke(1.dp, tokens.cardBorder),
                     shadowElevation = 0.dp,
@@ -255,27 +254,27 @@ fun CustomerDetailScreen(
                             TintedInfoBox(
                                 label = stringResource(R.string.customer_detail_landmark),
                                 value = customer.landmark.orEmpty(),
-                                container = Color(0xFF2563EB).copy(alpha = if (tokens.dark) 0.18f else 0.08f),
-                                borderColor = Color(0xFF2563EB).copy(alpha = 0.25f),
-                                labelColor = if (tokens.dark) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
+                                container = MaterialTheme.colorScheme.primary.copy(alpha = if (tokens.dark) 0.18f else 0.08f),
+                                borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                                labelColor = if (tokens.dark) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }
                         if (!customer.accessInfo.isNullOrBlank()) {
                             TintedInfoBox(
                                 label = stringResource(R.string.customer_detail_access),
                                 value = customer.accessInfo.orEmpty(),
-                                container = Color(0xFFD97706).copy(alpha = if (tokens.dark) 0.18f else 0.08f),
-                                borderColor = Color(0xFFD97706).copy(alpha = 0.25f),
-                                labelColor = if (tokens.dark) Color(0xFFFCD34D) else Color(0xFFB45309),
+                                container = MaterialTheme.colorScheme.secondary.copy(alpha = if (tokens.dark) 0.18f else 0.08f),
+                                borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f),
+                                labelColor = if (tokens.dark) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
                             )
                         }
                         if (!customer.notes.isNullOrBlank()) {
                             TintedInfoBox(
                                 label = stringResource(R.string.customer_detail_notes),
                                 value = customer.notes.orEmpty(),
-                                container = Color(0xFFEA580C).copy(alpha = if (tokens.dark) 0.18f else 0.08f),
-                                borderColor = Color(0xFFEA580C).copy(alpha = 0.25f),
-                                labelColor = if (tokens.dark) Color(0xFFFDBA74) else Color(0xFFC2410C),
+                                container = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = if (tokens.dark) 0.18f else 0.08f),
+                                borderColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.25f),
+                                labelColor = if (tokens.dark) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
                             )
                         }
                         if (detail.clusters.isNotEmpty()) {
@@ -287,11 +286,11 @@ fun CustomerDetailScreen(
                                     Surface(
                                         modifier = Modifier.clickable { onOpenCluster(cluster.id) },
                                         shape = CircleShape,
-                                        color = Color(0xFF7C3AED).copy(alpha = if (tokens.dark) 0.22f else 0.08f),
-                                        contentColor = if (tokens.dark) Color(0xFFC4B5FD) else Color(0xFF6D28D9),
+                                        color = MaterialTheme.colorScheme.secondary.copy(alpha = if (tokens.dark) 0.22f else 0.08f),
+                                        contentColor = if (tokens.dark) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
                                         border = BorderStroke(
                                             1.dp,
-                                            Color(0xFF7C3AED).copy(alpha = 0.3f),
+                                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f),
                                         ),
                                     ) {
                                         Row(
@@ -354,7 +353,7 @@ fun CustomerDetailScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(40.dp),
-                            color = glassSurfaceColor(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                             contentColor = tokens.textPrimary,
                             border = BorderStroke(1.dp, tokens.cardBorder),
                             shadowElevation = 0.dp,
@@ -556,27 +555,27 @@ private fun DeliveryPerformanceCard(
     val percent = detail.deliveredPercent
     val tier = when {
         percent >= 85 -> Tier(
-            border = Color(0xFF6EE7B7),
-            bg = if (tokens.dark) Color(0xFF059669).copy(alpha = 0.25f) else Color(0xFFECFDF5),
-            circleBg = if (tokens.dark) Color(0xFF059669).copy(alpha = 0.3f) else Color(0xFFD1FAE5),
-            text = if (tokens.dark) Color(0xFF6EE7B7) else Color(0xFF047857),
-            badge = Color(0xFF10B981),
+            border = MaterialTheme.colorScheme.onTertiaryContainer,
+            bg = if (tokens.dark) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f) else MaterialTheme.colorScheme.tertiaryContainer,
+            circleBg = if (tokens.dark) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.tertiaryContainer,
+            text = if (tokens.dark) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
+            badge = MaterialTheme.colorScheme.tertiary,
             labelRes = R.string.customer_tier_high,
         )
         percent >= 50 -> Tier(
-            border = Color(0xFFFCD34D),
-            bg = if (tokens.dark) Color(0xFFD97706).copy(alpha = 0.25f) else Color(0xFFFFFBEB),
-            circleBg = if (tokens.dark) Color(0xFFD97706).copy(alpha = 0.3f) else Color(0xFFFEF3C7),
-            text = if (tokens.dark) Color(0xFFFCD34D) else Color(0xFFB45309),
-            badge = Color(0xFFF59E0B),
+            border = MaterialTheme.colorScheme.onSecondaryContainer,
+            bg = if (tokens.dark) MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f) else MaterialTheme.colorScheme.secondaryContainer,
+            circleBg = if (tokens.dark) MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.primaryContainer,
+            text = if (tokens.dark) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+            badge = MaterialTheme.colorScheme.secondary,
             labelRes = R.string.customer_tier_medium,
         )
         else -> Tier(
-            border = Color(0xFFFCA5A5),
-            bg = if (tokens.dark) Color(0xFFDC2626).copy(alpha = 0.25f) else Color(0xFFFEF2F2),
-            circleBg = if (tokens.dark) Color(0xFFDC2626).copy(alpha = 0.3f) else Color(0xFFFEE2E2),
-            text = if (tokens.dark) Color(0xFFFCA5A5) else Color(0xFFB91C1C),
-            badge = Color(0xFFEF4444),
+            border = MaterialTheme.colorScheme.onErrorContainer,
+            bg = if (tokens.dark) MaterialTheme.colorScheme.error.copy(alpha = 0.25f) else MaterialTheme.colorScheme.errorContainer,
+            circleBg = if (tokens.dark) MaterialTheme.colorScheme.error.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            text = if (tokens.dark) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onErrorContainer,
+            badge = MaterialTheme.colorScheme.error,
             labelRes = R.string.customer_tier_low,
         )
     }
@@ -680,7 +679,7 @@ private fun TimelineCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(40.dp),
-        color = glassSurfaceColor(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = tokens.textPrimary,
         border = BorderStroke(1.dp, tokens.cardBorder),
         shadowElevation = 0.dp,
@@ -696,13 +695,13 @@ private fun TimelineCard(
                 color = tokens.textSecondary.copy(alpha = 0.6f),
             )
             TimelineEntry(
-                dotColor = Color(0xFF3B82F6),
+                dotColor = MaterialTheme.colorScheme.primary,
                 title = stringResource(R.string.customer_detail_profile_created),
                 date = formatTimelineDate(createdAt, locale),
                 showLine = true,
             )
             TimelineEntry(
-                dotColor = Color(0xFF10B981),
+                dotColor = MaterialTheme.colorScheme.tertiary,
                 title = stringResource(R.string.customer_detail_last_update),
                 date = formatTimelineDate(updatedAt, locale),
                 showLine = false,

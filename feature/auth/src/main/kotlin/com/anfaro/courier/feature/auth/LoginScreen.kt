@@ -56,7 +56,6 @@ import com.anfaro.courier.core.designsystem.components.CourierButton
 import com.anfaro.courier.core.designsystem.components.courierFieldColors
 import com.anfaro.courier.core.designsystem.theme.LocalCourierThemeState
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
-import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
 import com.anfaro.courier.core.designsystem.theme.ThemeMode
 
 @Composable
@@ -137,7 +136,7 @@ fun LoginScreen(
             modifier = Modifier
                 .size(80.dp)
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF2563EB)),
+                .background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -176,7 +175,7 @@ fun LoginScreen(
                 .fillMaxWidth()
                 .widthIn(0.dp, 448.dp),
             shape = RoundedCornerShape(40.dp),
-            color = glassSurfaceColor(alpha = 0.88f),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = tokens.textPrimary,
             border = BorderStroke(1.dp, tokens.cardBorder),
             shadowElevation = 0.dp,
@@ -189,9 +188,9 @@ fun LoginScreen(
                 if (error != null) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFFDC2626).copy(alpha = if (tokens.dark) 0.18f else 0.08f),
-                        contentColor = Color(0xFFDC2626),
-                        border = BorderStroke(1.dp, Color(0xFFDC2626).copy(alpha = 0.3f)),
+                        color = MaterialTheme.colorScheme.error.copy(alpha = if (tokens.dark) 0.18f else 0.08f),
+                        contentColor = MaterialTheme.colorScheme.error,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f)),
                     ) {
                         Text(
                             text = error,

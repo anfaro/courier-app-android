@@ -25,6 +25,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -178,8 +182,8 @@ fun SettingsScreen(
                                 } else {
                                     state.role.ifBlank { stringResource(R.string.settings_role_courier) }
                                 }).uppercase(),
-                                containerColor = Color(0xFF7C3AED).copy(alpha = 0.14f),
-                                contentColor = Color(0xFF7C3AED),
+                                containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f),
+                                contentColor = MaterialTheme.colorScheme.secondary,
                             )
                         }
                     }
@@ -476,6 +480,7 @@ private fun IssueCard(issue: OutboxMutationEntity) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppearanceCard() {
     val themeState = LocalCourierThemeState.current
@@ -515,53 +520,93 @@ private fun AppearanceCard() {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // M3 Expressive segmented control (custom pill row).
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
-            ) {
-                Row(
-                    modifier = Modifier.padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    listOf(
-                        ThemeMode.LIGHT to stringResource(R.string.settings_mode_light),
-                        ThemeMode.DARK to stringResource(R.string.settings_mode_dark),
-                        ThemeMode.SYSTEM to stringResource(R.string.settings_mode_system),
-                    ).forEach { (mode, label) ->
-                        val selected = themeState.mode == mode
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(
-                                    if (selected) {
-                                        MaterialTheme.colorScheme.secondaryContainer
-                                    } else {
-                                        androidx.compose.ui.graphics.Color.Transparent
-                                    },
-                                )
-                                .clickable { themeState.updateMode(mode) }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                val modes = listOf(
+                    ThemeMode.LIGHT to stringResource(R.string.settings_mode_light),
+                    ThemeMode.DARK to stringResource(R.string.settings_mode_dark),
+                    ThemeMode.SYSTEM to stringResource(R.string.settings_mode_system),
+                )
+                modes.forEachIndexed { index, (mode, label) ->
+                    SegmentedButton(
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = modes.size,
+                        ),
+                        onClick = { themeState.updateMode(mode) },
+                        selected = themeState.mode == mode,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(label)
                     }
                 }
             }
+
+            Text(
+                text = stringResource(R.string.settings_palette),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                PaletteSwatch(
+                    label = stringResource(R.string.settings_color_primary),
+                    container = MaterialTheme.colorScheme.primaryContainer,
+                    content = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                PaletteSwatch(
+                    label = stringResource(R.string.settings_color_secondary),
+                    container = MaterialTheme.colorScheme.secondaryContainer,
+                    content = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                PaletteSwatch(
+                    label = stringResource(R.string.settings_color_tertiary),
+                    container = MaterialTheme.colorScheme.tertiaryContainer,
+                    content = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+            }
         }
+    }
+}
+
+
+@Composable
+private fun PaletteSwatch(
+    label: String,
+    container: androidx.compose.ui.graphics.Color,
+    content: androidx.compose.ui.graphics.Color,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Surface(
+            modifier = Modifier.size(44.dp),
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = container,
+            contentColor = content,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant,
+            ),
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label.firstOrNull()?.uppercase() ?: "?",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

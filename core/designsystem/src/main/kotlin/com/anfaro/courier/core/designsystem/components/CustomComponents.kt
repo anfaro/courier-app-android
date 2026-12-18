@@ -67,15 +67,16 @@ import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
  */
 @Composable
 fun CourierLogo(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 34.dp) {
+    val scheme = MaterialTheme.colorScheme
     Canvas(modifier = modifier.size(size)) {
         val scale = this.size.width / 40f
         fun p(x: Float, y: Float) = Offset(x * scale, y * scale)
 
         // Speed lines (left)
         val lineColors = listOf(
-            Color(0xFF60A5FA).copy(alpha = 0.4f),
-            Color(0xFF3B82F6).copy(alpha = 0.6f),
-            Color(0xFF2563EB).copy(alpha = 0.8f),
+            scheme.primary.copy(alpha = 0.45f),
+            scheme.primary.copy(alpha = 0.65f),
+            scheme.primary.copy(alpha = 0.85f),
         )
         val lines = listOf(
             4f to 14f to (12f to 14f),
@@ -105,7 +106,7 @@ fun CourierLogo(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp
         drawPath(
             path = hexagon,
             brush = Brush.linearGradient(
-                colors = listOf(Color(0xFF2563EB), Color(0xFF4F46E5)),
+                colors = listOf(scheme.primary, scheme.tertiary),
                 start = p(18f, 8f),
                 end = p(38f, 32f),
             ),
