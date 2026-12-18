@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,6 +55,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
@@ -73,6 +76,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierBottomNav
 import com.anfaro.courier.core.designsystem.components.CourierBottomNavItem
+import com.anfaro.courier.core.designsystem.components.rememberFloatingBarScrollBehavior
 import com.anfaro.courier.core.designsystem.components.CourierLogo
 import com.anfaro.courier.core.designsystem.theme.CourierBackground
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
@@ -150,6 +154,12 @@ private fun MainScaffold(
     var pendingOpenClusterId by remember { mutableStateOf<String?>(null) }
     var pendingOpenSessionId by remember { mutableStateOf<String?>(null) }
     var showAvatarMenu by rememberSaveable { mutableStateOf(false) }
+    val bottomBarBehavior = rememberFloatingBarScrollBehavior()
+
+    LaunchedEffect(selectedTab, overlay) {
+        bottomBarBehavior.enabled = selectedTab != MainTab.Map
+        bottomBarBehavior.show()
+    }
 
     fun closeOverlay() {
         overlay = null
@@ -175,21 +185,6 @@ private fun MainScaffold(
                     onAvatarClick = { showAvatarMenu = true },
                 )
             },
-            bottomBar = {
-                if (overlay == null && !useRail) {
-                    CourierBottomNav(
-                        items = MainTab.entries.map { tab ->
-                            CourierBottomNavItem(
-                                label = stringResource(tab.labelRes),
-                                icon = tab.icon,
-                                badgeCount = if (tab == MainTab.Today) pendingCount else 0,
-                            )
-                        },
-                        selectedIndex = selectedTab.ordinal,
-                        onSelect = { index -> selectedTab = MainTab.entries[index] },
-                    )
-                }
-            },
         ) { innerPadding ->
           Row(modifier = Modifier.padding(innerPadding)) {
             if (useRail && overlay == null) {
@@ -211,7 +206,8 @@ private fun MainScaffold(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .nestedScroll(bottomBarBehavior.connection),
                 contentAlignment = Alignment.TopCenter,
             ) {
               Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxSize()) {
@@ -352,6 +348,7 @@ private fun MainScaffold(
                         MainTab.Map -> MapRoute(
                             preselectedCustomerIds = pendingMapCustomerIds,
                             modifier = Modifier.fillMaxSize(),
+                            bottomInset = !useRail,
                         )
                         else -> HomeRoute()
                     }
@@ -360,6 +357,32 @@ private fun MainScaffold(
             }
           }
         }
+        }
+        if (overlay == null && !useRail) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CourierBottomNav(
+                    items = MainTab.entries.map { tab ->
+                        CourierBottomNavItem(
+                            label = stringResource(tab.labelRes),
+                            icon = tab.icon,
+                            badgeCount = if (tab == MainTab.Today) pendingCount else 0,
+                        )
+                    },
+                    selectedIndex = selectedTab.ordinal,
+                    onSelect = { index -> selectedTab = MainTab.entries[index] },
+                    visible = bottomBarBehavior.visible || selectedTab == MainTab.Map,
+                    modifier = Modifier
+                        .widthIn(max = 480.dp)
+                        .fillMaxWidth(),
+                )
+            }
         }
       }
 

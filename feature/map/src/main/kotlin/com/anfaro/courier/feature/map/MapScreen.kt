@@ -158,6 +158,7 @@ private val MAP_STYLE_JSON = """
 fun MapRoute(
     preselectedCustomerIds: List<String>? = null,
     modifier: Modifier = Modifier,
+    bottomInset: Boolean = true,
     viewModel: MapViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -207,6 +208,7 @@ fun MapRoute(
     MapScreen(
         state = state,
         modifier = modifier,
+        bottomInset = bottomInset,
         onToggleCustomer = viewModel::toggleCustomer,
         onSelectAllFiltered = viewModel::selectAllFiltered,
         onDeselectAll = viewModel::deselectAll,
@@ -233,6 +235,7 @@ fun MapRoute(
 private fun MapScreen(
     state: MapUiState,
     modifier: Modifier = Modifier,
+    bottomInset: Boolean = true,
     onToggleCustomer: (String) -> Unit,
     onSelectAllFiltered: () -> Unit,
     onDeselectAll: () -> Unit,
@@ -458,7 +461,9 @@ private fun MapScreen(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = if (bottomInset) 96.dp else 0.dp),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = LocalCourierTokens.current.textPrimary,

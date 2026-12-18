@@ -49,6 +49,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -59,6 +65,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 
 /**
@@ -260,6 +267,77 @@ fun CourierPageHeader(
     }
 }
 
+/**
+ * Auto-hide behavior for the floating bottom bar: hides while the user
+ * scrolls down through content, shows again on scroll-up, on fling
+ * toward the top, or when [show] is called (tab switch, entering Map).
+ * Attach [connection] via `Modifier.nestedScroll(...)` on the content.
+ */
+class FloatingBarScrollBehavior internal constructor(
+    private val thresholdPx: Float,
+) {
+    var visible by androidx.compose.runtime.mutableStateOf(true)
+        private set
+
+    /** When false, scroll deltas are ignored (e.g. on the Map tab). */
+    var enabled: Boolean = true
+
+    private var accumulatedPx: Float = 0f
+
+    fun show() {
+        visible = true
+        accumulatedPx = 0f
+    }
+
+    val connection: NestedScrollConnection = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (enabled) {
+                onScrollDelta(available.y)
+            }
+            return Offset.Zero
+        }
+
+        override fun onPostFling(consumed: Offset, available: Offset): Offset {
+            if (enabled) {
+                when {
+                    available.y > FLING_VELOCITY_THRESHOLD -> show()
+                    available.y < -FLING_VELOCITY_THRESHOLD -> {
+                        visible = false
+                        accumulatedPx = 0f
+                    }
+                }
+            }
+            return Offset.Zero
+        }
+    }
+
+    private fun onScrollDelta(dy: Float) {
+        if (dy == 0f) return
+        // finger down (dy > 0) scrolls content up toward the top -> show;
+        // finger up (dy < 0) scrolls down through content -> hide.
+        if ((dy > 0f && accumulatedPx < 0f) || (dy < 0f && accumulatedPx > 0f)) {
+            accumulatedPx = 0f
+        }
+        accumulatedPx += dy
+        if (accumulatedPx >= thresholdPx) {
+            show()
+        } else if (accumulatedPx <= -thresholdPx) {
+            visible = false
+            accumulatedPx = 0f
+        }
+    }
+
+    private companion object {
+        const val FLING_VELOCITY_THRESHOLD = 400f
+    }
+}
+
+@Composable
+fun rememberFloatingBarScrollBehavior(): FloatingBarScrollBehavior {
+    val thresholdPx = with(LocalDensity.current) { 18.dp.toPx() }
+    return remember(thresholdPx) { FloatingBarScrollBehavior(thresholdPx) }
+}
+
 data class CourierBottomNavItem(
     val label: String,
     val icon: ImageVector,
@@ -267,9 +345,10 @@ data class CourierBottomNavItem(
 )
 
 /**
- * Bottom navigation matching the web BottomNav: 64dp glass bar with gently
- * rounded top corners, items with a sliding active pill (shared-element
- * style spring), scaling icons, and 11sp bold labels.
+ * Material You floating bottom navigation: a pill-shaped tonal bar meant
+ * to float over content (caller handles outer margins / nav-bar inset).
+ * Slides down and fades out when [visible] is false (auto-hide on scroll).
+ * Items keep the sliding M3 indicator pill and spring icon scaling.
  */
 @Composable
 fun CourierBottomNav(
@@ -277,21 +356,37 @@ fun CourierBottomNav(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    visible: Boolean = true,
 ) {
     val tokens = LocalCourierTokens.current
-    Column(modifier = modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant),
-        )
+    val density = LocalDensity.current
+    val hideOffsetPx = with(density) { 96.dp.toPx() }
+    val offsetY by animateFloatAsState(
+        targetValue = if (visible) 0f else hideOffsetPx,
+        animationSpec = CourierMotion.standard(),
+        label = "floating-nav-offset",
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = CourierMotion.standard(),
+        label = "floating-nav-alpha",
+    )
+    Surface(
+        modifier = modifier
+            .graphicsLayer {
+                translationY = offsetY
+                this.alpha = alpha
+            }
+            .then(if (!visible) Modifier.semantics { invisibleToUser() } else Modifier),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 3.dp,
+    ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .navigationBarsPadding()
-                .height(76.dp),
+                .height(64.dp),
         ) {
             val itemWidth = maxWidth / items.size
             val indicatorWidth = 56.dp
@@ -303,11 +398,11 @@ fun CourierBottomNav(
                 ),
                 label = "bottom-nav-pill",
             )
-            // M3 Expressive navigation indicator: 56x32 pill centered on
-            // the selected item's icon, sliding with spring physics.
+            // M3 navigation indicator: 56x32 pill centered on the
+            // selected item's icon, sliding with spring physics.
             Box(
                 modifier = Modifier
-                    .offset(x = pillOffset, y = 12.dp)
+                    .offset(x = pillOffset, y = 9.dp)
                     .width(indicatorWidth)
                     .height(32.dp)
                     .background(
@@ -356,7 +451,7 @@ fun CourierBottomNav(
                                     contentDescription = item.label,
                                     modifier = Modifier.size(24.dp),
                                     tint = if (selected) {
-                                        tokens.textPrimary
+                                        MaterialTheme.colorScheme.onSurface
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
@@ -370,7 +465,7 @@ fun CourierBottomNav(
                             fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp),
                             lineHeight = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp),
                             color = if (selected) {
-                                tokens.textPrimary
+                                MaterialTheme.colorScheme.onSurface
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
