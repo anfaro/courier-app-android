@@ -165,6 +165,33 @@ data class CustomerEditorState(
     val existing: CustomerEntity? = null,
 )
 
+enum class DeliveryHistoryPreset { ALL, THIS_MONTH, LAST_30_DAYS, CUSTOM }
+
+data class DeliveryHistoryEntry(
+    val deliveryId: String,
+    val sessionId: String,
+    val date: String,
+    val status: String,
+    val packages: Int,
+    val incomingTimeMillis: Long?,
+)
+
+data class CustomerDeliveryHistoryUiState(
+    val customer: CustomerEntity? = null,
+    val preset: DeliveryHistoryPreset = DeliveryHistoryPreset.ALL,
+    val customStart: java.time.LocalDate? = null,
+    val customEnd: java.time.LocalDate? = null,
+    val entries: List<DeliveryHistoryEntry> = emptyList(),
+    val delivered: Int = 0,
+    val returned: Int = 0,
+    val rescheduled: Int = 0,
+    val pending: Int = 0,
+) {
+    val total: Int get() = delivered + returned + rescheduled + pending
+    val sessionCount: Int get() = entries.map { it.sessionId }.distinct().size
+    fun fraction(count: Int): Float = if (total > 0) count.toFloat() / total.toFloat() else 0f
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class CustomersViewModel @Inject constructor(
@@ -428,6 +455,103 @@ class CustomersViewModel @Inject constructor(
             else -> clusterId
         }
     }
+
+    private val historyPreset = MutableStateFlow(DeliveryHistoryPreset.ALL)
+    private val historyCustomRange = MutableStateFlow<Pair<java.time.LocalDate, java.time.LocalDate>?>(null)
+
+    fun setHistoryPreset(preset: DeliveryHistoryPreset) {
+        historyPreset.value = preset
+        if (preset != DeliveryHistoryPreset.CUSTOM) {
+            historyCustomRange.value = null
+        }
+    }
+
+    fun setHistoryCustomRange(start: java.time.LocalDate, end: java.time.LocalDate) {
+        val ordered = if (start.isAfter(end)) end to start else start to end
+        historyCustomRange.value = ordered
+        historyPreset.value = DeliveryHistoryPreset.CUSTOM
+    }
+
+    fun clearHistoryFilter() {
+        historyPreset.value = DeliveryHistoryPreset.ALL
+        historyCustomRange.value = null
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val historyDeliveries = viewingCustomerId
+        .flatMapLatest { customerId ->
+            if (customerId == null) {
+                flowOf(emptyList())
+            } else {
+                sessionRepository.observeDeliveriesForCustomer(customerId)
+            }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val deliveryHistoryState: StateFlow<CustomerDeliveryHistoryUiState> = combine(
+        detailState,
+        historyDeliveries,
+        sessionRepository.observeSessions(),
+        sessionRepository.observeAllIncomings(),
+        combine(historyPreset, historyCustomRange) { preset, range -> preset to range },
+    ) { detail, deliveries, sessions, incomings, filter ->
+        val (preset, customRange) = filter
+        val customer = detail?.customer
+        if (customer == null) {
+            CustomerDeliveryHistoryUiState(preset = preset)
+        } else {
+            val today = java.time.LocalDate.now()
+            val bounds: Pair<java.time.LocalDate, java.time.LocalDate>? = when (preset) {
+                DeliveryHistoryPreset.ALL -> null
+                DeliveryHistoryPreset.THIS_MONTH -> today.withDayOfMonth(1) to today
+                DeliveryHistoryPreset.LAST_30_DAYS -> today.minusDays(29) to today
+                DeliveryHistoryPreset.CUSTOM -> customRange
+            }
+            val dateBySession = sessions.associate { it.id to it.date }
+            val timeByIncoming = incomings.associate { it.id to it.time }
+            val entries = deliveries
+                .mapNotNull { delivery ->
+                    val date = dateBySession[delivery.sessionId] ?: return@mapNotNull null
+                    val parsed = runCatching { java.time.LocalDate.parse(date) }.getOrNull()
+                        ?: return@mapNotNull null
+                    if (bounds != null && (parsed.isBefore(bounds.first) || parsed.isAfter(bounds.second))) {
+                        return@mapNotNull null
+                    }
+                    DeliveryHistoryEntry(
+                        deliveryId = delivery.id,
+                        sessionId = delivery.sessionId,
+                        date = date,
+                        status = delivery.status,
+                        packages = delivery.packages.toIntOrNull() ?: 0,
+                        incomingTimeMillis = timeByIncoming[delivery.incomingId],
+                    )
+                }
+                .sortedWith(
+                    compareByDescending<DeliveryHistoryEntry> { it.date }
+                        .thenByDescending { it.incomingTimeMillis ?: 0L },
+                )
+            fun sumStatus(status: String) = entries
+                .filter { it.status == status }
+                .sumOf { it.packages }
+            CustomerDeliveryHistoryUiState(
+                customer = customer,
+                preset = preset,
+                customStart = customRange?.first,
+                customEnd = customRange?.second,
+                entries = entries,
+                delivered = sumStatus(SessionRepository.STATUS_DELIVERED),
+                returned = sumStatus(SessionRepository.STATUS_RETURNED),
+                rescheduled = sumStatus(SessionRepository.STATUS_RESCHEDULED),
+                pending = entries
+                    .filter { it.status == SessionRepository.STATUS_PENDING }
+                    .sumOf { it.packages },
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = CustomerDeliveryHistoryUiState(),
+    )
 
     init {
         viewModelScope.launch {

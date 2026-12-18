@@ -27,6 +27,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Edit
@@ -79,6 +80,7 @@ fun CustomerDetailScreen(
     onOpenCluster: (String) -> Unit,
     onOpenSession: (String) -> Unit,
     onCheckOut: (String, (Result<Unit>) -> Unit) -> Unit,
+    onOpenDeliveryHistory: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val customer = detail.customer
@@ -354,48 +356,61 @@ fun CustomerDetailScreen(
                             color = tokens.textSecondary,
                         )
                         Surface(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onOpenDeliveryHistory),
                             shape = RoundedCornerShape(40.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             contentColor = tokens.textPrimary,
                             border = BorderStroke(1.dp, tokens.cardBorder),
                             shadowElevation = 0.dp,
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                detail.sessionHistory.forEach { history ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .clickable { onOpenSession(history.sessionId) }
-                                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(44.dp),
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        Text(
-                                            text = formatHistoryDate(history.date, locale),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = tokens.textPrimary,
+                                        Icon(
+                                            imageVector = Icons.Outlined.History,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(22.dp),
                                         )
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            Text(
-                                                text = "${history.packageCount} ${stringResource(R.string.customer_detail_pkg)}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = tokens.textSecondary,
-                                            )
-                                            Icon(
-                                                imageVector = Icons.Outlined.ChevronRight,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
-                                                tint = tokens.textSecondary.copy(alpha = 0.5f),
-                                            )
-                                        }
                                     }
                                 }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.customer_detail_delivery_history),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.customer_history_summary,
+                                            detail.sessionHistory.size,
+                                            detail.totalPackages,
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = tokens.textSecondary,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.ChevronRight,
+                                    contentDescription = null,
+                                    tint = tokens.textSecondary.copy(alpha = 0.5f),
+                                )
                             }
                         }
                     }

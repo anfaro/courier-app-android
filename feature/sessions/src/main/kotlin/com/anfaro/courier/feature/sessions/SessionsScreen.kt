@@ -109,6 +109,8 @@ import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.SectionHeader
 import com.anfaro.courier.core.designsystem.components.StatusBarSegment
 import com.anfaro.courier.core.designsystem.components.StatusLegendRow
+import com.anfaro.courier.core.designsystem.components.StatusColumnChart
+import com.anfaro.courier.core.designsystem.components.StatusColumnSegment
 import com.anfaro.courier.core.designsystem.components.StatusStackedBar
 import com.anfaro.courier.core.designsystem.components.StatusPill
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
@@ -381,36 +383,30 @@ private fun SessionsListScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            StatusStackedBar(
-                                segments = statusTotals.barSegments(),
-                                height = 14.dp,
+                            StatusColumnChart(
+                                segments = listOf(
+                                    StatusColumnSegment(
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                        label = stringResource(R.string.delivery_status_delivered),
+                                        value = statusTotals.delivered,
+                                    ),
+                                    StatusColumnSegment(
+                                        color = MaterialTheme.colorScheme.error,
+                                        label = stringResource(R.string.delivery_status_returned),
+                                        value = statusTotals.returned,
+                                    ),
+                                    StatusColumnSegment(
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        label = stringResource(R.string.delivery_status_rescheduled),
+                                        value = statusTotals.rescheduled,
+                                    ),
+                                    StatusColumnSegment(
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        label = stringResource(R.string.delivery_status_pending),
+                                        value = statusTotals.pending,
+                                    ),
+                                ),
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                StatusLegendRow(
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                    label = stringResource(R.string.delivery_status_delivered),
-                                    count = statusTotals.delivered,
-                                    percent = (statusTotals.fraction(statusTotals.delivered) * 100).roundToInt(),
-                                )
-                                StatusLegendRow(
-                                    color = MaterialTheme.colorScheme.error,
-                                    label = stringResource(R.string.delivery_status_returned),
-                                    count = statusTotals.returned,
-                                    percent = (statusTotals.fraction(statusTotals.returned) * 100).roundToInt(),
-                                )
-                                StatusLegendRow(
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    label = stringResource(R.string.delivery_status_rescheduled),
-                                    count = statusTotals.rescheduled,
-                                    percent = (statusTotals.fraction(statusTotals.rescheduled) * 100).roundToInt(),
-                                )
-                                StatusLegendRow(
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    label = stringResource(R.string.delivery_status_pending),
-                                    count = statusTotals.pending,
-                                    percent = (statusTotals.fraction(statusTotals.pending) * 100).roundToInt(),
-                                )
-                            }
                         }
                     }
                 }

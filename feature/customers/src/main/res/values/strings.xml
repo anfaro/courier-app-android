@@ -104,4 +104,12 @@
     <string name="delivery_status_delivered">Delivered</string>
     <string name="delivery_status_returned">Returned</string>
     <string name="delivery_status_rescheduled">Rescheduled</string>
+    <string name="delivery_history_preset_all">All time</string>
+    <string name="delivery_history_preset_month">This month</string>
+    <string name="delivery_history_preset_days30">Last 30 days</string>
+    <string name="delivery_history_custom">Custom</string>
+    <string name="customer_history_summary">%1$d sessions · %2$d packages</string>
+    <string name="customer_history_empty_range">No deliveries in this period</string>
+    <string name="customer_history_clear_filter">Clear filter</string>
+    <string name="customer_history_packages">%1$d packages</string>
 </resources>

@@ -60,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.outlined.MyLocation
@@ -120,6 +121,14 @@ fun CustomersRoute(
     val visits by viewModel.visits.collectAsStateWithLifecycle()
     val activeVisit by viewModel.activeVisit.collectAsStateWithLifecycle()
     val detail by viewModel.detailState.collectAsStateWithLifecycle()
+    val deliveryHistory by viewModel.deliveryHistoryState.collectAsStateWithLifecycle()
+    var showDeliveryHistory by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = showDeliveryHistory) {
+        showDeliveryHistory = false
+    }
+    LaunchedEffect(detail?.customer?.id) {
+        showDeliveryHistory = false
+    }
 
     LaunchedEffect(openCustomerId) {
         if (!openCustomerId.isNullOrBlank()) {
@@ -162,6 +171,17 @@ fun CustomersRoute(
                         .background(LocalCourierTokens.current.cardBorder.copy(alpha = 0.6f)),
                 )
                 Box(modifier = Modifier.weight(0.58f)) {
+                    if (showDeliveryHistory) {
+                        CustomerDeliveryHistoryScreen(
+                            state = deliveryHistory,
+                            onBack = { showDeliveryHistory = false },
+                            onOpenSession = onOpenSession,
+                            onPresetChange = viewModel::setHistoryPreset,
+                            onCustomRange = viewModel::setHistoryCustomRange,
+                            onClearFilter = viewModel::clearHistoryFilter,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
                     CustomerDetailScreen(
                         detail = detailState!!,
                         onBack = viewModel::closeCustomerDetails,
@@ -172,10 +192,23 @@ fun CustomersRoute(
                         onOpenCluster = onOpenCluster,
                         onOpenSession = onOpenSession,
                         onCheckOut = viewModel::checkOut,
+                        onOpenDeliveryHistory = { showDeliveryHistory = true },
                     )
+                    }
                 }
             }
         } else if (detailState != null) {
+            if (showDeliveryHistory) {
+                CustomerDeliveryHistoryScreen(
+                    state = deliveryHistory,
+                    onBack = { showDeliveryHistory = false },
+                    onOpenSession = onOpenSession,
+                    onPresetChange = viewModel::setHistoryPreset,
+                    onCustomRange = viewModel::setHistoryCustomRange,
+                    onClearFilter = viewModel::clearHistoryFilter,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
             CustomerDetailScreen(
                 detail = detailState,
                 onBack = viewModel::closeCustomerDetails,
@@ -186,7 +219,9 @@ fun CustomersRoute(
                 onOpenCluster = onOpenCluster,
                 onOpenSession = onOpenSession,
                 onCheckOut = viewModel::checkOut,
+                onOpenDeliveryHistory = { showDeliveryHistory = true },
             )
+            }
         } else {
         val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
         CustomersScreen(

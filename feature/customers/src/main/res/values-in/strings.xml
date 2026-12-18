@@ -104,4 +104,12 @@
     <string name="delivery_status_delivered">Terkirim</string>
     <string name="delivery_status_returned">Dikembalikan</string>
     <string name="delivery_status_rescheduled">Dijadwalkan ulang</string>
+    <string name="delivery_history_preset_all">Semua waktu</string>
+    <string name="delivery_history_preset_month">Bulan ini</string>
+    <string name="delivery_history_preset_days30">30 hari terakhir</string>
+    <string name="delivery_history_custom">Kustom</string>
+    <string name="customer_history_summary">%1$d sesi · %2$d paket</string>
+    <string name="customer_history_empty_range">Tidak ada pengiriman pada periode ini</string>
+    <string name="customer_history_clear_filter">Hapus filter</string>
+    <string name="customer_history_packages">%1$d paket</string>
 </resources>
