@@ -136,6 +136,7 @@ private val DELIVERY_STATUSES = listOf(
 @Composable
 fun SessionsRoute(
     onOpenMap: (List<String>) -> Unit = {},
+    onOpenCustomer: (String) -> Unit = {},
     openSessionId: String? = null,
     onOpenSessionConsumed: () -> Unit = {},
     viewModel: SessionsViewModel = hiltViewModel(),
