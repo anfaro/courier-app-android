@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -54,7 +55,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
@@ -297,7 +298,7 @@ class FloatingBarScrollBehavior internal constructor(
             return Offset.Zero
         }
 
-        override fun onPostFling(consumed: Offset, available: Offset): Offset {
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
             if (enabled) {
                 when {
                     available.y > FLING_VELOCITY_THRESHOLD -> show()
@@ -307,7 +308,7 @@ class FloatingBarScrollBehavior internal constructor(
                     }
                 }
             }
-            return Offset.Zero
+            return Velocity.Zero
         }
     }
 
