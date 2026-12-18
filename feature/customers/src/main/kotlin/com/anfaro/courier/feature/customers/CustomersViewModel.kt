@@ -11,6 +11,7 @@ import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.data.repository.SyncRepository
 import com.anfaro.courier.core.data.repository.VisitRepository
 import com.anfaro.courier.core.data.sync.housePhotoUrls
+import com.anfaro.courier.core.data.sync.housePhotoUrlsJson
 import com.anfaro.courier.core.network.SyncApi
 import com.anfaro.courier.core.data.util.IdGenerator
 import com.anfaro.courier.core.data.util.LocationPickStore
