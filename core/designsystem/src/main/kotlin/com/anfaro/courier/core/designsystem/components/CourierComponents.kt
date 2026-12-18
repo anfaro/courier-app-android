@@ -16,29 +16,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
-import com.anfaro.courier.core.designsystem.theme.glassBorderColor
-import com.anfaro.courier.core.designsystem.theme.glassSurfaceColor
 
 @Composable
 fun CourierCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val tokens = LocalCourierTokens.current
-    val containerColor = tokens.cardBg.copy(alpha = maxOf(0.82f, tokens.cardBg.alpha))
+    // Material You: flat tonal container, no border or shadow wash.
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = containerColor,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        border = BorderStroke(tokens.cardBorderWidth, glassBorderColor()),
-        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation),
-        // Translucent glass containers must not get M3's tonal elevation
-        // overlay tint, which renders as a gray wash over the backdrop.
-        // (Card's surfaceTintColor is supplied via colors above in M3.)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         content()
     }
@@ -74,9 +66,8 @@ fun StatusPill(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(999.dp),
-        color = containerColor.copy(alpha = 0.82f),
+        color = containerColor,
         contentColor = contentColor,
-        border = BorderStroke(1.dp, glassBorderColor()),
     ) {
         Text(
             text = text,

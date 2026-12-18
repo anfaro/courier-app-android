@@ -155,30 +155,9 @@ fun CourierTheme(
     } else {
         baseTokens.toColorScheme()
     }
-    // When dynamic color is active, derive glass tokens from the dynamic
-    // scheme so surfaces, blobs, and text stay in the wallpaper palette.
-    val tokens = if (useDynamic) {
-        baseTokens.copy(
-            backgroundSolid = colorScheme.background,
-            backgroundTint = colorScheme.background.copy(alpha = 0.5f),
-            textPrimary = colorScheme.onSurface,
-            textSecondary = colorScheme.onSurfaceVariant,
-            cardBg = colorScheme.surface.copy(alpha = 0.82f),
-            cardBorder = colorScheme.outline.copy(alpha = 0.35f),
-            inputBg = colorScheme.surfaceContainerHigh,
-            surfaceHover = colorScheme.surfaceContainerHighest,
-            primary = colorScheme.primary,
-            blobs = listOf(
-                colorScheme.primary.copy(alpha = 0.38f),
-                colorScheme.tertiary.copy(alpha = 0.32f),
-                colorScheme.secondary.copy(alpha = 0.34f),
-                colorScheme.primaryContainer.copy(alpha = 0.5f),
-            ),
-            scrim = colorScheme.background.copy(alpha = if (dark) 0.45f else 0.35f),
-        )
-    } else {
-        baseTokens
-    }
+    // Material You: tokens always mirror the active scheme (wallpaper
+    // dynamic color on API 31+, baseline brand scheme otherwise).
+    val tokens = if (useDynamic) tokensFromColorScheme(colorScheme, dark) else baseTokens
 
     CompositionLocalProvider(
         LocalCourierThemeState provides themeState,

@@ -172,7 +172,7 @@ fun CourierSearchField(
         shape = CircleShape,
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = tokens.inputBg,
-            unfocusedContainerColor = tokens.surfaceHover.copy(alpha = 0.8f),
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             disabledContainerColor = tokens.inputBg,
             focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
             unfocusedBorderColor = tokens.cardBorder,
@@ -219,17 +219,15 @@ fun CourierPageHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(tokens.cardBg.copy(alpha = minOf(0.85f, maxOf(0.6f, tokens.cardBg.alpha))))
+                .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Surface(
                 shape = CircleShape,
-                color = tokens.cardBg,
-                contentColor = tokens.textSecondary,
-                border = BorderStroke(1.dp, tokens.cardBorder),
-                shadowElevation = 1.dp,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ) {
                 IconButton(
                     onClick = onBack,
@@ -256,7 +254,7 @@ fun CourierPageHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(tokens.cardBorder.copy(alpha = 0.5f)),
+                .background(MaterialTheme.colorScheme.outlineVariant),
         )
     }
 }
@@ -285,12 +283,12 @@ fun CourierBottomNav(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(tokens.cardBorder.copy(alpha = 0.5f)),
+                .background(MaterialTheme.colorScheme.outlineVariant),
         )
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(tokens.cardBg.copy(alpha = maxOf(0.72f, tokens.cardBg.alpha)))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
                 .navigationBarsPadding()
                 .height(76.dp),
         ) {
@@ -312,9 +310,7 @@ fun CourierBottomNav(
                     .width(indicatorWidth)
                     .height(32.dp)
                     .background(
-                        color = MaterialTheme.colorScheme.primary.copy(
-                            alpha = if (tokens.dark) 0.20f else 0.13f,
-                        ),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
                         shape = CircleShape,
                     ),
             )
@@ -361,7 +357,7 @@ fun CourierBottomNav(
                                     tint = if (selected) {
                                         tokens.textPrimary
                                     } else {
-                                        tokens.textSecondary.copy(alpha = 0.85f)
+                                        MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                                 )
                             }
@@ -375,7 +371,7 @@ fun CourierBottomNav(
                             color = if (selected) {
                                 tokens.textPrimary
                             } else {
-                                tokens.textSecondary.copy(alpha = 0.6f)
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             maxLines = 1,
                         )
@@ -422,7 +418,7 @@ fun CourierButton(
                 containerColor = containerColor,
                 contentColor = contentColor,
             ),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 12.dp),
         ) {
             Text(
@@ -465,9 +461,9 @@ fun CourierOutlineButton(
             interactionSource = interactionSource,
             modifier = Modifier.fillMaxWidth(),
             shape = CircleShape,
-            border = BorderStroke(1.dp, tokens.cardBorder),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = tokens.cardBg,
+                containerColor = Color.Transparent,
                 contentColor = tokens.textPrimary,
             ),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 12.dp),
@@ -501,7 +497,7 @@ fun CourierNavigationRail(
         modifier = modifier
             .fillMaxHeight()
             .width(80.dp)
-            .background(tokens.cardBg.copy(alpha = maxOf(0.72f, tokens.cardBg.alpha)))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -531,9 +527,7 @@ fun CourierNavigationRail(
                         .height(32.dp)
                         .background(
                             color = if (selected) {
-                                MaterialTheme.colorScheme.primary.copy(
-                                    alpha = if (tokens.dark) 0.20f else 0.13f,
-                                )
+                                MaterialTheme.colorScheme.secondaryContainer
                             } else {
                                 Color.Transparent
                             },
@@ -565,7 +559,7 @@ fun CourierNavigationRail(
                                 tint = if (selected) {
                                     tokens.textPrimary
                                 } else {
-                                    tokens.textSecondary.copy(alpha = 0.85f)
+                                    MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                             )
                         }
@@ -578,7 +572,7 @@ fun CourierNavigationRail(
                     color = if (selected) {
                         tokens.textPrimary
                     } else {
-                        tokens.textSecondary.copy(alpha = 0.65f)
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     maxLines = 1,
                 )

@@ -19,24 +19,38 @@ import androidx.compose.ui.unit.dp
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
 /**
- * Material 3 Expressive design tokens for Courier.
+ * Material You (Material 3) design tokens for Courier.
  *
- * Brand fallback palette (used when dynamic color is off / pre-Android 12):
- * vivid blue primary with indigo/cyan accents over a soft tinted backdrop
- * with drifting color blobs. Glass surfaces use translucent fills with
- * hairline borders; elevation comes from borders, not shadows, so text
- * stays readable over the backdrop.
+ * On Android 12+ the active [ColorScheme] comes from wallpaper dynamic
+ * color; on older devices it falls back to a single baseline brand scheme
+ * (see [tokensFor]). Surfaces are opaque tonal containers
+ * (surfaceContainerLow/High/Highest), never translucent glass.
+ *
+ * Legacy field names ([cardBg], [cardBorder], [inputBg], [surfaceHover],
+ * [textPrimary], [textSecondary], [backgroundSolid]) are kept as a
+ * compatibility shim mapping to the corresponding Material You roles.
  */
 data class CourierTokens(
     val dark: Boolean,
-    val backgroundSolid: Color,
-    val backgroundTint: Color,
-    val textPrimary: Color,
-    val textSecondary: Color,
-    val cardBg: Color,
-    val cardBorder: Color,
-    val inputBg: Color,
-    val surfaceHover: Color,
+    // Rendered roles (Material You).
+    val background: Color,
+    val onBackground: Color,
+    val surface: Color,
+    val onSurface: Color,
+    val surfaceVariant: Color,
+    val onSurfaceVariant: Color,
+    val surfaceContainerLowest: Color,
+    val surfaceContainerLow: Color,
+    val surfaceContainer: Color,
+    val surfaceContainerHigh: Color,
+    val surfaceContainerHighest: Color,
+    val surfaceDim: Color,
+    val surfaceBright: Color,
+    val outline: Color,
+    val outlineVariant: Color,
+    val inverseSurface: Color,
+    val inverseOnSurface: Color,
+    val inversePrimary: Color,
     val primary: Color,
     val onPrimary: Color,
     val primaryContainer: Color,
@@ -47,17 +61,24 @@ data class CourierTokens(
     val onSecondaryContainer: Color,
     val tertiary: Color,
     val onTertiary: Color,
+    val tertiaryContainer: Color,
+    val onTertiaryContainer: Color,
     val error: Color,
     val onError: Color,
     val errorContainer: Color,
     val onErrorContainer: Color,
-    val blobs: List<Color>,
-    val showBlobs: Boolean,
-    val scrim: Color,
-    val cardElevation: androidx.compose.ui.unit.Dp,
-    val cardBorderWidth: androidx.compose.ui.unit.Dp,
     val shapes: Shapes,
-)
+) {
+    // Compatibility shim for pre-Material-You call sites.
+    val backgroundSolid: Color get() = background
+    val backgroundTint: Color get() = background
+    val textPrimary: Color get() = onSurface
+    val textSecondary: Color get() = onSurfaceVariant
+    val cardBg: Color get() = surfaceContainerLow
+    val cardBorder: Color get() = outlineVariant
+    val inputBg: Color get() = surfaceContainerHigh
+    val surfaceHover: Color get() = surfaceContainerHighest
+}
 
 private val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(12.dp),
@@ -67,119 +88,185 @@ private val ExpressiveShapes = Shapes(
     extraLarge = RoundedCornerShape(40.dp),
 )
 
+/** Single baseline brand scheme used when dynamic color is unavailable/off. */
 fun tokensFor(dark: Boolean): CourierTokens = if (!dark) {
     CourierTokens(
         dark = false,
-        backgroundSolid = Color(0xFFF4F6FB),
-        backgroundTint = Color(0xFFF4F6FB).copy(alpha = 0.5f),
-        textPrimary = Color(0xFF111827),
-        textSecondary = Color(0xFF4B5563),
-        cardBg = Color.White.copy(alpha = 0.55f),
-        cardBorder = Color.White.copy(alpha = 0.45f),
-        inputBg = Color.White.copy(alpha = 0.55f),
-        surfaceHover = Color(0xFFF1F5F9).copy(alpha = 0.7f),
+        background = Color(0xFFF8F9FE),
+        onBackground = Color(0xFF191C20),
+        surface = Color(0xFFF8F9FE),
+        onSurface = Color(0xFF191C20),
+        surfaceVariant = Color(0xFFE0E3EC),
+        onSurfaceVariant = Color(0xFF454B5C),
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Color(0xFFF1F3FA),
+        surfaceContainer = Color(0xFFECEEF6),
+        surfaceContainerHigh = Color(0xFFE6E8F1),
+        surfaceContainerHighest = Color(0xFFE0E3EC),
+        surfaceDim = Color(0xFFD9DCE4),
+        surfaceBright = Color(0xFFF8F9FE),
+        outline = Color(0xFF757B8C),
+        outlineVariant = Color(0xFFC3C8D8),
+        inverseSurface = Color(0xFF2E3138),
+        inverseOnSurface = Color(0xFFEFF1F7),
+        inversePrimary = Color(0xFFA9C7FF),
         primary = Color(0xFF2563EB),
         onPrimary = Color.White,
-        primaryContainer = Color(0xFFDBEAFE),
-        onPrimaryContainer = Color(0xFF1D4ED8),
-        secondary = Color(0xFF4338CA),
+        primaryContainer = Color(0xFFDAE2FF),
+        onPrimaryContainer = Color(0xFF00276E),
+        secondary = Color(0xFF55608A),
         onSecondary = Color.White,
-        secondaryContainer = Color(0xFFE0E7FF),
-        onSecondaryContainer = Color(0xFF312E81),
-        tertiary = Color(0xFF38BDF8),
-        onTertiary = Color(0xFF0F172A),
-        error = Color(0xFFDC2626),
+        secondaryContainer = Color(0xFFDCE1FF),
+        onSecondaryContainer = Color(0xFF131B3C),
+        tertiary = Color(0xFF006A6E),
+        onTertiary = Color.White,
+        tertiaryContainer = Color(0xFF9DF2F0),
+        onTertiaryContainer = Color(0xFF00201F),
+        error = Color(0xFFBA1A1A),
         onError = Color.White,
-        errorContainer = Color(0xFFFEE2E2),
-        onErrorContainer = Color(0xFF991B1B),
-        blobs = listOf(
-            Color(0xFF6366F1).copy(alpha = 0.40f),
-            Color(0xFFEC4899).copy(alpha = 0.34f),
-            Color(0xFF3B82F6).copy(alpha = 0.34f),
-            Color(0xFFA855F7).copy(alpha = 0.30f),
-        ),
-        showBlobs = true,
-        scrim = Color.White.copy(alpha = 0.35f),
-        cardElevation = 0.dp,
-        cardBorderWidth = 1.dp,
+        errorContainer = Color(0xFFFFDAD6),
+        onErrorContainer = Color(0xFF93000A),
         shapes = ExpressiveShapes,
     )
 } else {
     CourierTokens(
         dark = true,
-        backgroundSolid = Color(0xFF0C0E1A),
-        backgroundTint = Color(0xFF0C0E1A).copy(alpha = 0.5f),
-        textPrimary = Color(0xFFF8FAFC),
-        textSecondary = Color(0xFF94A3B8),
-        cardBg = Color(0xFF18203A).copy(alpha = 0.55f),
-        cardBorder = Color.White.copy(alpha = 0.28f),
-        inputBg = Color(0xFF161E30).copy(alpha = 0.6f),
-        surfaceHover = Color(0xFF1E293B).copy(alpha = 0.6f),
-        primary = Color(0xFF60A5FA),
-        onPrimary = Color(0xFF0B1220),
-        primaryContainer = Color(0xFF1E3A8A),
-        onPrimaryContainer = Color(0xFFDBEAFE),
-        secondary = Color(0xFFA5B4FC),
-        onSecondary = Color(0xFF1E1B4B),
-        secondaryContainer = Color(0xFF312E81),
-        onSecondaryContainer = Color(0xFFE0E7FF),
-        tertiary = Color(0xFF38BDF8),
-        onTertiary = Color(0xFF0B1220),
-        error = Color(0xFFF87171),
-        onError = Color(0xFF0B1220),
-        errorContainer = Color(0xFF7F1D1D),
-        onErrorContainer = Color(0xFFFECACA),
-        blobs = listOf(
-            Color(0xFF6366F1).copy(alpha = 0.40f),
-            Color(0xFFEC4899).copy(alpha = 0.32f),
-            Color(0xFF2563EB).copy(alpha = 0.36f),
-            Color(0xFFA855F7).copy(alpha = 0.34f),
-        ),
-        showBlobs = true,
-        scrim = Color(0xFF080A14).copy(alpha = 0.45f),
-        cardElevation = 0.dp,
-        cardBorderWidth = 1.dp,
+        background = Color(0xFF111319),
+        onBackground = Color(0xFFE3E5ED),
+        surface = Color(0xFF111319),
+        onSurface = Color(0xFFE3E5ED),
+        surfaceVariant = Color(0xFF31363F),
+        onSurfaceVariant = Color(0xFFC2C7D6),
+        surfaceContainerLowest = Color(0xFF0B0D12),
+        surfaceContainerLow = Color(0xFF181B22),
+        surfaceContainer = Color(0xFF1C1F27),
+        surfaceContainerHigh = Color(0xFF262A33),
+        surfaceContainerHighest = Color(0xFF31363F),
+        surfaceDim = Color(0xFF111319),
+        surfaceBright = Color(0xFF171A21),
+        outline = Color(0xFF8C93A5),
+        outlineVariant = Color(0xFF424756),
+        inverseSurface = Color(0xFFE3E5ED),
+        inverseOnSurface = Color(0xFF2E3138),
+        inversePrimary = Color(0xFF2563EB),
+        primary = Color(0xFFA9C7FF),
+        onPrimary = Color(0xFF002E70),
+        primaryContainer = Color(0xFF0049AE),
+        onPrimaryContainer = Color(0xFFDAE2FF),
+        secondary = Color(0xFFB9C4FF),
+        onSecondary = Color(0xFF1F2A5C),
+        secondaryContainer = Color(0xFF394678),
+        onSecondaryContainer = Color(0xFFDCE1FF),
+        tertiary = Color(0xFF7BD5D1),
+        onTertiary = Color(0xFF003737),
+        tertiaryContainer = Color(0xFF004F52),
+        onTertiaryContainer = Color(0xFF9DF2F0),
+        error = Color(0xFFFFB4AB),
+        onError = Color(0xFF690005),
+        errorContainer = Color(0xFF93000A),
+        onErrorContainer = Color(0xFFFFDAD6),
         shapes = ExpressiveShapes,
     )
 }
 
+/** Build tokens from any active scheme (dynamic or baseline). */
+fun tokensFromColorScheme(scheme: ColorScheme, dark: Boolean): CourierTokens = CourierTokens(
+    dark = dark,
+    background = scheme.background,
+    onBackground = scheme.onBackground,
+    surface = scheme.surface,
+    onSurface = scheme.onSurface,
+    surfaceVariant = scheme.surfaceVariant,
+    onSurfaceVariant = scheme.onSurfaceVariant,
+    surfaceContainerLowest = scheme.surfaceContainerLowest,
+    surfaceContainerLow = scheme.surfaceContainerLow,
+    surfaceContainer = scheme.surfaceContainer,
+    surfaceContainerHigh = scheme.surfaceContainerHigh,
+    surfaceContainerHighest = scheme.surfaceContainerHighest,
+    surfaceDim = scheme.surfaceDim,
+    surfaceBright = scheme.surfaceBright,
+    outline = scheme.outline,
+    outlineVariant = scheme.outlineVariant,
+    inverseSurface = scheme.inverseSurface,
+    inverseOnSurface = scheme.inverseOnSurface,
+    inversePrimary = scheme.inversePrimary,
+    primary = scheme.primary,
+    onPrimary = scheme.onPrimary,
+    primaryContainer = scheme.primaryContainer,
+    onPrimaryContainer = scheme.onPrimaryContainer,
+    secondary = scheme.secondary,
+    onSecondary = scheme.onSecondary,
+    secondaryContainer = scheme.secondaryContainer,
+    onSecondaryContainer = scheme.onSecondaryContainer,
+    tertiary = scheme.tertiary,
+    onTertiary = scheme.onTertiary,
+    tertiaryContainer = scheme.tertiaryContainer,
+    onTertiaryContainer = scheme.onTertiaryContainer,
+    error = scheme.error,
+    onError = scheme.onError,
+    errorContainer = scheme.errorContainer,
+    onErrorContainer = scheme.onErrorContainer,
+    shapes = ExpressiveShapes,
+)
+
 fun CourierTokens.toColorScheme(): ColorScheme {
-    val base = if (dark) darkColorScheme() else lightColorScheme()
-    return base.copy(
+    val builder = if (dark) ::darkColorScheme else ::lightColorScheme
+    return builder(
         primary = primary,
         onPrimary = onPrimary,
         primaryContainer = primaryContainer,
         onPrimaryContainer = onPrimaryContainer,
+        inversePrimary = inversePrimary,
         secondary = secondary,
         onSecondary = onSecondary,
         secondaryContainer = secondaryContainer,
         onSecondaryContainer = onSecondaryContainer,
         tertiary = tertiary,
         onTertiary = onTertiary,
-        background = backgroundTint,
-        onBackground = textPrimary,
-        surface = cardBg,
-        onSurface = textPrimary,
-        surfaceVariant = inputBg,
-        onSurfaceVariant = textSecondary,
-        surfaceContainer = cardBg,
-        surfaceContainerHigh = inputBg,
-        surfaceContainerHighest = surfaceHover,
-        surfaceContainerLow = cardBg,
-        surfaceContainerLowest = cardBg,
-        outline = cardBorder,
-        outlineVariant = cardBorder,
+        tertiaryContainer = tertiaryContainer,
+        onTertiaryContainer = onTertiaryContainer,
+        background = background,
+        onBackground = onBackground,
+        surface = surface,
+        onSurface = onSurface,
+        surfaceVariant = surfaceVariant,
+        onSurfaceVariant = onSurfaceVariant,
+        surfaceTint = primary,
+        inverseSurface = inverseSurface,
+        inverseOnSurface = inverseOnSurface,
         error = error,
         onError = onError,
         errorContainer = errorContainer,
         onErrorContainer = onErrorContainer,
+        outline = outline,
+        outlineVariant = outlineVariant,
+        scrim = Color.Black,
+        surfaceBright = surfaceBright,
+        surfaceContainer = surfaceContainer,
+        surfaceContainerHigh = surfaceContainerHigh,
+        surfaceContainerHighest = surfaceContainerHighest,
+        surfaceContainerLow = surfaceContainerLow,
+        surfaceContainerLowest = surfaceContainerLowest,
+        surfaceDim = surfaceDim,
+        primaryFixed = primaryContainer,
+        primaryFixedDim = secondaryContainer,
+        onPrimaryFixed = onPrimaryContainer,
+        onPrimaryFixedVariant = onPrimaryContainer,
+        secondaryFixed = secondaryContainer,
+        secondaryFixedDim = tertiaryContainer,
+        onSecondaryFixed = onSecondaryContainer,
+        onSecondaryFixedVariant = onSecondaryContainer,
+        tertiaryFixed = tertiaryContainer,
+        tertiaryFixedDim = tertiaryContainer,
+        onTertiaryFixed = onTertiaryContainer,
+        onTertiaryFixedVariant = onTertiaryContainer,
     )
 }
 
 /**
- * Persisted Material 3 Expressive preferences: light/dark/system mode and
- * dynamic color. (Replaces the previous web theme-style selection; the old
- * "theme-style" key is ignored.)
+ * Persisted Material You preferences: light/dark/system mode and
+ * dynamic (wallpaper) color. (Replaces the previous web theme-style
+ * selection; the old "theme-style" key is ignored.)
  */
 class CourierThemeState internal constructor(
     private val prefs: android.content.SharedPreferences,
