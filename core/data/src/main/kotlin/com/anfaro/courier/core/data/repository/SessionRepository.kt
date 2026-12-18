@@ -113,7 +113,10 @@ class SessionRepository @Inject constructor(
                 type = "session.upsert",
                 entityId = updated.id,
                 payload = MutationPayloads.session(updated),
-                baseVersion = existing.serverVersion.takeIf { it > 0 },
+                // Server bumps session version on every delivery recalc, so a
+                // carried baseVersion is stale by construction; the payload
+                // carries only date/finalized (totals are server-derived).
+                baseVersion = null,
             )
             Result.success(Unit)
         } catch (e: Exception) {
@@ -139,7 +142,7 @@ class SessionRepository @Inject constructor(
                 type = "session.upsert",
                 entityId = updated.id,
                 payload = MutationPayloads.session(updated),
-                baseVersion = existing.serverVersion.takeIf { it > 0 },
+                baseVersion = null,
             )
             Result.success(Unit)
         } catch (e: Exception) {
@@ -176,7 +179,19 @@ class SessionRepository @Inject constructor(
 
     /** Creates the singleton placeholder customer locally + in the outbox, once. */
     suspend fun ensurePlaceholderCustomer(): Result<Unit> {
-        if (customerDao.getById(PlaceholderCustomer.ID) != null) {
+        val existing = customerDao.getById(PlaceholderCustomer.ID)
+        if (existing != null) {
+            if (existing.address.isBlank()) {
+                val now = System.currentTimeMillis()
+                val repaired = existing.copy(address = PlaceholderCustomer.ADDRESS, updatedAt = now)
+                customerDao.upsert(repaired)
+                outboxWriter.enqueueUpsert(
+                    type = "customer.upsert",
+                    entityId = repaired.id,
+                    payload = MutationPayloads.customer(repaired, emptyList()),
+                    baseVersion = existing.serverVersion.takeIf { it > 0 },
+                )
+            }
             return Result.success(Unit)
         }
         return try {

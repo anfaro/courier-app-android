@@ -10,6 +10,8 @@ import com.anfaro.courier.core.database.entity.IncomingEntity
 import com.anfaro.courier.core.database.entity.SavedRouteEntity
 import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
@@ -185,6 +187,18 @@ class MutationPayloadsTest {
         assertEquals("CUST001", payload["customerId"]?.jsonPrimitive?.contentOrNull)
         assertEquals("2", payload["packages"]?.jsonPrimitive?.contentOrNull)
         assertEquals("delivered", payload["status"]?.jsonPrimitive?.contentOrNull)
+    }
+
+    @Test
+    fun `withStringField replaces and adds fields`() {
+        val original = buildJsonObject {
+            put("id", "PLACEH0")
+            put("address", "")
+        }
+        val patched = MutationPayloads.withStringField(original, "address", "Unassigned packages")
+        assertEquals("Unassigned packages", patched["address"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("PLACEH0", patched["id"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("", original["address"]?.jsonPrimitive?.contentOrNull)
     }
 
     @Test

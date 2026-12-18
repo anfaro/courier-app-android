@@ -76,6 +76,9 @@ class SessionDeliveryGuardTest {
         assertTrue(PlaceholderCustomer.ID.length == 7)
         assertTrue(PlaceholderCustomer.isPlaceholder(PlaceholderCustomer.ID))
         assertFalse(PlaceholderCustomer.isPlaceholder("ABC1234"))
+        // Server requires a non-blank address on customer payloads.
+        assertTrue(PlaceholderCustomer.ADDRESS.isNotBlank())
+        assertTrue(PlaceholderCustomer.entity(0L).address.isNotBlank())
     }
 
     @Test

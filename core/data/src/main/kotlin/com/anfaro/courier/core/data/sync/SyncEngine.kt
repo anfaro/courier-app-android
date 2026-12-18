@@ -3,6 +3,7 @@ package com.anfaro.courier.core.data.sync
 import com.anfaro.courier.core.data.auth.Session
 import com.anfaro.courier.core.data.auth.SessionStore
 import com.anfaro.courier.core.data.repository.HousePhotoRepository
+import com.anfaro.courier.core.data.repository.PlaceholderCustomer
 import com.anfaro.courier.core.database.dao.ClusterDao
 import com.anfaro.courier.core.database.dao.CustomerDao
 import com.anfaro.courier.core.database.dao.OutboxDao
@@ -18,6 +19,7 @@ import com.anfaro.courier.core.network.ApiException
 import com.anfaro.courier.core.network.SyncApi
 import com.anfaro.courier.core.network.model.PullChangeDto
 import com.anfaro.courier.core.network.model.PushMutationDto
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -71,6 +73,7 @@ class SyncEngine @Inject constructor(
     }
 
     private suspend fun pushOutbox(initialSession: Session): Int {
+        repairKnownIssues()
         var pushed = processPendingPhotoUploads()
         val pending = outboxDao.pending()
             .filter { it.type != HousePhotoRepository.PHOTO_UPLOAD_TYPE }
@@ -173,6 +176,97 @@ class SyncEngine @Inject constructor(
      * the customer (coalescing into its pending upsert). Stops at the
      * first failure so an offline device doesn't burn connect timeouts.
      */
+
+    /**
+     * Self-healing repair pass for known stuck-outbox failure modes, run at
+     * the start of every push. Terminal FAILED/CONFLICT items matching a
+     * known cause are patched and reset to PENDING (attempts cleared):
+     * - customer.upsert with a blank address (payload + Room healed)
+     * - incoming.upsert "already exists" conflicts (re-run as update)
+     * - session.upsert conflicts (baseVersion dropped; payload is
+     *   date/finalized only, totals are server-derived)
+     * - session_delivery.upsert failures/conflicts (baseVersion dropped)
+     * Pending customer.upsert items with a blank address are patched too,
+     * before they can fail.
+     */
+    private suspend fun repairKnownIssues() {
+        val now = System.currentTimeMillis()
+        val issues = runCatching { outboxDao.observeIssues().first() }.getOrDefault(emptyList())
+        for (item in issues) {
+            val repaired = repairIssueItem(item, now) ?: continue
+            outboxDao.upsert(repaired)
+        }
+        val pendingCustomers = outboxDao.pending().filter { it.type == "customer.upsert" }
+        for (item in pendingCustomers) {
+            val payload = parsePayload(item) ?: continue
+            if (payload.address.isNullOrBlank()) {
+                val fixed = fixedAddressFor(item, payload)
+                healPlaceholderRoom(fixed)
+                outboxDao.upsert(
+                    item.copy(
+                        payloadJson = MutationPayloads.withStringField(payload.json, "address", fixed).toString(),
+                        baseVersion = null,
+                        updatedAt = now,
+                    ),
+                )
+            }
+        }
+    }
+
+    private data class ParsedPayload(val json: JsonObject, val address: String?)
+
+    private fun parsePayload(item: OutboxMutationEntity): ParsedPayload? {
+        val parsed = runCatching { json.parseToJsonElement(item.payloadJson).jsonObject }.getOrNull()
+            ?: return null
+        return ParsedPayload(parsed, parsed["address"]?.jsonPrimitive?.contentOrNull)
+    }
+
+    private fun fixedAddressFor(item: OutboxMutationEntity, payload: ParsedPayload): String {
+        val id = payload.json["id"]?.jsonPrimitive?.contentOrNull ?: item.entityId
+        return if (id == PlaceholderCustomer.ID) PlaceholderCustomer.ADDRESS else "Unknown address"
+    }
+
+    private suspend fun healPlaceholderRoom(fixedAddress: String) {
+        val existing = customerDao.getById(PlaceholderCustomer.ID) ?: return
+        if (existing.address.isBlank()) {
+            customerDao.upsert(
+                existing.copy(address = fixedAddress, updatedAt = System.currentTimeMillis()),
+            )
+        }
+    }
+
+    private suspend fun repairIssueItem(item: OutboxMutationEntity, now: Long): OutboxMutationEntity? {
+        fun reset(it: OutboxMutationEntity): OutboxMutationEntity = it.copy(
+            status = OutboxStatus.PENDING,
+            attempts = 0,
+            lastError = null,
+            updatedAt = now,
+        )
+        return when (item.type) {
+            "customer.upsert" -> {
+                val payload = parsePayload(item) ?: return null
+                var repaired = item.copy(baseVersion = null)
+                if (payload.address.isNullOrBlank()) {
+                    val fixed = fixedAddressFor(item, payload)
+                    healPlaceholderRoom(fixed)
+                    repaired = repaired.copy(
+                        payloadJson = MutationPayloads.withStringField(payload.json, "address", fixed).toString(),
+                    )
+                }
+                reset(repaired)
+            }
+            "incoming.upsert" -> {
+                if (item.lastError?.contains("already exists") == true) {
+                    reset(item.copy(baseVersion = null))
+                } else {
+                    null
+                }
+            }
+            "session.upsert", "session_delivery.upsert" -> reset(item.copy(baseVersion = null))
+            else -> null
+        }
+    }
+
     private suspend fun processPendingPhotoUploads(): Int {
         val items = outboxDao.pending()
             .filter { it.type == HousePhotoRepository.PHOTO_UPLOAD_TYPE }

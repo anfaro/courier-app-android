@@ -109,6 +109,13 @@ object MutationPayloads {
      * Session totals are derived by the backend from deliveries, so the client
      * only sends identity, date, and finalized flag.
      */
+    /** Returns a copy of [payload] with a string field set (sync repair pass). */
+    fun withStringField(payload: JsonObject, key: String, value: String): JsonObject =
+        buildJsonObject {
+            payload.forEach { (k, v) -> if (k != key) put(k, v) }
+            put(key, value)
+        }
+
     fun session(entity: SessionEntity): JsonObject = buildJsonObject {
         put("id", entity.id)
         put("date", entity.date)

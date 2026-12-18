@@ -15,13 +15,14 @@ import com.anfaro.courier.core.database.entity.CustomerEntity
 object PlaceholderCustomer {
     const val ID = "PLACEH0"
     const val NAME = "Placeholder"
+    const val ADDRESS = "Unassigned packages"
 
     fun isPlaceholder(customerId: String?): Boolean = customerId == ID
 
     fun entity(now: Long): CustomerEntity = CustomerEntity(
         id = ID,
         name = NAME,
-        address = "",
+        address = ADDRESS,
         createdAt = now,
         updatedAt = now,
     )
