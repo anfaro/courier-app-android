@@ -109,8 +109,8 @@ import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.SectionHeader
 import com.anfaro.courier.core.designsystem.components.StatusBarSegment
 import com.anfaro.courier.core.designsystem.components.StatusLegendRow
-import com.anfaro.courier.core.designsystem.components.StatusColumnChart
-import com.anfaro.courier.core.designsystem.components.StatusColumnSegment
+import com.anfaro.courier.core.designsystem.components.SessionDayChart
+import com.anfaro.courier.core.designsystem.components.SessionDayPoint as ChartDayPoint
 import com.anfaro.courier.core.designsystem.components.StatusStackedBar
 import com.anfaro.courier.core.designsystem.components.StatusPill
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
@@ -164,11 +164,11 @@ fun SessionsRoute(
             val isSyncingSessions by viewModel.isSyncing.collectAsStateWithLifecycle()
             val periodFilter by viewModel.periodFilter.collectAsStateWithLifecycle()
             val cutoffRange by viewModel.cutoffRange.collectAsStateWithLifecycle()
-            val statusTotals by viewModel.statusTotals.collectAsStateWithLifecycle()
+            val dayChartData by viewModel.dayChartData.collectAsStateWithLifecycle()
             val statusBySession by viewModel.statusBySession.collectAsStateWithLifecycle()
             SessionsListScreen(
                 sessions = sessions,
-                statusTotals = statusTotals,
+                dayPoints = dayChartData,
                 statusBySession = statusBySession,
                 onOpenSession = viewModel::openSession,
                 onAddSession = { showNewSessionDialog = true },
@@ -288,7 +288,7 @@ private fun LoadingScreen() {
 @Composable
 private fun SessionsListScreen(
     sessions: List<SessionEntity>,
-    statusTotals: SessionStatusCounts = SessionStatusCounts(),
+    dayPoints: List<SessionDayData> = emptyList(),
     statusBySession: Map<String, SessionStatusCounts> = emptyMap(),
     onOpenSession: (String) -> Unit,
     onAddSession: () -> Unit,
@@ -359,56 +359,19 @@ private fun SessionsListScreen(
                     }
                 }
             }
-            if (statusTotals.total > 0) {
+            if (dayPoints.isNotEmpty()) {
                 item {
-                    CourierCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.session_chart_title).uppercase(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = stringResource(R.string.session_delivery_packages, statusTotals.total),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            StatusColumnChart(
-                                segments = listOf(
-                                    StatusColumnSegment(
-                                        color = MaterialTheme.colorScheme.tertiary,
-                                        label = stringResource(R.string.delivery_status_delivered),
-                                        value = statusTotals.delivered,
-                                    ),
-                                    StatusColumnSegment(
-                                        color = MaterialTheme.colorScheme.error,
-                                        label = stringResource(R.string.delivery_status_returned),
-                                        value = statusTotals.returned,
-                                    ),
-                                    StatusColumnSegment(
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        label = stringResource(R.string.delivery_status_rescheduled),
-                                        value = statusTotals.rescheduled,
-                                    ),
-                                    StatusColumnSegment(
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                        label = stringResource(R.string.delivery_status_pending),
-                                        value = statusTotals.pending,
-                                    ),
-                                ),
+                    SessionDayChart(
+                        points = dayPoints.map { day ->
+                            ChartDayPoint(
+                                label = day.date.dayOfMonth.toString(),
+                                total = day.total,
+                                delivered = day.delivered,
                             )
-                        }
-                    }
+                        },
+                        deliveredLabel = stringResource(R.string.delivery_status_delivered),
+                        totalLabel = stringResource(R.string.session_chart_total),
+                    )
                 }
             }
             if (sessions.isEmpty()) {

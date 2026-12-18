@@ -86,6 +86,35 @@ internal fun statusCountsOf(deliveries: List<SessionDeliveryEntity>): SessionSta
     return SessionStatusCounts(delivered, returned, rescheduled, pending)
 }
 
+data class SessionDayData(
+    val date: java.time.LocalDate,
+    val total: Int,
+    val delivered: Int,
+)
+
+internal fun buildDayChartData(
+    sessions: List<SessionEntity>,
+    deliveries: List<SessionDeliveryEntity>,
+): List<SessionDayData> {
+    val dateBySession = sessions.associate { it.id to it.date }
+    return deliveries
+        .filter { it.sessionId in dateBySession }
+        .groupBy { dateBySession[it.sessionId]!! }
+        .map { (dateStr, dayDeliveries) ->
+            val date = runCatching { java.time.LocalDate.parse(dateStr) }.getOrNull()
+                ?: return@map null
+            SessionDayData(
+                date = date,
+                total = dayDeliveries.sumOf { it.packages.toIntOrNull() ?: 0 },
+                delivered = dayDeliveries
+                    .filter { it.status == SessionRepository.STATUS_DELIVERED }
+                    .sumOf { it.packages.toIntOrNull() ?: 0 },
+            )
+        }
+        .filterNotNull()
+        .sortedBy { it.date }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SessionsViewModel @Inject constructor(
@@ -131,13 +160,16 @@ class SessionsViewModel @Inject constructor(
         initialValue = emptyMap(),
     )
 
-    val statusTotals: StateFlow<SessionStatusCounts> = statusBySession
-        .map { bySession -> bySession.values.fold(SessionStatusCounts()) { acc, counts -> acc + counts } }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = SessionStatusCounts(),
-        )
+    val dayChartData: StateFlow<List<SessionDayData>> = combine(
+        sessions,
+        sessionRepository.observeAllDeliveries(),
+    ) { filteredSessions, deliveries ->
+        buildDayChartData(filteredSessions, deliveries)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList(),
+    )
 
     fun setPeriodFilter(filter: SessionPeriodFilter) {
         periodFilter.value = filter
