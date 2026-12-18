@@ -7,6 +7,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -58,6 +59,7 @@ object CurrentLocationFetcher {
 
         return suspendCancellableCoroutine { continuation ->
             var finished = false
+            lateinit var listener: LocationListener
             fun finish(result: Result<Pair<Double, Double>>) {
                 if (!finished) {
                     finished = true
@@ -66,7 +68,7 @@ object CurrentLocationFetcher {
                 }
             }
 
-            val listener = object : LocationListener {
+            listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
                     finish(Result.success(location.latitude to location.longitude))
                 }
