@@ -2925,7 +2925,6 @@ private fun CustomerAssignmentRow(
     }
 }
 
-@Composable
 /**
  * Stepper button with long-press repeat: tap steps once; holding for
  * [LONG_PRESS_DELAY_MS] then repeats every [REPEAT_INTERVAL_MS] until
@@ -3005,6 +3004,7 @@ private fun RepeatStepperButton(
 private const val LONG_PRESS_DELAY_MS = 380L
 private const val REPEAT_INTERVAL_MS = 90L
 
+@Composable
 private fun PackageStepper(
     packages: Int,
     min: Int,
