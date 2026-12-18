@@ -419,7 +419,7 @@ class SyncEngine @Inject constructor(
             return
         }
         when (entity) {
-            /"customer" -> customerFromJson(data)?.let { parsed ->
+            "customer" -> customerFromJson(data)?.let { parsed ->
                 val existing = customerDao.getById(parsed.id)
                 val merged = existing?.let { mergeCustomerPayload(it, parsed, data) } ?: parsed
                 customerDao.upsert(merged)
