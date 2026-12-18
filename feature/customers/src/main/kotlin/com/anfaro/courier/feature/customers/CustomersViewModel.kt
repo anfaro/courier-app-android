@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.anfaro.courier.core.data.auth.SessionStore
 import com.anfaro.courier.core.data.repository.ClusterRepository
 import com.anfaro.courier.core.data.repository.CustomerRepository
+import com.anfaro.courier.core.data.repository.PlaceholderCustomer
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.data.repository.SyncRepository
 import com.anfaro.courier.core.data.repository.VisitRepository
@@ -185,6 +186,7 @@ class CustomersViewModel @Inject constructor(
         )
 
     private val allCustomersForStats = customerRepository.observeCustomers("", null)
+        .map { list -> list.filterNot { PlaceholderCustomer.isPlaceholder(it.id) } }
 
     private val _editorState = MutableStateFlow<CustomerEditorState?>(null)
     val editorState: StateFlow<CustomerEditorState?> = _editorState.asStateFlow()
@@ -320,6 +322,7 @@ class CustomersViewModel @Inject constructor(
         query to clusterId
     }.flatMapLatest { (query, clusterId) ->
         customerRepository.observeCustomers(query, clusterId)
+            .map { list -> list.filterNot { PlaceholderCustomer.isPlaceholder(it.id) } }
     }
 
     val uiState: StateFlow<CustomersUiState> = combine(

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.anfaro.courier.core.data.auth.SessionStore
 import com.anfaro.courier.core.data.repository.CustomerRepository
 import com.anfaro.courier.core.data.repository.PackageAssignment
+import com.anfaro.courier.core.data.repository.PlaceholderCustomer
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.data.util.cutoffPeriod
 import com.anfaro.courier.core.data.repository.SyncRepository
@@ -99,6 +100,7 @@ class SessionsViewModel @Inject constructor(
 
     private val customers: Flow<List<CustomerEntity>> =
         customerRepository.observeCustomers("", null)
+            .map { list -> list.filterNot { PlaceholderCustomer.isPlaceholder(it.id) } }
 
     val sessionDetail: StateFlow<SessionDetailUiState> = _selectedSessionId
         .flatMapLatest { id ->
@@ -195,9 +197,38 @@ class SessionsViewModel @Inject constructor(
         sessionId: String,
         timeMillis: Long,
         assignments: List<PackageAssignment>,
+        placeholderCount: Int = 0,
         onResult: (Result<String>) -> Unit,
     ) = launchResult(onResult) {
-        sessionRepository.addIncoming(sessionId, timeMillis, assignments)
+        sessionRepository.addIncoming(sessionId, timeMillis, assignments, placeholderCount)
+    }
+
+    fun assignPlaceholder(
+        placeholderDeliveryId: String,
+        customerId: String,
+        count: Int,
+        targetStatus: String,
+        onResult: (Result<Unit>) -> Unit,
+    ) = launchResult(onResult) {
+        sessionRepository.assignFromPlaceholder(placeholderDeliveryId, customerId, count, targetStatus)
+    }
+
+    fun createQuickCustomer(
+        name: String,
+        phone: String,
+        address: String,
+        onResult: (Result<String>) -> Unit,
+    ) = launchResult(onResult) {
+        val now = System.currentTimeMillis()
+        val entity = com.anfaro.courier.core.database.entity.CustomerEntity(
+            id = com.anfaro.courier.core.data.util.IdGenerator.newId(),
+            name = name.trim(),
+            phoneNumber = phone.trim().ifBlank { null },
+            address = address.trim(),
+            createdAt = now,
+            updatedAt = now,
+        )
+        customerRepository.save(entity, emptyList())
     }
 
     fun updateIncomingTime(

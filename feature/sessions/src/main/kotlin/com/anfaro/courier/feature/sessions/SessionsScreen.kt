@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
@@ -64,6 +65,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -83,6 +85,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.data.repository.PackageAssignment
+import com.anfaro.courier.core.data.repository.PlaceholderCustomer
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
@@ -195,6 +198,12 @@ fun SessionsRoute(
                     onSplitDelivery = { deliveryId, status, splitCount, onResult ->
                         viewModel.splitDelivery(deliveryId, status, splitCount, onResult)
                     },
+                    onAssignPlaceholder = { deliveryId, customerId, count, status, onResult ->
+                        viewModel.assignPlaceholder(deliveryId, customerId, count, status, onResult)
+                    },
+                    onCreateCustomer = { name, phone, address, onResult ->
+                        viewModel.createQuickCustomer(name, phone, address, onResult)
+                    },
                     onDeleteDelivery = { deliveryId, onResult ->
                         viewModel.deleteDelivery(deliveryId, onResult)
                     },
@@ -232,8 +241,8 @@ fun SessionsRoute(
                             if (result.isSuccess) viewModel.closeSession()
                         }
                     },
-                    onAddIncoming = { millis, assignments, onResult ->
-                        viewModel.addIncoming(session.id, millis, assignments, onResult)
+                    onAddIncoming = { millis, assignments, placeholderCount, onResult ->
+                        viewModel.addIncoming(session.id, millis, assignments, placeholderCount, onResult)
                     },
                 )
             }
@@ -446,7 +455,7 @@ private fun SessionDetailScreen(
     onEditDate: (String, (Result<Unit>) -> Unit) -> Unit,
     onFinalize: (Boolean, (Result<Unit>) -> Unit) -> Unit,
     onDeleteSession: ((Result<Unit>) -> Unit) -> Unit,
-    onAddIncoming: (Long, List<PackageAssignment>, (Result<String>) -> Unit) -> Unit,
+    onAddIncoming: (Long, List<PackageAssignment>, Int, (Result<String>) -> Unit) -> Unit,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     var showEditDate by remember { mutableStateOf(false) }
@@ -650,8 +659,8 @@ private fun SessionDetailScreen(
             sessionDate = session.date,
             customers = customers,
             onDismiss = { showAddIncoming = false },
-            onConfirm = { millis, assignments, onResult ->
-                onAddIncoming(millis, assignments) { result ->
+            onConfirm = { millis, assignments, placeholderCount, onResult ->
+                onAddIncoming(millis, assignments, placeholderCount) { result ->
                     onResult(result)
                     if (result.isSuccess) showAddIncoming = false
                 }
@@ -835,6 +844,8 @@ private fun IncomingDetailScreen(
     onAddDeliveries: (List<PackageAssignment>, (Result<List<String>>) -> Unit) -> Unit,
     onUpdateDelivery: (String, String, Int, (Result<Unit>) -> Unit) -> Unit,
     onSplitDelivery: (String, String, Int, (Result<Unit>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success(Unit)) },
+    onAssignPlaceholder: (String, String, Int, String, (Result<Unit>) -> Unit) -> Unit = { _, _, _, _, cb -> cb(Result.success(Unit)) },
+    onCreateCustomer: (String, String, String, (Result<String>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success(Unit)) },
     onDeleteDelivery: (String, (Result<Unit>) -> Unit) -> Unit,
     onOpenMap: (List<String>) -> Unit = {},
 ) {
@@ -844,6 +855,8 @@ private fun IncomingDetailScreen(
     var showAddDeliveries by remember { mutableStateOf(false) }
     var editingDelivery by remember { mutableStateOf<DeliveryItem?>(null) }
     var splitRequest by remember { mutableStateOf<SplitRequest?>(null) }
+    var assignTargetStatus by remember { mutableStateOf<String?>(null) }
+    var statusFilter by remember { mutableStateOf<String?>(null) }
     var actionInProgress by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val genericError = stringResource(R.string.session_error_generic)
@@ -853,6 +866,16 @@ private fun IncomingDetailScreen(
     } else {
         0f
     }
+
+    val placeholderItem = deliveries.firstOrNull {
+        PlaceholderCustomer.isPlaceholder(it.delivery.customerId)
+    }
+    val realDeliveries = deliveries.filterNot {
+        PlaceholderCustomer.isPlaceholder(it.delivery.customerId)
+    }
+    fun packagesOfStatus(status: String): Int = realDeliveries
+        .filter { it.delivery.status == status }
+        .sumOf { it.delivery.packages.toIntOrNull() ?: 0 }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -936,7 +959,43 @@ private fun IncomingDetailScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                listOf(
+                                    SessionRepository.STATUS_PENDING,
+                                    SessionRepository.STATUS_DELIVERED,
+                                    SessionRepository.STATUS_RETURNED,
+                                    SessionRepository.STATUS_RESCHEDULED,
+                                ).forEach { status ->
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(
+                                            text = packagesOfStatus(status).toString(),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = deliveryStatusText(status),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                         }
+                    }
+                }
+
+                if (placeholderItem != null) {
+                    item {
+                        PlaceholderCard(
+                            packages = placeholderItem.delivery.packages.toIntOrNull() ?: 0,
+                            canEdit = canEdit,
+                            onAssign = { status -> assignTargetStatus = status },
+                        )
                     }
                 }
 
@@ -946,6 +1005,7 @@ private fun IncomingDetailScreen(
 
                 val pendingCustomerIds = deliveries
                     .filter { it.delivery.status == SessionRepository.STATUS_PENDING }
+                    .filterNot { PlaceholderCustomer.isPlaceholder(it.delivery.customerId) }
                     .map { it.delivery.customerId }
                     .distinct()
                 if (pendingCustomerIds.isNotEmpty()) {
@@ -959,7 +1019,34 @@ private fun IncomingDetailScreen(
                     }
                 }
 
-                if (deliveries.isEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val filterOptions = listOf<Pair<String?, Int>>(
+                            null to realDeliveries.sumOf { it.delivery.packages.toIntOrNull() ?: 0 },
+                            SessionRepository.STATUS_PENDING to packagesOfStatus(SessionRepository.STATUS_PENDING),
+                            SessionRepository.STATUS_DELIVERED to packagesOfStatus(SessionRepository.STATUS_DELIVERED),
+                            SessionRepository.STATUS_RETURNED to packagesOfStatus(SessionRepository.STATUS_RETURNED),
+                            SessionRepository.STATUS_RESCHEDULED to packagesOfStatus(SessionRepository.STATUS_RESCHEDULED),
+                        )
+                        filterOptions.forEach { (status, count) ->
+                            val label = if (status == null) {
+                                stringResource(R.string.incoming_filter_all)
+                            } else {
+                                deliveryStatusText(status)
+                            }
+                            FilterChip(
+                                selected = statusFilter == status,
+                                onClick = { statusFilter = status },
+                                label = { Text("$label · $count") },
+                            )
+                        }
+                    }
+                }
+
+                if (realDeliveries.isEmpty()) {
                     item {
                         CourierCard(modifier = Modifier.fillMaxWidth()) {
                             EmptyState(
@@ -969,34 +1056,61 @@ private fun IncomingDetailScreen(
                         }
                     }
                 } else {
-                    items(deliveries, key = { it.delivery.id }) { item ->
-                        DeliveryCard(
-                            item = item,
-                            canEdit = canEdit,
-                            onClick = {
-                                if (canEdit && !SessionRepository.isTerminalStatus(item.delivery.status)) {
-                                    editingDelivery = item
-                                }
-                            },
-                            onQuickStatus = { status ->
-                                val pkgs = item.delivery.packages.toIntOrNull() ?: 1
-                                if (pkgs > 1 && status != item.delivery.status) {
-                                    splitRequest = SplitRequest(
-                                        deliveryId = item.delivery.id,
-                                        customerName = item.customerName,
-                                        currentPackages = pkgs,
-                                        currentStatus = item.delivery.status,
-                                        targetStatus = status,
-                                    )
-                                } else {
-                                    onUpdateDelivery(item.delivery.id, status, pkgs) { result ->
-                                        result.onFailure { error ->
-                                            message = error.message ?: genericError
-                                        }
-                                    }
-                                }
-                            },
+                    val visibleDeliveries = realDeliveries
+                        .filter { statusFilter == null || it.delivery.status == statusFilter }
+                        .sortedWith(
+                            compareBy<DeliveryItem>({ it.delivery.customerId })
+                                .thenBy { deliveryStatusRank(it.delivery.status) },
                         )
+                    val groupedDeliveries = visibleDeliveries.groupBy { it.delivery.customerId }
+                    if (groupedDeliveries.isEmpty()) {
+                        item {
+                            CourierCard(modifier = Modifier.fillMaxWidth()) {
+                                EmptyState(
+                                    title = stringResource(R.string.incoming_no_status_matches),
+                                    body = "",
+                                )
+                            }
+                        }
+                    } else {
+                        for ((_, group) in groupedDeliveries) {
+                            item(key = "group-" + group.first().delivery.customerId) {
+                                CustomerDeliveryGroupHeader(
+                                    item = group.first(),
+                                    totalPackages = group.sumOf { it.delivery.packages.toIntOrNull() ?: 0 },
+                                )
+                            }
+                            items(group, key = { it.delivery.id }) { item ->
+                                DeliveryCard(
+                                    item = item,
+                                    canEdit = canEdit,
+                                    showCustomerName = false,
+                                    onClick = {
+                                        if (canEdit && !SessionRepository.isTerminalStatus(item.delivery.status)) {
+                                            editingDelivery = item
+                                        }
+                                    },
+                                    onQuickStatus = { status ->
+                                        val pkgs = item.delivery.packages.toIntOrNull() ?: 1
+                                        if (pkgs > 1 && status != item.delivery.status) {
+                                            splitRequest = SplitRequest(
+                                                deliveryId = item.delivery.id,
+                                                customerName = item.customerName,
+                                                currentPackages = pkgs,
+                                                currentStatus = item.delivery.status,
+                                                targetStatus = status,
+                                            )
+                                        } else {
+                                            onUpdateDelivery(item.delivery.id, status, pkgs) { result ->
+                                                result.onFailure { error ->
+                                                    message = error.message ?: genericError
+                                                }
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1128,6 +1242,24 @@ private fun IncomingDetailScreen(
         )
     }
 
+    assignTargetStatus?.let { target ->
+        placeholderItem?.let { placeholder ->
+            AssignPlaceholderDialog(
+                placeholderItem = placeholder,
+                targetStatus = target,
+                customers = customers,
+                onDismiss = { assignTargetStatus = null },
+                onConfirm = { customerId, count, status, onResult ->
+                    onAssignPlaceholder(placeholder.delivery.id, customerId, count, status) { result ->
+                        onResult(result)
+                        if (result.isSuccess) assignTargetStatus = null
+                    }
+                },
+                onCreateCustomer = onCreateCustomer,
+            )
+        }
+    }
+
     message?.let { text ->
         AlertDialog(
             onDismissRequest = { message = null },
@@ -1141,10 +1273,150 @@ private fun IncomingDetailScreen(
     }
 }
 
+private fun deliveryStatusRank(status: String): Int = when (status) {
+    SessionRepository.STATUS_PENDING -> 0
+    SessionRepository.STATUS_RESCHEDULED -> 1
+    SessionRepository.STATUS_DELIVERED -> 2
+    SessionRepository.STATUS_RETURNED -> 3
+    else -> 4
+}
+
+@Composable
+private fun PlaceholderCard(
+    packages: Int,
+    canEdit: Boolean,
+    onAssign: (String) -> Unit,
+) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.size(44.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Inbox,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.incoming_placeholder_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(R.string.incoming_placeholder_remaining, packages),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (canEdit) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { onAssign(SessionRepository.STATUS_DELIVERED) },
+                        modifier = Modifier.weight(1f),
+                        shape = CircleShape,
+                    ) {
+                        Text(deliveryStatusText(SessionRepository.STATUS_DELIVERED))
+                    }
+                    OutlinedButton(
+                        onClick = { onAssign(SessionRepository.STATUS_RETURNED) },
+                        modifier = Modifier.weight(1f),
+                        shape = CircleShape,
+                    ) {
+                        Text(deliveryStatusText(SessionRepository.STATUS_RETURNED))
+                    }
+                    OutlinedButton(
+                        onClick = { onAssign(SessionRepository.STATUS_RESCHEDULED) },
+                        modifier = Modifier.weight(1f),
+                        shape = CircleShape,
+                    ) {
+                        Text(deliveryStatusText(SessionRepository.STATUS_RESCHEDULED))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerDeliveryGroupHeader(
+    item: DeliveryItem,
+    totalPackages: Int,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Surface(
+            modifier = Modifier.size(36.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = item.customerName.trim().firstOrNull()?.uppercase() ?: "?",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Text(
+                text = item.customerName,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (item.customerAddress.isNotBlank()) {
+                Text(
+                    text = item.customerAddress,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        StatusPill(text = stringResource(R.string.session_delivery_packages, totalPackages))
+    }
+}
+
 @Composable
 private fun DeliveryCard(
     item: DeliveryItem,
     canEdit: Boolean,
+    showCustomerName: Boolean = true,
     onClick: () -> Unit,
     onQuickStatus: (String) -> Unit = {},
 ) {
@@ -1172,14 +1444,16 @@ private fun DeliveryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = item.customerName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f, fill = false),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (showCustomerName) {
+                        Text(
+                            text = item.customerName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     DeliveryStatusPill(item.delivery.status)
                     if (terminal) {
                         Icon(
@@ -1296,6 +1570,381 @@ private fun DeliveryStatusPill(status: String) {
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         )
         else -> StatusPill(text = stringResource(R.string.delivery_status_pending))
+    }
+}
+
+@Composable
+private fun AssignPlaceholderDialog(
+    placeholderItem: DeliveryItem,
+    targetStatus: String,
+    customers: List<CustomerEntity>,
+    onDismiss: () -> Unit,
+    onConfirm: (String, Int, String, (Result<Unit>) -> Unit) -> Unit,
+    onCreateCustomer: (String, String, String, (Result<String>) -> Unit) -> Unit,
+) {
+    val remaining = placeholderItem.delivery.packages.toIntOrNull() ?: 1
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedId by remember(placeholderItem.delivery.id, targetStatus) { mutableStateOf<String?>(null) }
+    var count by remember(placeholderItem.delivery.id, targetStatus) { mutableIntStateOf(1) }
+    var showQuickAdd by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val genericError = stringResource(R.string.session_error_generic)
+    val quickAddInvalid = stringResource(R.string.incoming_quick_add_invalid)
+
+    val filtered = remember(customers, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) {
+            customers
+        } else {
+            customers.filter { customer ->
+                customer.name.lowercase().contains(q) ||
+                    customer.address.lowercase().contains(q) ||
+                    customer.phoneNumber.orEmpty().lowercase().contains(q)
+            }
+        }
+    }
+
+    Dialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.incoming_assign_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onDismiss, enabled = !busy) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.cd_session_close),
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Inbox,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(
+                                    R.string.incoming_assign_to_status,
+                                    deliveryStatusText(targetStatus),
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = stringResource(R.string.incoming_placeholder_remaining, remaining),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+
+                if (showQuickAdd) {
+                    var qName by rememberSaveable { mutableStateOf("") }
+                    var qPhone by rememberSaveable { mutableStateOf("") }
+                    var qAddress by rememberSaveable { mutableStateOf("") }
+                    Text(
+                        text = stringResource(R.string.incoming_new_customer),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    OutlinedTextField(
+                        value = qName,
+                        onValueChange = { qName = it; error = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.incoming_new_customer_name)) },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        enabled = !busy,
+                    )
+                    OutlinedTextField(
+                        value = qPhone,
+                        onValueChange = { qPhone = it; error = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.incoming_new_customer_phone)) },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        enabled = !busy,
+                    )
+                    OutlinedTextField(
+                        value = qAddress,
+                        onValueChange = { qAddress = it; error = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.incoming_new_customer_address)) },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        enabled = !busy,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = { showQuickAdd = false }, enabled = !busy) {
+                            Text(stringResource(R.string.session_cancel))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                if (busy) return@Button
+                                if (qName.isBlank() || qAddress.isBlank()) {
+                                    error = quickAddInvalid
+                                    return@Button
+                                }
+                                busy = true
+                                error = null
+                                onCreateCustomer(qName, qPhone, qAddress) { result ->
+                                    busy = false
+                                    result.onSuccess { newId ->
+                                        selectedId = newId
+                                        showQuickAdd = false
+                                    }
+                                    result.onFailure { error = it.message ?: genericError }
+                                }
+                            },
+                            enabled = !busy,
+                            shape = CircleShape,
+                        ) {
+                            if (busy) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Text(stringResource(R.string.incoming_quick_add_save))
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.incoming_assign_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        placeholder = { Text(stringResource(R.string.session_assignment_search_hint)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                            )
+                        },
+                    )
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (filtered.isEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(R.string.incoming_no_customers),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(16.dp),
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                        items(filtered, key = { it.id }) { customer ->
+                            val selected = customer.id == selectedId
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                contentColor = if (selected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !busy) {
+                                        selectedId = customer.id
+                                        error = null
+                                    },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.size(40.dp),
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = customer.name.trim().firstOrNull()?.uppercase() ?: "?",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                                    ) {
+                                        Text(
+                                            text = customer.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (customer.address.isNotBlank()) {
+                                            Text(
+                                                text = customer.address,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = null,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { showQuickAdd = true },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = CircleShape,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.incoming_new_customer))
+                    }
+                }
+
+                val currentError = error
+                if (!currentError.isNullOrBlank()) {
+                    Text(
+                        text = currentError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.incoming_assign_count_label),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = stringResource(R.string.incoming_placeholder_remaining, remaining),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    PackageStepper(
+                        packages = count,
+                        min = 1,
+                        enabled = !busy,
+                        onChange = { count = it.coerceIn(1, remaining) },
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss, enabled = !busy) {
+                        Text(stringResource(R.string.session_cancel))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            val id = selectedId ?: return@Button
+                            if (busy) return@Button
+                            busy = true
+                            error = null
+                            onConfirm(id, count, targetStatus) { result ->
+                                busy = false
+                                result.onFailure { error = it.message ?: genericError }
+                            }
+                        },
+                        enabled = !busy && selectedId != null,
+                        shape = CircleShape,
+                    ) {
+                        if (busy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Text(stringResource(R.string.incoming_assign_confirm))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1778,18 +2427,19 @@ private fun AddIncomingDialog(
     sessionDate: String,
     customers: List<CustomerEntity>,
     onDismiss: () -> Unit,
-    onConfirm: (Long, List<PackageAssignment>, (Result<String>) -> Unit) -> Unit,
+    onConfirm: (Long, List<PackageAssignment>, Int, (Result<String>) -> Unit) -> Unit,
 ) {
     var timeText by rememberSaveable {
         mutableStateOf(LocalTime.now().format(TIME_FORMATTER))
     }
+    var placeholderCount by remember { mutableIntStateOf(0) }
     var assignments by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var saving by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val genericError = stringResource(R.string.session_error_generic)
     val invalidTime = stringResource(R.string.incoming_time_invalid)
-    val needCustomer = stringResource(R.string.session_assignment_need_one)
+    val needCustomer = stringResource(R.string.incoming_need_customer_or_placeholder)
 
     Dialog(
         onDismissRequest = { if (!saving) onDismiss() },
@@ -1844,6 +2494,47 @@ private fun AddIncomingDialog(
                         }
                     },
                 )
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Inbox,
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.incoming_placeholder_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = stringResource(R.string.incoming_placeholder_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        PackageStepper(
+                            packages = placeholderCount,
+                            min = 0,
+                            enabled = !saving,
+                            onChange = { placeholderCount = it; error = null },
+                        )
+                    }
+                }
 
                 if (customers.isEmpty()) {
                     Box(
@@ -1905,13 +2596,13 @@ private fun AddIncomingDialog(
                                 .map { (customerId, packages) ->
                                     PackageAssignment(customerId = customerId, packages = packages)
                                 }
-                            if (selected.isEmpty()) {
+                            if (selected.isEmpty() && placeholderCount == 0) {
                                 error = needCustomer
                                 return@Button
                             }
                             saving = true
                             error = null
-                            onConfirm(millis, selected) { result ->
+                            onConfirm(millis, selected, placeholderCount) { result ->
                                 saving = false
                                 result.onFailure { error = it.message ?: genericError }
                             }

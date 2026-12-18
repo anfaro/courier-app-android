@@ -2,6 +2,7 @@ package com.anfaro.courier.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anfaro.courier.core.data.repository.PlaceholderCustomer
 import com.anfaro.courier.core.data.repository.AdminRepository
 import com.anfaro.courier.core.data.repository.ClusterRepository
 import com.anfaro.courier.core.data.repository.CustomerRepository
@@ -86,7 +87,7 @@ class SearchViewModel @Inject constructor(
             query = query,
             tab = tab,
             customers = if (tab == SearchTab.ALL || tab == SearchTab.CUSTOMERS) {
-                customers.take(20)
+                customers.filterNot { PlaceholderCustomer.isPlaceholder(it.id) }.take(20)
             } else {
                 emptyList()
             },
