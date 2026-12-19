@@ -153,7 +153,7 @@ class SessionRepository @Inject constructor(
     suspend fun deleteSession(id: String): Result<Unit> {
         val existing = sessionDao.getById(id)
             ?: return Result.failure(IllegalStateException("Session not found"))
-        if (!canEdit(existing)) {
+        if (existing.finalized && !isSuperAdmin()) {
             return Result.failure(IllegalStateException("Session is finalized"))
         }
         return try {
