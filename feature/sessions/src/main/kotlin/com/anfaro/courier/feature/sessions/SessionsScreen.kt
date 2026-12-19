@@ -1,9 +1,13 @@
 package com.anfaro.courier.feature.sessions
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import androidx.compose.foundation.BorderStroke
@@ -140,6 +144,12 @@ private val DELIVERY_STATUSES = listOf(
     SessionRepository.STATUS_RESCHEDULED,
 )
 
+private sealed interface SessionsDestination {
+    data object List : SessionsDestination
+    data class Detail(val sessionId: String) : SessionsDestination
+    data class Incoming(val sessionId: String, val incomingId: String) : SessionsDestination
+}
+
 @Composable
 fun SessionsRoute(
     onOpenMap: (List<String>) -> Unit = {},
@@ -176,8 +186,58 @@ fun SessionsRoute(
         viewModel.closeSession()
     }
 
-    when {
-        selectedSessionId == null -> {
+    var detailSnapshot by remember { mutableStateOf(detail) }
+    LaunchedEffect(detail) {
+        if (detail.session != null) detailSnapshot = detail
+    }
+    var incomingSnapshot by remember { mutableStateOf<Pair<IncomingSummary, List<DeliveryItem>>?>(null) }
+    LaunchedEffect(detail, selectedIncomingId) {
+        val incId = selectedIncomingId ?: return@LaunchedEffect
+        val summary = detail.incomings.firstOrNull { it.incoming.id == incId } ?: return@LaunchedEffect
+        incomingSnapshot = summary to detail.deliveriesByIncoming[summary.incoming.id].orEmpty()
+    }
+
+    val sessionsDestination = when {
+        selectedIncomingId != null && selectedSessionId != null ->
+            SessionsDestination.Incoming(selectedSessionId!!, selectedIncomingId!!)
+        selectedSessionId != null -> SessionsDestination.Detail(selectedSessionId!!)
+        else -> SessionsDestination.List
+    }
+
+    AnimatedContent(
+        targetState = sessionsDestination,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = {
+            val emphasized = CourierMotion.emphasized<IntOffset>()
+            when {
+                targetState is SessionsDestination.Detail && initialState is SessionsDestination.List ->
+                    (slideInVertically(emphasized) { it } +
+                        fadeIn(animationSpec = androidx.compose.animation.core.tween(220))) togetherWith
+                        fadeOut(animationSpec = androidx.compose.animation.core.tween(180))
+
+                targetState is SessionsDestination.Incoming && initialState is SessionsDestination.Detail ->
+                    (slideInVertically(emphasized) { it } +
+                        fadeIn(animationSpec = androidx.compose.animation.core.tween(220))) togetherWith
+                        fadeOut(animationSpec = androidx.compose.animation.core.tween(180))
+
+                targetState is SessionsDestination.List && initialState is SessionsDestination.Detail ->
+                    fadeIn(animationSpec = androidx.compose.animation.core.tween(180)) togetherWith
+                        (slideOutVertically(emphasized) { it } +
+                            fadeOut(animationSpec = androidx.compose.animation.core.tween(220)))
+
+                targetState is SessionsDestination.Detail && initialState is SessionsDestination.Incoming ->
+                    fadeIn(animationSpec = androidx.compose.animation.core.tween(180)) togetherWith
+                        (slideOutVertically(emphasized) { it } +
+                            fadeOut(animationSpec = androidx.compose.animation.core.tween(220)))
+
+                else -> fadeIn(animationSpec = androidx.compose.animation.core.tween(180)) togetherWith
+                    fadeOut(animationSpec = androidx.compose.animation.core.tween(180))
+            }
+        },
+        label = "sessions-route",
+    ) { destination ->
+    when (destination) {
+        is SessionsDestination.List -> {
             val isSyncingSessions by viewModel.isSyncing.collectAsStateWithLifecycle()
             val periodFilter by viewModel.periodFilter.collectAsStateWithLifecycle()
             val cutoffRange by viewModel.cutoffRange.collectAsStateWithLifecycle()
@@ -211,24 +271,24 @@ fun SessionsRoute(
             }
         }
 
-        selectedIncomingId != null -> {
-            val summary = detail.incomings.firstOrNull { it.incoming.id == selectedIncomingId }
+        is SessionsDestination.Incoming -> {
+            val incomingId = destination.incomingId
+            val effectiveDetail = if (detail.session?.id == destination.sessionId) detail else detailSnapshot
+            val summary = effectiveDetail.incomings.firstOrNull { it.incoming.id == incomingId }
+                ?: incomingSnapshot?.takeIf { it.first.incoming.id == incomingId }?.first
             if (summary != null) {
-                var incomingEntered by remember(selectedIncomingId) { mutableStateOf(false) }
-                LaunchedEffect(selectedIncomingId) { incomingEntered = true }
-                AnimatedVisibility(
-                    visible = incomingEntered,
-                    enter = slideInHorizontally(
-                        animationSpec = CourierMotion.emphasized<IntOffset>(),
-                    ) { it } + fadeIn(animationSpec = androidx.compose.animation.core.tween(220)),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
                 IncomingDetailScreen(
-                    session = detail.session,
+                    session = effectiveDetail.session,
                     summary = summary,
-                    deliveries = detail.deliveriesByIncoming[summary.incoming.id].orEmpty(),
-                    customers = detail.customers,
-                    canEdit = detail.session?.let { !it.finalized } ?: false,
+                    deliveries = effectiveDetail.deliveriesByIncoming[summary.incoming.id].orEmpty()
+                        .ifEmpty {
+                            incomingSnapshot
+                                ?.takeIf { it.first.incoming.id == incomingId }
+                                ?.second
+                                .orEmpty()
+                        },
+                    customers = effectiveDetail.customers,
+                    canEdit = effectiveDetail.session?.let { !it.finalized } ?: false,
                     onBack = viewModel::closeIncoming,
                     onEditTime = { millis, onResult ->
                         viewModel.updateIncomingTime(summary.incoming.id, millis, onResult)
@@ -262,35 +322,26 @@ fun SessionsRoute(
                     },
                     onOpenMap = onOpenMap,
                 )
-                }
-            } else if (detail.session == null) {
+            } else if (effectiveDetail.session == null) {
                 LoadingScreen()
             } else {
                 LaunchedEffect(selectedIncomingId) { viewModel.closeIncoming() }
             }
         }
 
-        else -> {
-            val session = detail.session
+        is SessionsDestination.Detail -> {
+            val effectiveDetail = if (detail.session?.id == destination.sessionId) detail else detailSnapshot
+            val session = effectiveDetail.session
             if (session == null) {
                 LoadingScreen()
             } else {
-                var detailEntered by remember(session.id) { mutableStateOf(false) }
-                LaunchedEffect(session.id) { detailEntered = true }
-                AnimatedVisibility(
-                    visible = detailEntered,
-                    enter = slideInVertically(
-                        animationSpec = CourierMotion.emphasized<IntOffset>(),
-                    ) { it } + fadeIn(animationSpec = androidx.compose.animation.core.tween(220)),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
                 SessionDetailScreen(
                     session = session,
-                    incomings = detail.incomings,
-                    topCustomers = detail.topCustomers,
+                    incomings = effectiveDetail.incomings,
+                    topCustomers = effectiveDetail.topCustomers,
                     onOpenCustomer = onOpenCustomer,
                     onOpenSearch = onOpenSearch,
-                    customers = detail.customers,
+                    customers = effectiveDetail.customers,
                     canEdit = !session.finalized,
                     isSuperAdmin = isSuperAdmin,
                     onBack = viewModel::closeSession,
@@ -311,9 +362,9 @@ fun SessionsRoute(
                         viewModel.addIncoming(session.id, millis, assignments, placeholderCount, onResult)
                     },
                 )
-                }
             }
         }
+    }
     }
 }
 
@@ -1184,7 +1235,9 @@ private fun IncomingDetailScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
