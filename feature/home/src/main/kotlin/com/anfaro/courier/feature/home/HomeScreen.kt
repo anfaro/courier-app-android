@@ -22,6 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.WbCloudy
+import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DoneAll
@@ -55,6 +59,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -135,94 +142,142 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        // Greeting + sync status
+        // Greeting hero card
         item {
-            Column(
-                modifier = Modifier.staggeredEnter(0),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = dateText.uppercase(locale),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(greetingRes),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = tokens.textPrimary,
-                )
-                Text(
-                    text = state.userName.ifBlank { "User" },
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+            val timeIcon = when {
+                now.hour < 11 -> Icons.Outlined.WbSunny
+                now.hour < 18 -> Icons.Outlined.WbCloudy
+                else -> Icons.Outlined.NightsStay
+            }
+            val displayName = state.userName.ifBlank { "User" }
+            CourierCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (state.pendingChanges > 0) {
-                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
-                        } else {
-                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f)
-                        },
-                        contentColor = if (state.pendingChanges > 0) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onTertiaryContainer
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (state.pendingChanges > 0) {
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
-                            } else {
-                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)
-                            },
-                        ),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        Icon(
+                            imageVector = Icons.Outlined.CalendarMonth,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = dateText.uppercase(locale),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Surface(
+                            modifier = Modifier.size(44.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                         ) {
-                            Icon(
-                                imageVector = if (state.pendingChanges > 0) {
-                                    Icons.Outlined.Refresh
-                                } else {
-                                    Icons.Outlined.DoneAll
-                                },
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Text(
-                                text = if (state.pendingChanges > 0) {
-                                    stringResource(R.string.home_pending_changes, state.pendingChanges)
-                                } else {
-                                    stringResource(R.string.today_synced)
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = timeIcon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
                         }
                     }
-                    IconButton(onClick = onRefreshSync, enabled = !isSyncing) {
-                        if (isSyncing) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.Refresh,
-                                contentDescription = stringResource(R.string.home_sync_title),
-                                tint = tokens.textSecondary,
-                            )
+                    Text(
+                        text = buildAnnotatedString {
+                            append(stringResource(greetingRes))
+                            append(", ")
+                            withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
+                                append(displayName)
+                            }
+                        },
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = tokens.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (state.pendingChanges > 0) {
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
+                            } else {
+                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f)
+                            },
+                            contentColor = if (state.pendingChanges > 0) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (state.pendingChanges > 0) {
+                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
+                                } else {
+                                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)
+                                },
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (state.pendingChanges > 0) {
+                                        Icons.Outlined.Refresh
+                                    } else {
+                                        Icons.Outlined.DoneAll
+                                    },
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Text(
+                                    text = if (state.pendingChanges > 0) {
+                                        stringResource(R.string.home_pending_changes, state.pendingChanges)
+                                    } else {
+                                        stringResource(R.string.today_synced)
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            IconButton(onClick = onRefreshSync, enabled = !isSyncing) {
+                                if (isSyncing) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Refresh,
+                                        contentDescription = stringResource(R.string.home_sync_title),
+                                        tint = tokens.textSecondary,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -337,8 +392,9 @@ fun HomeScreen(
                     onClick = onOpenSessions,
                     modifier = Modifier.weight(1f),
                     shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 ) {
-                    Icon(imageVector = Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(imageVector = Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.today_add_incoming))
                 }
@@ -346,9 +402,10 @@ fun HomeScreen(
                     onClick = onOpenMap,
                     modifier = Modifier.weight(1f),
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, tokens.cardBorder),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Icon(imageVector = Icons.Outlined.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(imageVector = Icons.Outlined.Map, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.today_open_route))
                 }
@@ -586,7 +643,7 @@ private fun PendingDeliveryRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -668,7 +725,7 @@ private fun EarningsMiniCard(
             shadowElevation = 1.dp,
         ) {
             Row(
-                modifier = Modifier.padding(18.dp),
+                modifier = Modifier.padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -764,24 +821,35 @@ private fun MiniStatCard(
     Surface(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
-        color = tokens.cardBg,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = tokens.textPrimary,
-        border = BorderStroke(1.dp, tokens.cardBorder),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
+            Surface(
+                modifier = Modifier.size(36.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
             Text(
                 text = value.toString(),
                 style = MaterialTheme.typography.titleMedium,
