@@ -46,4 +46,8 @@
     <string name="map_pick_location_hint">Ketuk peta untuk menaruh pin</string>
     <string name="map_pick_tap_hint">Ketuk di mana saja pada peta</string>
     <string name="map_pick_use">Gunakan pin ini</string>
+    <string name="map_add_stop">Tambah ke rute</string>
+    <string name="map_remove_stop">Hapus dari rute</string>
+    <string name="map_call">Panggil</string>
+    <string name="map_navigate">Navigasi</string>
 </resources>

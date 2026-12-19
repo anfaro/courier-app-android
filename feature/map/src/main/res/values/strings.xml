@@ -46,4 +46,8 @@
     <string name="map_pick_location_hint">Tap the map to set the pin</string>
     <string name="map_pick_tap_hint">Tap anywhere on the map</string>
     <string name="map_pick_use">Use this pin</string>
+    <string name="map_add_stop">Add to route</string>
+    <string name="map_remove_stop">Remove from route</string>
+    <string name="map_call">Call</string>
+    <string name="map_navigate">Navigate</string>
 </resources>

@@ -46,6 +46,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -219,6 +220,11 @@ fun MapRoute(
         onLocationPicked = onLocationPicked,
         onLocationPickExit = onLocationPickExit,
         onPickedCoordinateChange = viewModel::setPickedCoordinate,
+        onPinTap = { id ->
+            viewModel.toggleCustomer(id)
+            viewModel.showCustomerInfo(id)
+        },
+        onClearCustomerInfo = viewModel::clearCustomerInfo,
         onToggleCustomer = viewModel::toggleCustomer,
         onSelectAllFiltered = viewModel::selectAllFiltered,
         onDeselectAll = viewModel::deselectAll,
@@ -250,6 +256,8 @@ private fun MapScreen(
     onLocationPicked: (Double, Double) -> Unit = { _, _ -> },
     onLocationPickExit: () -> Unit = {},
     onPickedCoordinateChange: (RouteCoordinate?) -> Unit = {},
+    onPinTap: (String) -> Unit = {},
+    onClearCustomerInfo: () -> Unit = {},
     onToggleCustomer: (String) -> Unit,
     onSelectAllFiltered: () -> Unit,
     onDeselectAll: () -> Unit,
@@ -416,6 +424,8 @@ private fun MapScreen(
                 } else {
                     null
                 },
+                onCustomerPinTap = if (locationPickMode) null else onPinTap,
+                onMapEmptyTap = if (locationPickMode) null else onClearCustomerInfo,
                 route = state.routeCoordinates,
                 cameraRequest = state.cameraRequest,
                 onCustomerTap = onToggleCustomer,
@@ -500,11 +510,180 @@ private fun MapScreen(
                     )
                 }
             }
-        }
 
+            if (!locationPickMode) {
+                state.infoCustomer?.let { info ->
+                    val infoContext = LocalContext.current
+                    val customer = info.customer
+                    val isSelected = customer.id in state.selectedIds
+                    val orderIndex = state.routeOrderIds.indexOf(customer.id)
+                    val scheme = MaterialTheme.colorScheme
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                        shape = MaterialTheme.shapes.large,
+                        color = scheme.surfaceContainerLow,
+                        contentColor = scheme.onSurface,
+                        border = BorderStroke(1.dp, scheme.outlineVariant),
+                        shadowElevation = 4.dp,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(40.dp),
+                                    shape = CircleShape,
+                                    color = scheme.primaryContainer,
+                                    contentColor = scheme.onPrimaryContainer,
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = customer.name.trim().firstOrNull()?.uppercase() ?: "?",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = (if (orderIndex >= 0) "#${orderIndex + 1} " else "") + customer.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (customer.address.isNotBlank()) {
+                                        Text(
+                                            text = customer.address,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = scheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = onClearCustomerInfo) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.map_cancel),
+                                    )
+                                }
+                            }
+                            if (!customer.landmark.isNullOrBlank()) {
+                                Text(
+                                    text = customer.landmark.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                            }
+                            val clusterNames = info.clusterIds.mapNotNull { clusterId ->
+                                state.clusters.firstOrNull { it.id == clusterId }?.name
+                            }
+                            if (clusterNames.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    clusterNames.forEach { name ->
+                                        com.anfaro.courier.core.designsystem.components.StatusPill(text = name)
+                                    }
+                                }
+                            }
+                            Text(
+                                text = String.format(
+                                    java.util.Locale.US,
+                                    "%.6f, %.6f",
+                                    info.coordinate.latitude,
+                                    info.coordinate.longitude,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { onToggleCustomer(customer.id) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (isSelected) scheme.errorContainer else scheme.primary,
+                                        contentColor = if (isSelected) scheme.onErrorContainer else scheme.onPrimary,
+                                    ),
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            if (isSelected) R.string.map_remove_stop else R.string.map_add_stop,
+                                        ),
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            infoContext.startActivity(
+                                                android.content.Intent(
+                                                    android.content.Intent.ACTION_VIEW,
+                                                    android.net.Uri.parse(
+                                                        "https://www.google.com/maps/dir/?api=1&destination=${info.coordinate.latitude},${info.coordinate.longitude}",
+                                                    ),
+                                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                            )
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Navigation,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.map_navigate))
+                                }
+                                if (!customer.phoneNumber.isNullOrBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                infoContext.startActivity(
+                                                    android.content.Intent(
+                                                        android.content.Intent.ACTION_DIAL,
+                                                        android.net.Uri.parse("tel:${customer.phoneNumber}"),
+                                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                )
+                                            }
+                                        },
+                                        shape = CircleShape,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Call,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(stringResource(R.string.map_call))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         if (!locationPickMode) {
         Surface(
             modifier = Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 12.dp),
             shape = RoundedCornerShape(28.dp),
@@ -518,100 +697,51 @@ private fun MapScreen(
                     .fillMaxWidth()
                     .heightIn(max = if (plannerExpanded) panelMaxHeight else 240.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .width(36.dp)
-                        .height(4.dp)
-                        .clickable { plannerExpanded = !plannerExpanded }
-                        .background(
-                            LocalCourierTokens.current.textSecondary.copy(alpha = 0.4f),
-                            androidx.compose.foundation.shape.CircleShape,
-                        ),
-                )
-
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { plannerExpanded = !plannerExpanded }
-                        .padding(vertical = 2.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Surface(
-                        modifier = Modifier.size(44.dp),
+                    Text(
+                        text = stringResource(R.string.map_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        onClick = onCalculate,
+                        enabled = state.selectedFiltered.isNotEmpty() && !state.isCalculating,
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Navigation,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
+                        if (state.isCalculating) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
                             )
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.map_calculating))
+                        } else {
+                            Text(stringResource(R.string.map_calculate_count, state.selectedFiltered.size))
                         }
                     }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.map_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                    IconButton(onClick = { plannerExpanded = !plannerExpanded }) {
+                        Icon(
+                            imageVector = Icons.Outlined.ExpandMore,
+                            contentDescription = stringResource(
+                                if (plannerExpanded) R.string.map_planner_collapse else R.string.map_planner_expand,
+                            ),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .rotate(plannerChevronRotation),
                         )
-                        Text(
-                            text = state.routeStats?.let { stats ->
-                                "${formatDistanceKm(stats.distanceMeters)} · ${formatRouteDuration(stats.durationSeconds)} · ${stats.completionTimeLabel}"
-                            } ?: if (state.selectedFiltered.isEmpty()) {
-                                stringResource(R.string.map_no_selection)
-                            } else {
-                                stringResource(R.string.map_selected_count, state.selectedFiltered.size)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Outlined.ExpandMore,
-                        contentDescription = stringResource(
-                            if (plannerExpanded) R.string.map_planner_collapse else R.string.map_planner_expand,
-                        ),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(24.dp)
-                            .rotate(plannerChevronRotation),
-                    )
-                }
-
-                Button(
-                    onClick = onCalculate,
-                    enabled = state.selectedFiltered.isNotEmpty() && !state.isCalculating,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = CircleShape,
-                ) {
-                    if (state.isCalculating) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.map_calculating))
-                    } else {
-                        Text(stringResource(R.string.map_calculate_count, state.selectedFiltered.size))
                     }
                 }
 
@@ -788,6 +918,7 @@ private fun MapScreen(
         if (locationPickMode) {
             Surface(
                 modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 12.dp),
                 shape = MaterialTheme.shapes.large,
@@ -838,6 +969,8 @@ private fun MapScreen(
                     }
                 }
             }
+        }
+
         }
     }
     }
@@ -1228,6 +1361,8 @@ private class MapHolder(val mapView: MapView) {
     var lastStartKey: String? = null
     var onCustomerTap: (String) -> Unit = {}
     var onMapTapCoordinate: ((RouteCoordinate) -> Unit)? = null
+    var onCustomerPinTap: ((String) -> Unit)? = null
+    var onMapEmptyTap: (() -> Unit)? = null
     var pendingCustomers: List<MapCustomer> = emptyList()
     var pendingSelectedIds: Set<String> = emptySet()
     var pendingStart: RouteCoordinate? = null
@@ -1245,6 +1380,8 @@ private fun CourierMapView(
     onCustomerTap: (String) -> Unit,
     modifier: Modifier = Modifier,
     onMapTapCoordinate: ((RouteCoordinate) -> Unit)? = null,
+    onCustomerPinTap: ((String) -> Unit)? = null,
+    onMapEmptyTap: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1274,13 +1411,21 @@ private fun CourierMapView(
                     val features = runCatching {
                         map.queryRenderedFeatures(screenPoint, SELECTED_LAYER, UNSELECTED_LAYER)
                     }.getOrDefault(emptyList())
-                    val feature = features.firstOrNull() ?: return@addOnMapClickListener false
+                    val feature = features.firstOrNull() ?: run {
+                        created.onMapEmptyTap?.invoke()
+                        return@addOnMapClickListener false
+                    }
                     val customerId = feature.getStringProperty("customerId")
                         ?: feature.properties()?.get("customerId")?.takeIf { it.isJsonPrimitive }?.asString
                     if (customerId.isNullOrBlank()) {
                         false
                     } else {
-                        created.onCustomerTap(customerId)
+                        val pinTap = created.onCustomerPinTap
+                        if (pinTap != null) {
+                            pinTap(customerId)
+                        } else {
+                            created.onCustomerTap(customerId)
+                        }
                         true
                     }
                 }
@@ -1339,6 +1484,8 @@ private fun CourierMapView(
         update = { _ ->
             holder.onCustomerTap = onCustomerTap
             holder.onMapTapCoordinate = onMapTapCoordinate
+            holder.onCustomerPinTap = onCustomerPinTap
+            holder.onMapEmptyTap = onMapEmptyTap
             holder.pendingCustomers = customers
             holder.pendingSelectedIds = selectedIds
             holder.pendingStart = start
