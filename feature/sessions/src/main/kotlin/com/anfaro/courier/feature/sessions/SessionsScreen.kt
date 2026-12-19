@@ -208,6 +208,15 @@ fun SessionsRoute(
         selectedIncomingId != null -> {
             val summary = detail.incomings.firstOrNull { it.incoming.id == selectedIncomingId }
             if (summary != null) {
+                var incomingEntered by remember(selectedIncomingId) { mutableStateOf(false) }
+                LaunchedEffect(selectedIncomingId) { incomingEntered = true }
+                AnimatedVisibility(
+                    visible = incomingEntered,
+                    enter = slideInHorizontally(
+                        animationSpec = CourierMotion.emphasized<Float>(),
+                    ) { it } + fadeIn(animationSpec = androidx.compose.animation.core.tween(220)),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
                 IncomingDetailScreen(
                     session = detail.session,
                     summary = summary,
@@ -247,6 +256,7 @@ fun SessionsRoute(
                     },
                     onOpenMap = onOpenMap,
                 )
+                }
             } else if (detail.session == null) {
                 LoadingScreen()
             } else {
@@ -259,6 +269,15 @@ fun SessionsRoute(
             if (session == null) {
                 LoadingScreen()
             } else {
+                var detailEntered by remember(session.id) { mutableStateOf(false) }
+                LaunchedEffect(session.id) { detailEntered = true }
+                AnimatedVisibility(
+                    visible = detailEntered,
+                    enter = slideInVertically(
+                        animationSpec = CourierMotion.emphasized<Float>(),
+                    ) { it } + fadeIn(animationSpec = androidx.compose.animation.core.tween(220)),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
                 SessionDetailScreen(
                     session = session,
                     incomings = detail.incomings,
@@ -286,6 +305,7 @@ fun SessionsRoute(
                         viewModel.addIncoming(session.id, millis, assignments, placeholderCount, onResult)
                     },
                 )
+                }
             }
         }
     }
@@ -576,6 +596,7 @@ private fun SessionDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .statusBarsPadding()
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -678,7 +699,7 @@ private fun SessionDetailScreen(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 16.dp),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item {

@@ -191,6 +191,15 @@ private fun MainScaffold(
         }
         Scaffold(
             containerColor = Color.Transparent,
+            // While the session-detail custom bar is shown, it applies its
+            // own status-bar padding inside its (borderless) surface, so
+            // zero the Scaffold insets to avoid counting them twice and
+            // let the bar color extend behind the status bar seamlessly.
+            contentWindowInsets = if (sessionDetailOpen && overlay == null) {
+                WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)
+            } else {
+                ScaffoldDefaults.contentWindowInsets
+            },
             topBar = {
                 if (!(sessionDetailOpen && overlay == null)) {
                 GlassHeader(
