@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -67,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -175,6 +179,12 @@ private fun MainScaffold(
     Box(modifier = Modifier.fillMaxSize()) {
       BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
+        val density = LocalDensity.current
+        val bottomBarInset = if (useRail) {
+            0.dp
+        } else {
+            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 76.dp
+        }
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
@@ -358,7 +368,7 @@ private fun MainScaffold(
                         MainTab.Map -> MapRoute(
                             preselectedCustomerIds = pendingMapCustomerIds,
                             modifier = Modifier.fillMaxSize(),
-                            bottomInset = !useRail,
+                            bottomInset = bottomBarInset,
                             locationPickMode = locationPickActive,
                             onLocationPicked = { lat, lng ->
                                 LocationPickStore.complete(lat, lng)

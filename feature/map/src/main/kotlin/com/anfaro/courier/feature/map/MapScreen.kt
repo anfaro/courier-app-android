@@ -87,6 +87,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -160,7 +161,7 @@ private val MAP_STYLE_JSON = """
 fun MapRoute(
     preselectedCustomerIds: List<String>? = null,
     modifier: Modifier = Modifier,
-    bottomInset: Boolean = true,
+    bottomInset: Dp = 0.dp,
     locationPickMode: Boolean = false,
     onLocationPicked: (Double, Double) -> Unit = { _, _ -> },
     onLocationPickExit: () -> Unit = {},
@@ -244,7 +245,7 @@ fun MapRoute(
 private fun MapScreen(
     state: MapUiState,
     modifier: Modifier = Modifier,
-    bottomInset: Boolean = true,
+    bottomInset: Dp = 0.dp,
     locationPickMode: Boolean = false,
     onLocationPicked: (Double, Double) -> Unit = { _, _ -> },
     onLocationPickExit: () -> Unit = {},
@@ -505,8 +506,8 @@ private fun MapScreen(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = if (bottomInset) 96.dp else 0.dp),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 12.dp),
+            shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = LocalCourierTokens.current.textPrimary,
             border = BorderStroke(1.dp, LocalCourierTokens.current.cardBorder),
@@ -788,7 +789,7 @@ private fun MapScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = if (bottomInset) 96.dp else 16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 12.dp),
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 contentColor = MaterialTheme.colorScheme.onSurface,
