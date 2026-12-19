@@ -55,6 +55,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -190,6 +191,14 @@ private fun MainScaffold(
         }
         Scaffold(
             containerColor = Color.Transparent,
+            // The session-detail custom bar applies its own status-bar
+            // padding; zero Scaffold insets then to avoid counting the
+            // status inset twice (huge empty band above the bar).
+            contentWindowInsets = if (sessionDetailOpen && overlay == null) {
+                WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)
+            } else {
+                ScaffoldDefaults.contentWindowInsets
+            },
             topBar = {
                 if (!(sessionDetailOpen && overlay == null)) {
                 GlassHeader(

@@ -581,7 +581,7 @@ private fun SessionDetailScreen(
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = onBack) {
+                        IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = stringResource(R.string.cd_session_back),
@@ -620,15 +620,17 @@ private fun SessionDetailScreen(
                             )
                         }
                         Surface(
+                            modifier = Modifier.size(40.dp),
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
-                            IconButton(onClick = onOpenSearch) {
+                            IconButton(onClick = onOpenSearch, modifier = Modifier.size(40.dp)) {
                                 Icon(
                                     imageVector = Icons.Outlined.Search,
                                     contentDescription = stringResource(R.string.cd_session_search),
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
@@ -637,23 +639,31 @@ private fun SessionDetailScreen(
                             Button(
                                 onClick = { showFinalizeConfirm = true },
                                 enabled = !actionInProgress,
+                                modifier = Modifier.height(36.dp),
                                 shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                             ) {
-                                Text(stringResource(R.string.session_finalize))
+                                Text(
+                                    stringResource(R.string.session_finalize),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
                             }
                         } else if (isSuperAdmin) {
                             Button(
                                 onClick = { showUnfinalizeConfirm = true },
                                 enabled = !actionInProgress,
+                                modifier = Modifier.height(36.dp),
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.errorContainer,
                                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
                                 ),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                             ) {
-                                Text(stringResource(R.string.session_unfinalize))
+                                Text(
+                                    stringResource(R.string.session_unfinalize),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
                             }
                         }
                     }
