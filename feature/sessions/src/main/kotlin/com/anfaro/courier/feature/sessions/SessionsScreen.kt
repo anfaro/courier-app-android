@@ -100,6 +100,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -218,7 +219,7 @@ fun SessionsRoute(
                 AnimatedVisibility(
                     visible = incomingEntered,
                     enter = slideInHorizontally(
-                        animationSpec = CourierMotion.emphasized<Float>(),
+                        animationSpec = CourierMotion.emphasized<IntOffset>(),
                     ) { it } + fadeIn(animationSpec = androidx.compose.animation.core.tween(220)),
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -279,7 +280,7 @@ fun SessionsRoute(
                 AnimatedVisibility(
                     visible = detailEntered,
                     enter = slideInVertically(
-                        animationSpec = CourierMotion.emphasized<Float>(),
+                        animationSpec = CourierMotion.emphasized<IntOffset>(),
                     ) { it } + fadeIn(animationSpec = androidx.compose.animation.core.tween(220)),
                     modifier = Modifier.fillMaxSize(),
                 ) {
