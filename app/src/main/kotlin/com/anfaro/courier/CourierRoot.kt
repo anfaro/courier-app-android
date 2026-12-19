@@ -104,11 +104,11 @@ private enum class MainTab(
     Today(R.string.nav_today, Icons.Outlined.Home),
     Deliveries(R.string.nav_sessions, Icons.Outlined.Route),
     Customers(R.string.nav_customers, Icons.Outlined.Groups),
-    Map(R.string.nav_map, Icons.Outlined.Map),
+    Earnings(com.anfaro.courier.feature.home.R.string.earnings_title, Icons.Outlined.AttachMoney),
 }
 
 private enum class ShellOverlay {
-    GALLERY, ADMIN, SETTINGS, EARNINGS, SEARCH,
+    GALLERY, ADMIN, SETTINGS, MAP, SEARCH,
 }
 
 @Composable
@@ -163,7 +163,7 @@ private fun MainScaffold(
     val bottomBarBehavior = rememberFloatingBarScrollBehavior()
 
     LaunchedEffect(selectedTab, overlay) {
-        bottomBarBehavior.enabled = selectedTab != MainTab.Map
+        bottomBarBehavior.enabled = overlay != ShellOverlay.MAP
         bottomBarBehavior.show()
     }
 
@@ -180,10 +180,12 @@ private fun MainScaffold(
       BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
         val density = LocalDensity.current
+        // Map is now an overlay (bottom bar hidden), so the planner only
+        // needs clearance for the system navigation bar itself.
         val bottomBarInset = if (useRail) {
             0.dp
         } else {
-            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 76.dp
+            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         }
         Scaffold(
             containerColor = Color.Transparent,
@@ -265,7 +267,22 @@ private fun MainScaffold(
                         )
                         ShellOverlay.ADMIN -> AdminRoute(modifier = Modifier.fillMaxSize())
                         ShellOverlay.SETTINGS -> SettingsRoute(modifier = Modifier.fillMaxSize())
-                        ShellOverlay.EARNINGS -> EarningsRoute(modifier = Modifier.fillMaxSize())
+                        ShellOverlay.MAP -> MapRoute(
+                            preselectedCustomerIds = pendingMapCustomerIds,
+                            modifier = Modifier.fillMaxSize(),
+                            bottomInset = bottomBarInset,
+                            locationPickMode = locationPickActive,
+                            onLocationPicked = { lat, lng ->
+                                LocationPickStore.complete(lat, lng)
+                                locationPickActive = false
+                                overlay = null
+                            },
+                            onLocationPickExit = {
+                                LocationPickStore.cancel()
+                                locationPickActive = false
+                                overlay = null
+                            },
+                        )
                         ShellOverlay.SEARCH -> SearchRoute(
                             onOpenCustomer = { customerId ->
                                 pendingOpenCustomerId = customerId
@@ -296,7 +313,7 @@ private fun MainScaffold(
                                 selectedTab = MainTab.Customers
                             },
                             onOpenGallery = { overlay = ShellOverlay.GALLERY },
-                            onOpenEarnings = { overlay = ShellOverlay.EARNINGS },
+                            onOpenEarnings = { selectedTab = MainTab.Earnings },
                             onOpenCustomers = {
                                 customersSegment = 0
                                 selectedTab = MainTab.Customers
@@ -311,7 +328,7 @@ private fun MainScaffold(
                             },
                             onOpenMap = {
                                 pendingMapCustomerIds = null
-                                selectedTab = MainTab.Map
+                                overlay = ShellOverlay.MAP
                             },
                         )
                         MainTab.Customers -> Column(
@@ -330,7 +347,11 @@ private fun MainScaffold(
                                         onOpenNewCustomerConsumed = { pendingOpenNewCustomer = false },
                                         onPickLocationOnMap = {
                                             locationPickActive = true
-                                            selectedTab = MainTab.Map
+                                            overlay = ShellOverlay.MAP
+                                        },
+                                        onOpenRoutePlanner = {
+                                            pendingMapCustomerIds = null
+                                            overlay = ShellOverlay.MAP
                                         },
                                         onOpenCluster = { clusterId ->
                                             pendingOpenClusterId = clusterId
@@ -360,27 +381,12 @@ private fun MainScaffold(
                             },
                             onOpenMap = { customerIds ->
                                 pendingMapCustomerIds = customerIds
-                                selectedTab = MainTab.Map
+                                overlay = ShellOverlay.MAP
                             },
                             openSessionId = pendingOpenSessionId,
                             onOpenSessionConsumed = { pendingOpenSessionId = null },
                         )
-                        MainTab.Map -> MapRoute(
-                            preselectedCustomerIds = pendingMapCustomerIds,
-                            modifier = Modifier.fillMaxSize(),
-                            bottomInset = bottomBarInset,
-                            locationPickMode = locationPickActive,
-                            onLocationPicked = { lat, lng ->
-                                LocationPickStore.complete(lat, lng)
-                                locationPickActive = false
-                                selectedTab = MainTab.Customers
-                            },
-                            onLocationPickExit = {
-                                LocationPickStore.cancel()
-                                locationPickActive = false
-                                selectedTab = MainTab.Customers
-                            },
-                        )
+                        MainTab.Earnings -> EarningsRoute(modifier = Modifier.fillMaxSize())
                         else -> HomeRoute()
                     }
                 }
@@ -408,7 +414,7 @@ private fun MainScaffold(
                     },
                     selectedIndex = selectedTab.ordinal,
                     onSelect = { index -> selectedTab = MainTab.entries[index] },
-                    visible = bottomBarBehavior.visible || selectedTab == MainTab.Map,
+                    visible = bottomBarBehavior.visible,
                     modifier = Modifier
                         .widthIn(max = 480.dp)
                         .fillMaxWidth(),
@@ -426,10 +432,6 @@ private fun MainScaffold(
             onGallery = {
                 showAvatarMenu = false
                 overlay = ShellOverlay.GALLERY
-            },
-            onEarnings = {
-                showAvatarMenu = false
-                overlay = ShellOverlay.EARNINGS
             },
             onAdmin = {
                 showAvatarMenu = false
@@ -647,7 +649,7 @@ private fun ShellOverlay.titleRes(): Int = when (this) {
     ShellOverlay.GALLERY -> R.string.nav_gallery
     ShellOverlay.ADMIN -> R.string.nav_admin
     ShellOverlay.SETTINGS -> R.string.nav_settings
-    ShellOverlay.EARNINGS -> com.anfaro.courier.feature.home.R.string.earnings_title
+    ShellOverlay.MAP -> R.string.nav_map
     ShellOverlay.SEARCH -> com.anfaro.courier.feature.home.R.string.search_title
 }
 
@@ -659,7 +661,6 @@ private fun AvatarMenuOverlay(
     isSuperAdmin: Boolean,
     onDismiss: () -> Unit,
     onGallery: () -> Unit,
-    onEarnings: () -> Unit,
     onAdmin: () -> Unit,
     onSettings: () -> Unit,
     onLogout: () -> Unit,
@@ -734,13 +735,6 @@ private fun AvatarMenuOverlay(
                         iconBg = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
                         iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = onGallery,
-                    )
-                    AvatarMenuItem(
-                        label = stringResource(com.anfaro.courier.feature.home.R.string.earnings_title),
-                        icon = Icons.Outlined.AttachMoney,
-                        iconBg = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
-                        iconTint = MaterialTheme.colorScheme.tertiary,
-                        onClick = onEarnings,
                     )
                     if (isSuperAdmin) {
                         AvatarMenuItem(

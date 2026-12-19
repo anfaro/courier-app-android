@@ -112,4 +112,5 @@
     <string name="customer_history_empty_range">Tidak ada pengiriman pada periode ini</string>
     <string name="customer_history_clear_filter">Hapus filter</string>
     <string name="customer_history_packages">%1$d paket</string>
+    <string name="customer_route_planner">Perencana rute</string>
 </resources>

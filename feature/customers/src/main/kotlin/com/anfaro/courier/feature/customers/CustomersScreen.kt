@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Place
@@ -49,6 +50,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -113,6 +115,7 @@ fun CustomersRoute(
     onOpenCluster: (String) -> Unit = {},
     onOpenSession: (String) -> Unit = {},
     onPickLocationOnMap: () -> Unit = {},
+    onOpenRoutePlanner: () -> Unit = {},
     viewModel: CustomersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -160,6 +163,7 @@ fun CustomersRoute(
                         onAddCustomer = viewModel::openNewCustomer,
                         onEditCustomer = viewModel::openCustomer,
                         onOpenCustomer = viewModel::openCustomerDetails,
+                        onOpenRoutePlanner = onOpenRoutePlanner,
                         isRefreshing = isSyncingList,
                         onRefresh = viewModel::refreshSync,
                     )
@@ -233,6 +237,7 @@ fun CustomersRoute(
             onAddCustomer = viewModel::openNewCustomer,
             onEditCustomer = viewModel::openCustomer,
             onOpenCustomer = viewModel::openCustomerDetails,
+            onOpenRoutePlanner = onOpenRoutePlanner,
             isRefreshing = isSyncing,
             onRefresh = viewModel::refreshSync,
         )
@@ -291,6 +296,7 @@ fun CustomersScreen(
     onAddCustomer: () -> Unit,
     onEditCustomer: (String) -> Unit,
     onOpenCustomer: (String) -> Unit = onEditCustomer,
+    onOpenRoutePlanner: () -> Unit = {},
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -394,6 +400,20 @@ fun CustomersScreen(
                                     )
                                 },
                             )
+                        }
+                        FilledTonalButton(
+                            onClick = onOpenRoutePlanner,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Map,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.customer_route_planner))
                         }
                     }
                 }
