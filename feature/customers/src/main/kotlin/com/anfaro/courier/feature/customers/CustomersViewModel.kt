@@ -441,7 +441,7 @@ class CustomersViewModel @Inject constructor(
         )
 
     fun refreshSync() {
-        viewModelScope.launch { syncRepository.sync() }
+        viewModelScope.launch { syncRepository.sync(forceRepair = true) }
     }
 
     fun onQueryChange(value: String) {

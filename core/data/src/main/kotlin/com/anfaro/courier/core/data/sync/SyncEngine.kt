@@ -70,10 +70,10 @@ class SyncEngine @Inject constructor(
     private val syncMutex = Mutex()
     private val refreshMutex = Mutex()
 
-    suspend fun sync(fullPull: Boolean = false): SyncSummary = syncMutex.withLock {
+    suspend fun sync(fullPull: Boolean = false, forceRepair: Boolean = false): SyncSummary = syncMutex.withLock {
         val initialSession = sessionStore.session.value
             ?: throw IllegalStateException("Not signed in")
-        val pushed = pushOutbox(initialSession)
+        val pushed = pushOutbox(initialSession, forceRepair)
         val activeSession = sessionStore.session.value ?: initialSession
         val pulled = pullAll(activeSession, fullPull)
         recalcAllSessionTotalsLocally()
@@ -88,8 +88,8 @@ class SyncEngine @Inject constructor(
         )
     }
 
-    private suspend fun pushOutbox(initialSession: Session): Int {
-        repairKnownIssues()
+    private suspend fun pushOutbox(initialSession: Session, forceRepair: Boolean = false): Int {
+        repairKnownIssues(forceRepair)
         var pushed = processPendingPhotoUploads()
         val pending = outboxDao.pending()
             .filter { it.type != HousePhotoRepository.PHOTO_UPLOAD_TYPE }
@@ -226,12 +226,12 @@ class SyncEngine @Inject constructor(
      * Pending customer.upsert items with a blank address are patched too,
      * before they can fail.
      */
-    private suspend fun repairKnownIssues() {
+    private suspend fun repairKnownIssues(forceRepair: Boolean = false) {
         val now = System.currentTimeMillis()
         val issues = runCatching { outboxDao.observeIssues().first() }.getOrDefault(emptyList())
         val pendingSnapshot = outboxDao.pending()
         for (item in issues) {
-            if (now - item.updatedAt < REPAIR_COOLDOWN_MS) {
+            if (!forceRepair && now - item.updatedAt < REPAIR_COOLDOWN_MS) {
                 // Recently failed (or just repaired): don't churn it back
                 // into the queue every sync. Dedupe below still applies
                 // after the cooldown window passes.
@@ -346,7 +346,14 @@ class SyncEngine @Inject constructor(
                 continue
             }
             if (!housePhotoRepository.stagedFileExists(fileName)) {
-                outboxDao.deleteById(item.id)
+                outboxDao.upsert(
+                    item.copy(
+                        status = OutboxStatus.FAILED,
+                        attempts = item.attempts + 1,
+                        lastError = "Staged photo file missing",
+                        updatedAt = now,
+                    ),
+                )
                 continue
             }
             val session = sessionStore.session.value

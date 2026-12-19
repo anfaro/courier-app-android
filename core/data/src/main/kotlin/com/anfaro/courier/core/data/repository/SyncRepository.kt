@@ -58,13 +58,13 @@ class SyncRepository @Inject constructor(
         return "timeout" in name || "timeout" in message || "timed out" in message
     }
 
-    suspend fun sync(fullPull: Boolean = false): Result<SyncSummary> {
+    suspend fun sync(fullPull: Boolean = false, forceRepair: Boolean = false): Result<SyncSummary> {
         if (_state.value.isSyncing) {
             return Result.failure(IllegalStateException("Sync already in progress"))
         }
         _state.update { it.copy(isSyncing = true, error = null) }
         return try {
-            val summary = syncEngine.sync(fullPull)
+            val summary = syncEngine.sync(fullPull, forceRepair)
             _state.update {
                 it.copy(isSyncing = false, lastSummary = summary, error = null)
             }

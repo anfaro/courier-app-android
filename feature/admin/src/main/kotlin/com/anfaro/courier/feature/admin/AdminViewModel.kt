@@ -343,7 +343,7 @@ class AdminViewModel @Inject constructor(
                             message = message,
                         )
                     }
-                    syncRepository.sync(fullPull = false)
+                    syncRepository.sync(fullPull = false, forceRepair = true)
                     loadUsers()
                     loadDatabase()
                 }
@@ -395,7 +395,7 @@ class AdminViewModel @Inject constructor(
                     }
                     // Restore does not emit per-row sync changes; rebuild local
                     // data from a full server snapshot.
-                    syncRepository.sync(fullPull = true)
+                    syncRepository.sync(fullPull = true, forceRepair = true)
                     refreshAll()
                 }
                 .onFailure { error ->
@@ -413,7 +413,7 @@ class AdminViewModel @Inject constructor(
             adminRepository.wipeData()
                 .onSuccess { message ->
                     _state.update { it.copy(isWiping = false, message = message) }
-                    syncRepository.sync(fullPull = true)
+                    syncRepository.sync(fullPull = true, forceRepair = true)
                     refreshAll()
                 }
                 .onFailure { error ->

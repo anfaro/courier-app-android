@@ -96,7 +96,7 @@ class ClustersViewModel @Inject constructor(
         )
 
     fun refreshSync() {
-        viewModelScope.launch { syncRepository.sync() }
+        viewModelScope.launch { syncRepository.sync(forceRepair = true) }
     }
 
     fun openNewCluster() {

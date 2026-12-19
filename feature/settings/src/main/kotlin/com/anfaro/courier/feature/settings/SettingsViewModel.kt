@@ -203,13 +203,13 @@ class SettingsViewModel @Inject constructor(
 
     fun syncNow() {
         viewModelScope.launch {
-            syncRepository.sync(fullPull = false)
+            syncRepository.sync(fullPull = false, forceRepair = true)
         }
     }
 
     fun fullResync() {
         viewModelScope.launch {
-            syncRepository.sync(fullPull = true)
+            syncRepository.sync(fullPull = true, forceRepair = true)
         }
     }
 }
