@@ -1,6 +1,7 @@
 package com.anfaro.courier.feature.sessions
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -1018,26 +1019,6 @@ private fun SessionDetailScreen(
         )
     }
 
-    if (showPlaceholderEdit) {
-        placeholderItem?.let { placeholder ->
-            PlaceholderEditDialog(
-                currentCount = placeholder.delivery.packages.toIntOrNull() ?: 0,
-                onDismiss = { showPlaceholderEdit = false },
-                onSave = { count, onResult ->
-                    onUpdatePlaceholderCount(placeholder.delivery.id, count) { result ->
-                        onResult(result)
-                        if (result.isSuccess) showPlaceholderEdit = false
-                    }
-                },
-                onDelete = { onResult ->
-                    onUpdatePlaceholderCount(placeholder.delivery.id, 0) { result ->
-                        onResult(result)
-                        if (result.isSuccess) showPlaceholderEdit = false
-                    }
-                },
-            )
-        }
-    }
 
     message?.let { text ->
         AlertDialog(
@@ -1543,6 +1524,27 @@ private fun IncomingDetailScreen(
                     }
                 },
                 onCreateCustomer = onCreateCustomer,
+            )
+        }
+    }
+
+    if (showPlaceholderEdit) {
+        placeholderItem?.let { placeholder ->
+            PlaceholderEditDialog(
+                currentCount = placeholder.delivery.packages.toIntOrNull() ?: 0,
+                onDismiss = { showPlaceholderEdit = false },
+                onSave = { count, onResult ->
+                    onUpdatePlaceholderCount(placeholder.delivery.id, count) { result ->
+                        onResult(result)
+                        if (result.isSuccess) showPlaceholderEdit = false
+                    }
+                },
+                onDelete = { onResult ->
+                    onUpdatePlaceholderCount(placeholder.delivery.id, 0) { result ->
+                        onResult(result)
+                        if (result.isSuccess) showPlaceholderEdit = false
+                    }
+                },
             )
         }
     }
