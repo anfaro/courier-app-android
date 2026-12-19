@@ -608,6 +608,69 @@ class SessionRepository @Inject constructor(
         }
     }
 
+    /**
+     * Sets the remaining (unassigned) package count of a placeholder
+     * delivery. Count 0 deletes the placeholder row. Assigned deliveries
+     * are never touched.
+     */
+    suspend fun updatePlaceholderCount(id: String, count: Int): Result<Unit> {
+        if (count < 0) {
+            return Result.failure(IllegalArgumentException("Placeholder count cannot be negative"))
+        }
+        val existing = sessionDao.getDeliveryById(id)
+            ?: return Result.failure(IllegalStateException("Delivery not found"))
+        if (!PlaceholderCustomer.isPlaceholder(existing.customerId) ||
+            existing.status != STATUS_PENDING
+        ) {
+            return Result.failure(IllegalStateException("Delivery is not an editable placeholder"))
+        }
+        val session = sessionDao.getById(existing.sessionId)
+            ?: return Result.failure(IllegalStateException("Session not found"))
+        if (!canEdit(session)) {
+            return Result.failure(IllegalStateException("Session is finalized"))
+        }
+        val current = existing.packages.toIntOrNull() ?: 0
+        if (count == current) return Result.success(Unit)
+        val incoming = sessionDao.getIncomingById(existing.incomingId)
+            ?: return Result.failure(IllegalStateException("Incoming not found"))
+        return try {
+            if (count == 0) {
+                sessionDao.deleteDeliveryById(existing.id)
+                outboxDao.deletePendingForEntity(existing.id)
+                outboxWriter.enqueue(
+                    type = "session_delivery.delete",
+                    entityId = existing.id,
+                    payload = MutationPayloads.deleteById(existing.id),
+                    baseVersion = existing.serverVersion.takeIf { it > 0 },
+                )
+            } else {
+                val updated = existing.copy(packages = count.toString())
+                sessionDao.upsertDelivery(updated)
+                outboxWriter.enqueueUpsert(
+                    type = "session_delivery.upsert",
+                    entityId = updated.id,
+                    payload = MutationPayloads.sessionDelivery(updated),
+                    baseVersion = existing.serverVersion.takeIf { it > 0 },
+                )
+            }
+            val total = sessionDao.deliveriesForIncoming(incoming.id)
+                .sumOf { it.packages.toIntOrNull() ?: 0 }
+            val updatedIncoming = incoming.copy(packages = total.toString())
+            sessionDao.upsertIncoming(updatedIncoming)
+            outboxDao.deletePendingForEntity(incoming.id)
+            outboxWriter.enqueue(
+                type = "incoming.upsert",
+                entityId = incoming.id,
+                payload = MutationPayloads.incoming(updatedIncoming),
+                baseVersion = null,
+            )
+            recalcSessionTotals(existing.sessionId)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun deleteDelivery(id: String): Result<Unit> {
         val existing = sessionDao.getDeliveryById(id)
             ?: return Result.failure(IllegalStateException("Delivery not found"))

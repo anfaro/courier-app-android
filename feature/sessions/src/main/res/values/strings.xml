@@ -116,4 +116,8 @@
     <string name="cd_session_decrease">Decrease packages</string>
     <string name="cd_session_increase">Increase packages</string>
     <string name="incoming_view_pending_map">View %1$d pending on map</string>
+    <string name="session_deliveries_subtitle">%1$d deliveries</string>
+    <string name="cd_session_edit_placeholder">Edit placeholder packages</string>
+    <string name="incoming_placeholder_delete">Delete placeholder</string>
+    <string name="incoming_placeholder_delete_confirm">Tap again to delete</string>
 </resources>

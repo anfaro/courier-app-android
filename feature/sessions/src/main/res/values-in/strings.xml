@@ -116,4 +116,8 @@
     <string name="cd_session_decrease">Kurangi paket</string>
     <string name="cd_session_increase">Tambah paket</string>
     <string name="incoming_view_pending_map">Lihat %1$d tertunda di peta</string>
+    <string name="session_deliveries_subtitle">%1$d pengiriman</string>
+    <string name="cd_session_edit_placeholder">Ubah paket placeholder</string>
+    <string name="incoming_placeholder_delete">Hapus placeholder</string>
+    <string name="incoming_placeholder_delete_confirm">Ketuk lagi untuk menghapus</string>
 </resources>

@@ -338,6 +338,14 @@ class SessionsViewModel @Inject constructor(
         sessionRepository.addIncoming(sessionId, timeMillis, assignments, placeholderCount)
     }
 
+    fun updatePlaceholderCount(
+        deliveryId: String,
+        count: Int,
+        onResult: (Result<Unit>) -> Unit,
+    ) = launchResult(onResult) {
+        sessionRepository.updatePlaceholderCount(deliveryId, count)
+    }
+
     fun assignPlaceholder(
         placeholderDeliveryId: String,
         customerId: String,

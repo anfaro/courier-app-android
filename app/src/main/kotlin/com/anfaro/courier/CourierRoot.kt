@@ -159,6 +159,7 @@ private fun MainScaffold(
     var pendingOpenClusterId by remember { mutableStateOf<String?>(null) }
     var pendingOpenSessionId by remember { mutableStateOf<String?>(null) }
     var locationPickActive by rememberSaveable { mutableStateOf(false) }
+    var sessionDetailOpen by remember { mutableStateOf(false) }
     var showAvatarMenu by rememberSaveable { mutableStateOf(false) }
     val bottomBarBehavior = rememberFloatingBarScrollBehavior()
 
@@ -190,6 +191,7 @@ private fun MainScaffold(
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
+                if (!(sessionDetailOpen && overlay == null)) {
                 GlassHeader(
                     overlay = overlay,
                     userName = userName,
@@ -198,6 +200,7 @@ private fun MainScaffold(
                     onGalleryClick = { overlay = ShellOverlay.GALLERY },
                     onAvatarClick = { showAvatarMenu = true },
                 )
+                }
             },
         ) { innerPadding ->
           Row(modifier = Modifier.padding(innerPadding)) {
@@ -375,6 +378,8 @@ private fun MainScaffold(
                             }
                         }
                         MainTab.Deliveries -> SessionsRoute(
+                            onSessionDetailOpen = { sessionDetailOpen = it },
+                            onOpenSearch = { overlay = ShellOverlay.SEARCH },
                             onOpenCustomer = { customerId ->
                                 pendingOpenCustomerId = customerId
                                 selectedTab = MainTab.Customers
@@ -395,7 +400,7 @@ private fun MainScaffold(
           }
         }
         }
-        if (overlay == null && !useRail) {
+        if (overlay == null && !useRail && !sessionDetailOpen) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

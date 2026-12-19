@@ -137,6 +137,8 @@ private val DELIVERY_STATUSES = listOf(
 fun SessionsRoute(
     onOpenMap: (List<String>) -> Unit = {},
     onOpenCustomer: (String) -> Unit = {},
+    onSessionDetailOpen: (Boolean) -> Unit = {},
+    onOpenSearch: () -> Unit = {},
     openSessionId: String? = null,
     onOpenSessionConsumed: () -> Unit = {},
     viewModel: SessionsViewModel = hiltViewModel(),
@@ -152,6 +154,13 @@ fun SessionsRoute(
     val selectedIncomingId by viewModel.selectedIncomingId.collectAsStateWithLifecycle()
     val detail by viewModel.sessionDetail.collectAsStateWithLifecycle()
     val isSuperAdmin by viewModel.isSuperAdmin.collectAsStateWithLifecycle()
+
+    LaunchedEffect(selectedSessionId) {
+        onSessionDetailOpen(selectedSessionId != null)
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { onSessionDetailOpen(false) }
+    }
 
     var showNewSessionDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -229,6 +238,9 @@ fun SessionsRoute(
                     onCreateCustomer = { name, phone, address, onResult ->
                         viewModel.createQuickCustomer(name, phone, address, onResult)
                     },
+                    onUpdatePlaceholderCount = { deliveryId, count, onResult ->
+                        viewModel.updatePlaceholderCount(deliveryId, count, onResult)
+                    },
                     onDeleteDelivery = { deliveryId, onResult ->
                         viewModel.deleteDelivery(deliveryId, onResult)
                     },
@@ -251,6 +263,7 @@ fun SessionsRoute(
                     incomings = detail.incomings,
                     topCustomers = detail.topCustomers,
                     onOpenCustomer = onOpenCustomer,
+                    onOpenSearch = onOpenSearch,
                     customers = detail.customers,
                     canEdit = !session.finalized,
                     isSuperAdmin = isSuperAdmin,
@@ -515,6 +528,7 @@ private fun SessionDetailScreen(
     incomings: List<IncomingSummary>,
     topCustomers: List<SessionCustomerRank> = emptyList(),
     onOpenCustomer: (String) -> Unit = {},
+    onOpenSearch: () -> Unit = {},
     customers: List<CustomerEntity>,
     canEdit: Boolean,
     isSuperAdmin: Boolean,
@@ -549,92 +563,136 @@ private fun SessionDetailScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxSize(),
         ) {
-            Row(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = 1.dp,
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.cd_session_back),
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = formatSessionDate(session.date, locale),
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = stringResource(R.string.session_summary, total, delivered),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (session.finalized) {
-                    StatusPill(text = stringResource(R.string.session_finalized_badge))
-                }
-                if (canEdit) {
-                    IconButton(onClick = { showEditDate = true }) {
-                        Icon(
-                            imageVector = Icons.Outlined.Edit,
-                            contentDescription = stringResource(R.string.cd_session_edit_date),
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (session.finalized) {
-                    if (isSuperAdmin) {
-                        TextButton(
-                            onClick = { showUnfinalizeConfirm = true },
-                            enabled = !actionInProgress,
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(R.string.cd_session_back),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            Text(stringResource(R.string.session_unfinalize))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = formatSessionDate(session.date, locale),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (canEdit) {
+                                    IconButton(
+                                        onClick = { showEditDate = true },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Edit,
+                                            contentDescription = stringResource(R.string.cd_session_edit_date),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = stringResource(R.string.session_deliveries_subtitle, total),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            IconButton(onClick = onOpenSearch) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = stringResource(R.string.cd_session_search),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        if (!session.finalized) {
+                            Button(
+                                onClick = { showFinalizeConfirm = true },
+                                enabled = !actionInProgress,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                Text(stringResource(R.string.session_finalize))
+                            }
+                        } else if (isSuperAdmin) {
+                            Button(
+                                onClick = { showUnfinalizeConfirm = true },
+                                enabled = !actionInProgress,
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                ),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                Text(stringResource(R.string.session_unfinalize))
+                            }
                         }
                     }
-                } else {
-                    TextButton(
-                        onClick = { showFinalizeConfirm = true },
-                        enabled = !actionInProgress,
-                    ) {
-                        Text(stringResource(R.string.session_finalize))
+                    if (canEdit) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TextButton(
+                                onClick = { showDeleteConfirm = true },
+                                enabled = !actionInProgress,
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error,
+                                ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.session_delete))
+                            }
+                        }
                     }
-                }
-                if (canEdit) {
-                    TextButton(
-                        onClick = { showDeleteConfirm = true },
-                        enabled = !actionInProgress,
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Delete,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.session_delete))
-                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant),
+                    )
                 }
             }
 
             LazyColumn(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 16.dp),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -960,6 +1018,27 @@ private fun SessionDetailScreen(
         )
     }
 
+    if (showPlaceholderEdit) {
+        placeholderItem?.let { placeholder ->
+            PlaceholderEditDialog(
+                currentCount = placeholder.delivery.packages.toIntOrNull() ?: 0,
+                onDismiss = { showPlaceholderEdit = false },
+                onSave = { count, onResult ->
+                    onUpdatePlaceholderCount(placeholder.delivery.id, count) { result ->
+                        onResult(result)
+                        if (result.isSuccess) showPlaceholderEdit = false
+                    }
+                },
+                onDelete = { onResult ->
+                    onUpdatePlaceholderCount(placeholder.delivery.id, 0) { result ->
+                        onResult(result)
+                        if (result.isSuccess) showPlaceholderEdit = false
+                    }
+                },
+            )
+        }
+    }
+
     message?.let { text ->
         AlertDialog(
             onDismissRequest = { message = null },
@@ -1048,6 +1127,7 @@ private fun IncomingDetailScreen(
     onDelete: ((Result<Unit>) -> Unit) -> Unit,
     onAddDeliveries: (List<PackageAssignment>, (Result<List<String>>) -> Unit) -> Unit,
     onUpdateDelivery: (String, String, Int, (Result<Unit>) -> Unit) -> Unit,
+    onUpdatePlaceholderCount: (String, Int, (Result<Unit>) -> Unit) -> Unit = { _, _, cb -> cb(Result.success(Unit)) },
     onSplitDelivery: (String, String, Int, (Result<Unit>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success(Unit)) },
     onAssignPlaceholder: (String, String, Int, String, (Result<Unit>) -> Unit) -> Unit = { _, _, _, _, cb -> cb(Result.success(Unit)) },
     onCreateCustomer: (String, String, String, (Result<String>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success("")) },
@@ -1061,6 +1141,7 @@ private fun IncomingDetailScreen(
     var editingDelivery by remember { mutableStateOf<DeliveryItem?>(null) }
     var splitRequest by remember { mutableStateOf<SplitRequest?>(null) }
     var assignTargetStatus by remember { mutableStateOf<String?>(null) }
+    var showPlaceholderEdit by remember { mutableStateOf(false) }
     var statusFilter by remember { mutableStateOf<String?>(null) }
     var actionInProgress by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -1200,6 +1281,7 @@ private fun IncomingDetailScreen(
                             packages = placeholderItem.delivery.packages.toIntOrNull() ?: 0,
                             canEdit = canEdit,
                             onAssign = { status -> assignTargetStatus = status },
+                            onEdit = { showPlaceholderEdit = true },
                         )
                     }
                 }
@@ -1487,10 +1569,141 @@ private fun deliveryStatusRank(status: String): Int = when (status) {
 }
 
 @Composable
+private fun PlaceholderEditDialog(
+    currentCount: Int,
+    onDismiss: () -> Unit,
+    onSave: (Int, (Result<Unit>) -> Unit) -> Unit,
+    onDelete: ((Result<Unit>) -> Unit) -> Unit,
+) {
+    var count by remember(currentCount) { mutableIntStateOf(currentCount) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val genericError = stringResource(R.string.session_error_generic)
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.incoming_placeholder_title)) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.incoming_placeholder_remaining, currentCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    PackageStepper(
+                        packages = count,
+                        min = 0,
+                        enabled = !busy,
+                        onChange = {
+                            count = it
+                            error = null
+                            confirmDelete = false
+                        },
+                    )
+                }
+                val currentError = error
+                if (!currentError.isNullOrBlank()) {
+                    Text(
+                        text = currentError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Button(
+                    onClick = {
+                        if (busy) return@Button
+                        if (!confirmDelete) {
+                            confirmDelete = true
+                            return@Button
+                        }
+                        busy = true
+                        error = null
+                        onDelete { result ->
+                            busy = false
+                            result.onFailure { error = it.message ?: genericError }
+                        }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            stringResource(
+                                if (confirmDelete) {
+                                    R.string.incoming_placeholder_delete_confirm
+                                } else {
+                                    R.string.incoming_placeholder_delete
+                                },
+                            ),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (busy) return@Button
+                    busy = true
+                    error = null
+                    onSave(count) { result ->
+                        busy = false
+                        result.onFailure { error = it.message ?: genericError }
+                    }
+                },
+                enabled = !busy,
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                } else {
+                    Text(stringResource(R.string.session_save))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) {
+                Text(stringResource(R.string.session_cancel))
+            }
+        },
+    )
+}
+
+@Composable
 private fun PlaceholderCard(
     packages: Int,
     canEdit: Boolean,
     onAssign: (String) -> Unit,
+    onEdit: () -> Unit = {},
 ) {
     CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -1532,6 +1745,15 @@ private fun PlaceholderCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (canEdit) {
+                    IconButton(onClick = onEdit) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = stringResource(R.string.cd_session_edit_placeholder),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             if (canEdit) {
