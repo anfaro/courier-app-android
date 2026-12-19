@@ -352,6 +352,9 @@ interface OutboxDao {
     @Query("SELECT * FROM outbox_mutations WHERE status = 'PENDING' ORDER BY createdAt ASC, rowid ASC")
     suspend fun pending(): List<OutboxMutationEntity>
 
+    @Query("SELECT * FROM outbox_mutations WHERE status = 'PENDING' ORDER BY createdAt ASC, rowid ASC")
+    fun observePending(): Flow<List<OutboxMutationEntity>>
+
     @Query("SELECT COUNT(*) FROM outbox_mutations WHERE status = 'PENDING'")
     fun observePendingCount(): Flow<Int>
 

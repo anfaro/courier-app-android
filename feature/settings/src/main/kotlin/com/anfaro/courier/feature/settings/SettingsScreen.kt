@@ -468,9 +468,16 @@ private fun IssueCard(issue: OutboxMutationEntity) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val lastError = issue.lastError
-            if (!lastError.isNullOrBlank()) {
+            val displayError = when {
+                issue.type == "photo.upload" && (lastError?.contains("timeout", ignoreCase = true) == true || lastError?.contains("timed out", ignoreCase = true) == true) ->
+                    stringResource(R.string.settings_photo_timeout)
+                issue.type == "photo.upload" && issue.status == "FAILED" ->
+                    stringResource(R.string.settings_photo_failed)
+                else -> lastError
+            }
+            if (!displayError.isNullOrBlank()) {
                 Text(
-                    text = lastError,
+                    text = displayError,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

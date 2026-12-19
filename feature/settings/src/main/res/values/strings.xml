@@ -35,6 +35,8 @@
     <string name="settings_last_sync">Last sync</string>
     <string name="settings_cursor">Sync cursor</string>
     <string name="settings_never">Never</string>
+    <string name="settings_photo_timeout">Photo upload timed out — will retry automatically</string>
+    <string name="settings_photo_failed">Photo upload failed</string>
     <string name="settings_sync_timeout">Server timeout — will retry automatically</string>
     <string name="settings_sync_now">Sync now</string>
     <string name="settings_full_resync">Full resync</string>

@@ -311,8 +311,16 @@ class SyncEngine @Inject constructor(
                 }
             }
             "session.upsert", "session_delivery.upsert" -> reset(item.copy(baseVersion = null))
+            HousePhotoRepository.PHOTO_UPLOAD_TYPE -> reset(item)
             else -> null
         }
+    }
+
+    private fun isPermanentPhotoFailure(error: Throwable): Boolean = when (error) {
+        is ApiException -> error.statusCode in 400..499 &&
+            error.statusCode != 401 && error.statusCode != 429
+        is IllegalArgumentException, is IllegalStateException -> true
+        else -> false
     }
 
     private suspend fun processPendingPhotoUploads(): Int {
@@ -363,14 +371,24 @@ class SyncEngine @Inject constructor(
                     processed++
                 },
                 onFailure = { error ->
+                    val newAttempts = item.attempts + 1
+                    val permanent = isPermanentPhotoFailure(error) ||
+                        newAttempts >= MAX_PHOTO_ATTEMPTS
                     outboxDao.upsert(
                         item.copy(
-                            attempts = item.attempts + 1,
+                            status = if (permanent) OutboxStatus.FAILED else item.status,
+                            attempts = newAttempts,
                             lastError = error.message ?: "Photo upload failed",
                             updatedAt = now,
                         ),
                     )
-                    return processed
+                    if (!permanent) {
+                        // Transient (network/timeout/5xx/401): stop this run;
+                        // remaining photos wait for the next sync.
+                        return processed
+                    }
+                    // Permanent: item is now visible in Issues; move on to
+                    // the next photo instead of blocking the queue forever.
                 },
             )
         }
@@ -710,5 +728,6 @@ class SyncEngine @Inject constructor(
         private const val REPAIR_COOLDOWN_MS = 3_600_000L
         private const val MAX_PHOTO_UPLOADS_PER_RUN = 3
         private const val PHOTO_UPLOAD_BUDGET_MS = 60_000L
+        private const val MAX_PHOTO_ATTEMPTS = 5
     }
 }

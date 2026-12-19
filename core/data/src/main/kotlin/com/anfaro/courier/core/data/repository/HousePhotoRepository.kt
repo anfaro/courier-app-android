@@ -210,6 +210,21 @@ class HousePhotoRepository @Inject constructor(
             housePicturesJson = housePhotoUrlsJson(photos),
         )
         val clusterIds = clusterDao.clusterIdsForCustomer(existing.id)
-        return customerRepository.save(updated, clusterIds).map { Unit }
+        // Direct Room write + outbox enqueue (not CustomerRepository.save):
+        // a photo append must not be blocked by unrelated full-customer
+        // validation (e.g. a legacy blank address in Room). The server
+        // still validates the resulting customer.upsert payload.
+        return try {
+            customerDao.upsert(updated)
+            outboxWriter.enqueueUpsert(
+                type = "customer.upsert",
+                entityId = updated.id,
+                payload = com.anfaro.courier.core.data.sync.MutationPayloads.customer(updated, clusterIds),
+                baseVersion = existing.serverVersion.takeIf { it > 0 },
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 }

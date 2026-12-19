@@ -35,8 +35,20 @@ class SyncRepository @Inject constructor(
     }
 
     val pendingCount: Flow<Int> = outboxDao.observePendingCount()
-    val issueCount: Flow<Int> = outboxDao.observeIssueCount()
-    val issues: Flow<List<OutboxMutationEntity>> = outboxDao.observeIssues()
+
+    // Issues = terminal FAILED/CONFLICT items plus photo uploads that have
+    // failed at least once but remain PENDING for retry (otherwise photo
+    // failures are invisible in the UI).
+    val issues: Flow<List<OutboxMutationEntity>> = kotlinx.coroutines.flow.combine(
+        outboxDao.observeIssues(),
+        outboxDao.observePending(),
+    ) { terminal, pending ->
+        (terminal + pending.filter {
+            it.type == HousePhotoRepository.PHOTO_UPLOAD_TYPE && it.attempts > 0
+        }).sortedByDescending { it.updatedAt }
+    }
+
+    val issueCount: Flow<Int> = issues.map { it.size }
     val cursor: Flow<Long?> = syncStateDao.observe(SyncEngine.KEY_CURSOR).map { it?.toLongOrNull() }
     val lastSyncAt: Flow<Long?> = syncStateDao.observe(SyncEngine.KEY_LAST_SYNC_AT).map { it?.toLongOrNull() }
 

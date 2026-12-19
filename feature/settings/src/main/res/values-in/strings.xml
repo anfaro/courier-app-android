@@ -35,6 +35,8 @@
     <string name="settings_last_sync">Sinkron terakhir</string>
     <string name="settings_cursor">Kursor sinkron</string>
     <string name="settings_never">Belum pernah</string>
+    <string name="settings_photo_timeout">Unggahan foto kehabisan waktu — akan dicoba lagi otomatis</string>
+    <string name="settings_photo_failed">Unggahan foto gagal</string>
     <string name="settings_sync_timeout">Server kehabisan waktu — akan dicoba lagi otomatis</string>
     <string name="settings_sync_now">Sinkron sekarang</string>
     <string name="settings_full_resync">Sinkron ulang penuh</string>
