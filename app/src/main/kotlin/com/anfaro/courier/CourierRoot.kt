@@ -57,6 +57,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.FloatingToolbarExitDirection
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -164,7 +165,9 @@ private fun MainScaffold(
     var locationPickActive by rememberSaveable { mutableStateOf(false) }
     var sessionDetailOpen by remember { mutableStateOf(false) }
     var showAvatarMenu by rememberSaveable { mutableStateOf(false) }
-    val floatingToolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior()
+    val floatingToolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(
+        exitDirection = FloatingToolbarExitDirection.Bottom,
+    )
 
     fun closeOverlay() {
         overlay = null
