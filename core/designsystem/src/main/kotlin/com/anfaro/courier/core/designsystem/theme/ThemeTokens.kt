@@ -225,7 +225,7 @@ private fun paletteTokens(spec: PaletteSpec, dark: Boolean): CourierTokens {
     fun tint(base: Color, toward: Color, fraction: Float): Color =
         androidx.compose.ui.graphics.lerp(base, toward, fraction)
 
-    val lightBackground = tint(Color.White, spec.lightPrimary, 0.035f)
+    val lightBackground = tint(Color.White, spec.lightPrimary, 0.09f)
     val lightOn = tint(Color(0xFF1B1B1F), spec.lightPrimary, 0.10f)
     val darkBackground = tint(Color(0xFF101014), spec.darkPrimary, 0.12f)
     val darkOn = tint(Color(0xFFE7E7EA), spec.darkPrimary, 0.08f)
@@ -235,15 +235,15 @@ private fun paletteTokens(spec: PaletteSpec, dark: Boolean): CourierTokens {
             dark = false,
             background = lightBackground, onBackground = lightOn,
             surface = lightBackground, onSurface = lightOn,
-            surfaceVariant = tint(Color(0xFFE8E8E8), spec.lightSecondary, 0.22f),
+            surfaceVariant = tint(Color(0xFFE2E2E2), spec.lightSecondary, 0.32f),
             onSurfaceVariant = tint(Color(0xFF3F3F46), spec.lightSecondary, 0.28f),
             surfaceContainerLowest = Color.White,
-            surfaceContainerLow = tint(Color.White, primary, 0.06f),
-            surfaceContainer = tint(Color.White, primary, 0.10f),
-            surfaceContainerHigh = tint(Color.White, primary, 0.15f),
-            surfaceContainerHighest = tint(Color.White, primary, 0.20f),
-            surfaceDim = tint(Color.White, primary, 0.24f),
-            surfaceBright = lightBackground,
+            surfaceContainerLow = tint(Color.White, primary, 0.025f),
+            surfaceContainer = tint(Color.White, primary, 0.05f),
+            surfaceContainerHigh = tint(Color.White, primary, 0.08f),
+            surfaceContainerHighest = tint(Color.White, primary, 0.12f),
+            surfaceDim = tint(Color.White, primary, 0.16f),
+            surfaceBright = tint(Color.White, spec.lightPrimary, 0.04f),
             outline = tint(Color(0xFF757575), secondary, 0.30f),
             outlineVariant = tint(Color(0xFFC6C6C6), secondary, 0.25f),
             inverseSurface = darkBackground, inverseOnSurface = darkOn,
@@ -303,19 +303,19 @@ fun tokensFor(dark: Boolean, palette: ColorPalette): CourierTokens {
     return if (!dark) {
     CourierTokens(
         dark = false,
-        background = Color(0xFFF8F9FE),
+        background = Color(0xFFE9EDF9),
         onBackground = Color(0xFF191C20),
-        surface = Color(0xFFF8F9FE),
+        surface = Color(0xFFE9EDF9),
         onSurface = Color(0xFF191C20),
-        surfaceVariant = Color(0xFFE0E3EC),
+        surfaceVariant = Color(0xFFDCE1EE),
         onSurfaceVariant = Color(0xFF454B5C),
         surfaceContainerLowest = Color.White,
-        surfaceContainerLow = Color(0xFFF1F3FA),
-        surfaceContainer = Color(0xFFECEEF6),
-        surfaceContainerHigh = Color(0xFFE6E8F1),
-        surfaceContainerHighest = Color(0xFFE0E3EC),
-        surfaceDim = Color(0xFFD9DCE4),
-        surfaceBright = Color(0xFFF8F9FE),
+        surfaceContainerLow = Color(0xFFF5F7FD),
+        surfaceContainer = Color(0xFFEEF1FA),
+        surfaceContainerHigh = Color(0xFFE5E9F5),
+        surfaceContainerHighest = Color(0xFFDDE3F1),
+        surfaceDim = Color(0xFFD3D9EA),
+        surfaceBright = Color(0xFFF6F8FE),
         outline = Color(0xFF757B8C),
         outlineVariant = Color(0xFFC3C8D8),
         inverseSurface = Color(0xFF2E3138),
