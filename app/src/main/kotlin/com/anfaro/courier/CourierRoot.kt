@@ -71,7 +71,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -184,16 +183,28 @@ private fun MainScaffold(
         showAvatarMenu = false
     }
 
-    var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
+    val predictiveBack = remember { androidx.compose.animation.core.Animatable(0f) }
+    var predictiveCompleted by remember { mutableStateOf(false) }
     PredictiveBackHandler(enabled = overlay != null) { progress ->
         try {
-            progress.collect { event -> predictiveBackProgress = event.progress }
+            progress.collect { event -> predictiveBack.snapTo(event.progress) }
+            predictiveCompleted = true
             closeOverlay()
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-            predictiveBackProgress = 0f
+            predictiveBack.animateTo(
+                targetValue = 0f,
+                animationSpec = androidx.compose.animation.core.tween(180),
+            )
             throw e
-        } finally {
-            predictiveBackProgress = 0f
+        }
+    }
+    LaunchedEffect(overlay) {
+        if (predictiveCompleted) {
+            predictiveCompleted = false
+            predictiveBack.animateTo(
+                targetValue = 0f,
+                animationSpec = androidx.compose.animation.core.tween(220),
+            )
         }
     }
     BackHandler(enabled = showAvatarMenu) { showAvatarMenu = false }
@@ -276,10 +287,12 @@ private fun MainScaffold(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val p = predictiveBackProgress
-                        alpha = 1f - 0.25f * p
-                        scaleX = 1f - 0.04f * p
-                        scaleY = 1f - 0.04f * p
+                        // Shared predictive-back language with the
+                        // sessions route: scale down slightly + fade.
+                        val p = predictiveBack.value
+                        alpha = 1f - 0.15f * p
+                        scaleX = 1f - 0.06f * p
+                        scaleY = 1f - 0.06f * p
                     },
                 transitionSpec = {
                     val from = initialState
@@ -294,6 +307,9 @@ private fun MainScaffold(
                                 slideOutHorizontally(animationSpec = tween(280, easing = FastOutSlowInEasing)) { offset ->
                                     -offset / 5 * direction
                                 })
+                    } else if (predictiveCompleted) {
+                        fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing)) togetherWith
+                            fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing))
                     } else {
                         (fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing)) +
                             slideInVertically(animationSpec = tween(360, easing = FastOutSlowInEasing)) { offset ->

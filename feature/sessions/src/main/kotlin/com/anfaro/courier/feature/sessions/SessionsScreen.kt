@@ -248,11 +248,13 @@ fun SessionsRoute(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
+                // Match the stock/shell predictive-back language: the
+                // current screen scales down slightly (custom app bar
+                // included in place) instead of sliding down.
                 val prog = predictiveBack.value
-                translationY = prog * size.height * 0.35f
-                alpha = 1f - 0.25f * prog
-                scaleX = 1f - 0.03f * prog
-                scaleY = 1f - 0.03f * prog
+                alpha = 1f - 0.15f * prog
+                scaleX = 1f - 0.06f * prog
+                scaleY = 1f - 0.06f * prog
             },
         transitionSpec = {
             val emphasized = CourierMotion.emphasized<IntOffset>()
