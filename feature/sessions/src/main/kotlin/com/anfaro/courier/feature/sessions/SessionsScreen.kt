@@ -3232,7 +3232,6 @@ private fun AddIncomingDialog(
                 }
             }
         }
-    }
 
     if (showTimePicker) {
         SessionTimePickerDialog(
@@ -3246,6 +3245,7 @@ private fun AddIncomingDialog(
             error = null
             showTimePicker = false
         }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -3370,7 +3370,6 @@ private fun AddDeliveriesDialog(
                 }
             }
         }
-    }
 }
 
 @Composable
@@ -3519,6 +3518,7 @@ private fun CustomerAssignmentRow(
                 },
             )
         }
+    }
 }
 
 /**
