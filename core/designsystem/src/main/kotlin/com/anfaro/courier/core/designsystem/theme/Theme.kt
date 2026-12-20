@@ -149,7 +149,7 @@ fun CourierTheme(
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> systemDark
     }
-    val baseTokens = tokensFor(dark)
+    val baseTokens = tokensFor(dark, themeState.palette)
     val useDynamic = dynamicColor && themeState.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val colorScheme = if (useDynamic) {
         if (dark) {

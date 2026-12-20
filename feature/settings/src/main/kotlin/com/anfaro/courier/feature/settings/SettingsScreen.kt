@@ -56,6 +56,8 @@ import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.SectionHeader
 import com.anfaro.courier.core.designsystem.components.StatusPill
 import com.anfaro.courier.core.designsystem.theme.LocalCourierThemeState
+import com.anfaro.courier.core.designsystem.theme.ColorPalette
+import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.ThemeMode
 import java.time.Instant
 import java.time.ZoneId
@@ -553,7 +555,7 @@ private fun AppearanceCard() {
             }
 
             Text(
-                text = stringResource(R.string.settings_palette),
+                text = stringResource(R.string.settings_color_palette),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -562,20 +564,24 @@ private fun AppearanceCard() {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                PaletteSwatch(
-                    label = stringResource(R.string.settings_color_primary),
-                    container = MaterialTheme.colorScheme.primaryContainer,
-                    content = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                PaletteSwatch(
-                    label = stringResource(R.string.settings_color_secondary),
-                    container = MaterialTheme.colorScheme.secondaryContainer,
-                    content = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-                PaletteSwatch(
-                    label = stringResource(R.string.settings_color_tertiary),
-                    container = MaterialTheme.colorScheme.tertiaryContainer,
-                    content = MaterialTheme.colorScheme.onTertiaryContainer,
+                ColorPalette.entries.forEach { palette ->
+                    PaletteOption(
+                        palette = palette,
+                        selected = themeState.palette == palette,
+                        onClick = {
+                            themeState.updatePalette(palette)
+                            // A chosen palette takes over from wallpaper colors.
+                            themeState.updateDynamicColor(false)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            if (themeState.dynamicColor) {
+                Text(
+                    text = stringResource(R.string.settings_palette_dynamic_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -584,40 +590,71 @@ private fun AppearanceCard() {
 
 
 @Composable
-private fun PaletteSwatch(
-    label: String,
-    container: androidx.compose.ui.graphics.Color,
-    content: androidx.compose.ui.graphics.Color,
+private fun PaletteOption(
+    palette: ColorPalette,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val dark = LocalCourierTokens.current.dark
+    val label = stringResource(
+        when (palette) {
+            ColorPalette.BLUE -> R.string.settings_palette_blue
+            ColorPalette.VIOLET -> R.string.settings_palette_violet
+            ColorPalette.TEAL -> R.string.settings_palette_teal
+            ColorPalette.AMBER -> R.string.settings_palette_amber
+            ColorPalette.ROSE -> R.string.settings_palette_rose
+        },
+    )
     Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Surface(
-            modifier = Modifier.size(44.dp),
+            modifier = Modifier.size(48.dp),
             shape = androidx.compose.foundation.shape.CircleShape,
-            color = container,
-            contentColor = content,
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant,
+            color = palette.primaryFor(dark),
+            contentColor = palette.onPrimaryFor(dark),
+            border = BorderStroke(
+                if (selected) 3.dp else 1.dp,
+                if (selected) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.outlineVariant,
             ),
         ) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = label.firstOrNull()?.uppercase() ?: "?",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
+                if (selected) {
+                    Text(
+                        text = "\u2713",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        listOf(palette.secondaryFor(dark), palette.tertiaryFor(dark)).forEach { dot ->
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(dot),
+                            )
+                        }
+                    }
+                }
             }
         }
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = if (selected) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

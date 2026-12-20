@@ -88,8 +88,210 @@ private val ExpressiveShapes = Shapes(
     extraLarge = RoundedCornerShape(40.dp),
 )
 
+
+/**
+ * Selectable Material You color palettes. Each palette defines a full
+ * light scheme and a full dark scheme (primary / secondary / tertiary
+ * tonal roles); neutral surface containers are derived by tinting a
+ * neutral ramp toward the palette primary, so every palette works in
+ * both light and dark mode. BLUE keeps the original baseline scheme
+ * exactly (see the special case in [tokensFor]).
+ */
+enum class ColorPalette(
+    private val spec: PaletteSpec,
+) {
+    BLUE(
+        PaletteSpec(
+            lightPrimary = Color(0xFF2563EB), lightOnPrimary = Color.White,
+            lightPrimaryContainer = Color(0xFFDAE2FF), lightOnPrimaryContainer = Color(0xFF00276E),
+            lightSecondary = Color(0xFF55608A), lightOnSecondary = Color.White,
+            lightSecondaryContainer = Color(0xFFDCE1FF), lightOnSecondaryContainer = Color(0xFF131B3C),
+            lightTertiary = Color(0xFF006A6E), lightOnTertiary = Color.White,
+            lightTertiaryContainer = Color(0xFF9DF2F0), lightOnTertiaryContainer = Color(0xFF00201F),
+            darkPrimary = Color(0xFFA9C7FF), darkOnPrimary = Color(0xFF002E70),
+            darkPrimaryContainer = Color(0xFF0049AE), darkOnPrimaryContainer = Color(0xFFDAE2FF),
+            darkSecondary = Color(0xFFB9C4FF), darkOnSecondary = Color(0xFF1F2A5C),
+            darkSecondaryContainer = Color(0xFF394678), darkOnSecondaryContainer = Color(0xFFDCE1FF),
+            darkTertiary = Color(0xFF7BD5D1), darkOnTertiary = Color(0xFF003737),
+            darkTertiaryContainer = Color(0xFF004F52), darkOnTertiaryContainer = Color(0xFF9DF2F0),
+        ),
+    ),
+    VIOLET(
+        PaletteSpec(
+            lightPrimary = Color(0xFF6750A4), lightOnPrimary = Color.White,
+            lightPrimaryContainer = Color(0xFFEADDFF), lightOnPrimaryContainer = Color(0xFF21005D),
+            lightSecondary = Color(0xFF625B71), lightOnSecondary = Color.White,
+            lightSecondaryContainer = Color(0xFFE8DEF8), lightOnSecondaryContainer = Color(0xFF1D192B),
+            lightTertiary = Color(0xFF7D5260), lightOnTertiary = Color.White,
+            lightTertiaryContainer = Color(0xFFFFD8E4), lightOnTertiaryContainer = Color(0xFF31111D),
+            darkPrimary = Color(0xFFD0BCFF), darkOnPrimary = Color(0xFF381E72),
+            darkPrimaryContainer = Color(0xFF4F378B), darkOnPrimaryContainer = Color(0xFFEADDFF),
+            darkSecondary = Color(0xFFCCC2DC), darkOnSecondary = Color(0xFF332D41),
+            darkSecondaryContainer = Color(0xFF4A4458), darkOnSecondaryContainer = Color(0xFFE8DEF8),
+            darkTertiary = Color(0xFFEFB8C8), darkOnTertiary = Color(0xFF492532),
+            darkTertiaryContainer = Color(0xFF633B48), darkOnTertiaryContainer = Color(0xFFFFD8E4),
+        ),
+    ),
+    TEAL(
+        PaletteSpec(
+            lightPrimary = Color(0xFF006A6A), lightOnPrimary = Color.White,
+            lightPrimaryContainer = Color(0xFFA7F1F1), lightOnPrimaryContainer = Color(0xFF002020),
+            lightSecondary = Color(0xFF4A6365), lightOnSecondary = Color.White,
+            lightSecondaryContainer = Color(0xFFCEE9EA), lightOnSecondaryContainer = Color(0xFF071F20),
+            lightTertiary = Color(0xFF006C48), lightOnTertiary = Color.White,
+            lightTertiaryContainer = Color(0xFF9DF2C2), lightOnTertiaryContainer = Color(0xFF002111),
+            darkPrimary = Color(0xFF82DFDB), darkOnPrimary = Color(0xFF003737),
+            darkPrimaryContainer = Color(0xFF004F52), darkOnPrimaryContainer = Color(0xFF9DF2F0),
+            darkSecondary = Color(0xFFACE0E2), darkOnSecondary = Color(0xFF1C3536),
+            darkSecondaryContainer = Color(0xFF334B4C), darkOnSecondaryContainer = Color(0xFFCEE9EA),
+            darkTertiary = Color(0xFF7BDDA8), darkOnTertiary = Color(0xFF00391E),
+            darkTertiaryContainer = Color(0xFF004D33), darkOnTertiaryContainer = Color(0xFF9DF2C2),
+        ),
+    ),
+    AMBER(
+        PaletteSpec(
+            lightPrimary = Color(0xFF9A5000), lightOnPrimary = Color.White,
+            lightPrimaryContainer = Color(0xFFFFDBA8), lightOnPrimaryContainer = Color(0xFF2C1600),
+            lightSecondary = Color(0xFF7A5A3A), lightOnSecondary = Color.White,
+            lightSecondaryContainer = Color(0xFFFFE0C2), lightOnSecondaryContainer = Color(0xFF291703),
+            lightTertiary = Color(0xFF77536D), lightOnTertiary = Color.White,
+            lightTertiaryContainer = Color(0xFFFFD8E8), lightOnTertiaryContainer = Color(0xFF301323),
+            darkPrimary = Color(0xFFFFB877), darkOnPrimary = Color(0xFF4F2A00),
+            darkPrimaryContainer = Color(0xFF783800), darkOnPrimaryContainer = Color(0xFFFFDCB9),
+            darkSecondary = Color(0xFFE3C09A), darkOnSecondary = Color(0xFF3E2A15),
+            darkSecondaryContainer = Color(0xFF57432C), darkOnSecondaryContainer = Color(0xFFFFE0C2),
+            darkTertiary = Color(0xFFE2B8D4), darkOnTertiary = Color(0xFF44263B),
+            darkTertiaryContainer = Color(0xFF5F3A54), darkOnTertiaryContainer = Color(0xFFFFD8E8),
+        ),
+    ),
+    ROSE(
+        PaletteSpec(
+            lightPrimary = Color(0xFF9E2A5F), lightOnPrimary = Color.White,
+            lightPrimaryContainer = Color(0xFFFFD9E1), lightOnPrimaryContainer = Color(0xFF3D001B),
+            lightSecondary = Color(0xFF7E5564), lightOnSecondary = Color.White,
+            lightSecondaryContainer = Color(0xFFFFDCE6), lightOnSecondaryContainer = Color(0xFF2B111E),
+            lightTertiary = Color(0xFF7E5625), lightOnTertiary = Color.White,
+            lightTertiaryContainer = Color(0xFFFFDDBE), lightOnTertiaryContainer = Color(0xFF2B1700),
+            darkPrimary = Color(0xFFFFB0C6), darkOnPrimary = Color(0xFF5E1133),
+            darkPrimaryContainer = Color(0xFF7E2549), darkOnPrimaryContainer = Color(0xFFFFD9E1),
+            darkSecondary = Color(0xFFEFB9CC), darkOnSecondary = Color(0xFF412632),
+            darkSecondaryContainer = Color(0xFF5A3A47), darkOnSecondaryContainer = Color(0xFFFFDCE6),
+            darkTertiary = Color(0xFFFFC08A), darkOnTertiary = Color(0xFF472A00),
+            darkTertiaryContainer = Color(0xFF653C0D), darkOnTertiaryContainer = Color(0xFFFFDDBE),
+        ),
+    );
+
+    fun primaryFor(dark: Boolean): Color = if (dark) spec.darkPrimary else spec.lightPrimary
+    fun onPrimaryFor(dark: Boolean): Color = if (dark) spec.darkOnPrimary else spec.lightOnPrimary
+    fun secondaryFor(dark: Boolean): Color = if (dark) spec.darkSecondary else spec.lightSecondary
+    fun tertiaryFor(dark: Boolean): Color = if (dark) spec.darkTertiary else spec.lightTertiary
+
+    fun tokensFor(dark: Boolean): CourierTokens = paletteTokens(spec, dark)
+}
+
+private data class PaletteSpec(
+    val lightPrimary: Color, val lightOnPrimary: Color,
+    val lightPrimaryContainer: Color, val lightOnPrimaryContainer: Color,
+    val lightSecondary: Color, val lightOnSecondary: Color,
+    val lightSecondaryContainer: Color, val lightOnSecondaryContainer: Color,
+    val lightTertiary: Color, val lightOnTertiary: Color,
+    val lightTertiaryContainer: Color, val lightOnTertiaryContainer: Color,
+    val darkPrimary: Color, val darkOnPrimary: Color,
+    val darkPrimaryContainer: Color, val darkOnPrimaryContainer: Color,
+    val darkSecondary: Color, val darkOnSecondary: Color,
+    val darkSecondaryContainer: Color, val darkOnSecondaryContainer: Color,
+    val darkTertiary: Color, val darkOnTertiary: Color,
+    val darkTertiaryContainer: Color, val darkOnTertiaryContainer: Color,
+)
+
+/**
+ * Builds a full Material You token set from a palette spec: the spec's
+ * tonal roles plus neutral containers tinted toward the primary (and
+ * outlines toward the secondary), in light or dark mode.
+ */
+private fun paletteTokens(spec: PaletteSpec, dark: Boolean): CourierTokens {
+    val primary = if (dark) spec.darkPrimary else spec.lightPrimary
+    val secondary = if (dark) spec.darkSecondary else spec.lightSecondary
+    val tertiary = if (dark) spec.darkTertiary else spec.lightTertiary
+    fun tint(base: Color, toward: Color, fraction: Float): Color =
+        androidx.compose.ui.graphics.lerp(base, toward, fraction)
+
+    val lightBackground = tint(Color.White, spec.lightPrimary, 0.035f)
+    val lightOn = tint(Color(0xFF1B1B1F), spec.lightPrimary, 0.10f)
+    val darkBackground = tint(Color(0xFF101014), spec.darkPrimary, 0.12f)
+    val darkOn = tint(Color(0xFFE7E7EA), spec.darkPrimary, 0.08f)
+
+    return if (!dark) {
+        CourierTokens(
+            dark = false,
+            background = lightBackground, onBackground = lightOn,
+            surface = lightBackground, onSurface = lightOn,
+            surfaceVariant = tint(Color(0xFFE8E8E8), spec.lightSecondary, 0.22f),
+            onSurfaceVariant = tint(Color(0xFF3F3F46), spec.lightSecondary, 0.28f),
+            surfaceContainerLowest = Color.White,
+            surfaceContainerLow = tint(Color.White, primary, 0.06f),
+            surfaceContainer = tint(Color.White, primary, 0.10f),
+            surfaceContainerHigh = tint(Color.White, primary, 0.15f),
+            surfaceContainerHighest = tint(Color.White, primary, 0.20f),
+            surfaceDim = tint(Color.White, primary, 0.24f),
+            surfaceBright = lightBackground,
+            outline = tint(Color(0xFF757575), secondary, 0.30f),
+            outlineVariant = tint(Color(0xFFC6C6C6), secondary, 0.25f),
+            inverseSurface = darkBackground, inverseOnSurface = darkOn,
+            inversePrimary = spec.darkPrimary,
+            primary = spec.lightPrimary, onPrimary = spec.lightOnPrimary,
+            primaryContainer = spec.lightPrimaryContainer,
+            onPrimaryContainer = spec.lightOnPrimaryContainer,
+            secondary = spec.lightSecondary, onSecondary = spec.lightOnSecondary,
+            secondaryContainer = spec.lightSecondaryContainer,
+            onSecondaryContainer = spec.lightOnSecondaryContainer,
+            tertiary = spec.lightTertiary, onTertiary = spec.lightOnTertiary,
+            tertiaryContainer = spec.lightTertiaryContainer,
+            onTertiaryContainer = spec.lightOnTertiaryContainer,
+            error = Color(0xFFBA1A1A), onError = Color.White,
+            errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF93000A),
+            shapes = ExpressiveShapes,
+        )
+    } else {
+        CourierTokens(
+            dark = true,
+            background = darkBackground, onBackground = darkOn,
+            surface = darkBackground, onSurface = darkOn,
+            surfaceVariant = tint(Color(0xFF2E2E33), secondary, 0.18f),
+            onSurfaceVariant = tint(Color(0xFFC9C9CF), secondary, 0.12f),
+            surfaceContainerLowest = tint(Color(0xFF0A0A0D), primary, 0.08f),
+            surfaceContainerLow = tint(Color(0xFF16161A), primary, 0.10f),
+            surfaceContainer = tint(Color(0xFF1B1B20), primary, 0.13f),
+            surfaceContainerHigh = tint(Color(0xFF232329), primary, 0.16f),
+            surfaceContainerHighest = tint(Color(0xFF2E2E35), primary, 0.18f),
+            surfaceDim = darkBackground,
+            surfaceBright = tint(Color(0xFF1E1E24), primary, 0.14f),
+            outline = tint(Color(0xFF8F8F96), secondary, 0.25f),
+            outlineVariant = tint(Color(0xFF45454C), secondary, 0.20f),
+            inverseSurface = lightBackground, inverseOnSurface = lightOn,
+            inversePrimary = spec.lightPrimary,
+            primary = spec.darkPrimary, onPrimary = spec.darkOnPrimary,
+            primaryContainer = spec.darkPrimaryContainer,
+            onPrimaryContainer = spec.darkOnPrimaryContainer,
+            secondary = spec.darkSecondary, onSecondary = spec.darkOnSecondary,
+            secondaryContainer = spec.darkSecondaryContainer,
+            onSecondaryContainer = spec.darkOnSecondaryContainer,
+            tertiary = spec.darkTertiary, onTertiary = spec.darkOnTertiary,
+            tertiaryContainer = spec.darkTertiaryContainer,
+            onTertiaryContainer = spec.darkOnTertiaryContainer,
+            error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
+            errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
+            shapes = ExpressiveShapes,
+        )
+    }
+}
+
 /** Single baseline brand scheme used when dynamic color is unavailable/off. */
-fun tokensFor(dark: Boolean): CourierTokens = if (!dark) {
+fun tokensFor(dark: Boolean): CourierTokens = tokensFor(dark, ColorPalette.BLUE)
+
+fun tokensFor(dark: Boolean, palette: ColorPalette): CourierTokens {
+    if (palette != ColorPalette.BLUE) return palette.tokensFor(dark)
+    return if (!dark) {
     CourierTokens(
         dark = false,
         background = Color(0xFFF8F9FE),
@@ -167,6 +369,7 @@ fun tokensFor(dark: Boolean): CourierTokens = if (!dark) {
         onErrorContainer = Color(0xFFFFDAD6),
         shapes = ExpressiveShapes,
     )
+    }
 }
 
 /** Build tokens from any active scheme (dynamic or baseline). */
@@ -272,10 +475,13 @@ class CourierThemeState internal constructor(
     private val prefs: android.content.SharedPreferences,
     initialMode: ThemeMode,
     initialDynamicColor: Boolean,
+    initialPalette: ColorPalette,
 ) {
     var mode by mutableStateOf(initialMode)
         private set
     var dynamicColor by mutableStateOf(initialDynamicColor)
+        private set
+    var palette by mutableStateOf(initialPalette)
         private set
 
     fun updateMode(newMode: ThemeMode) {
@@ -288,10 +494,16 @@ class CourierThemeState internal constructor(
         prefs.edit().putBoolean(KEY_DYNAMIC, enabled).apply()
     }
 
+    fun updatePalette(newPalette: ColorPalette) {
+        palette = newPalette
+        prefs.edit().putString(KEY_PALETTE, newPalette.name).apply()
+    }
+
     companion object {
         private const val PREFS = "courier_theme"
         private const val KEY_MODE = "theme"
         private const val KEY_DYNAMIC = "dynamic_color"
+        private const val KEY_PALETTE = "color_palette"
 
         fun read(context: Context): CourierThemeState {
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -299,7 +511,10 @@ class CourierThemeState internal constructor(
                 ThemeMode.valueOf(prefs.getString(KEY_MODE, null).orEmpty())
             }.getOrDefault(ThemeMode.SYSTEM)
             val dynamic = prefs.getBoolean(KEY_DYNAMIC, true)
-            return CourierThemeState(prefs, mode, dynamic)
+            val palette = runCatching {
+                ColorPalette.valueOf(prefs.getString(KEY_PALETTE, null).orEmpty())
+            }.getOrDefault(ColorPalette.BLUE)
+            return CourierThemeState(prefs, mode, dynamic, palette)
         }
     }
 }

@@ -15,6 +15,13 @@
     <string name="settings_mode_dark">Gelap</string>
     <string name="settings_mode_system">Sistem</string>
     <string name="settings_palette">Palet aktif</string>
+    <string name="settings_color_palette">Palet warna</string>
+    <string name="settings_palette_blue">Biru</string>
+    <string name="settings_palette_violet">Ungu</string>
+    <string name="settings_palette_teal">Teal</string>
+    <string name="settings_palette_amber">Amber</string>
+    <string name="settings_palette_rose">Merah muda</string>
+    <string name="settings_palette_dynamic_note">Memilih palet mematikan warna dinamis</string>
     <string name="settings_color_primary">Primer</string>
     <string name="settings_color_secondary">Sekunder</string>
     <string name="settings_color_tertiary">Tersier</string>

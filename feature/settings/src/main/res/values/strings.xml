@@ -15,6 +15,13 @@
     <string name="settings_mode_dark">Dark</string>
     <string name="settings_mode_system">System</string>
     <string name="settings_palette">Active palette</string>
+    <string name="settings_color_palette">Color palette</string>
+    <string name="settings_palette_blue">Blue</string>
+    <string name="settings_palette_violet">Violet</string>
+    <string name="settings_palette_teal">Teal</string>
+    <string name="settings_palette_amber">Amber</string>
+    <string name="settings_palette_rose">Rose</string>
+    <string name="settings_palette_dynamic_note">Selecting a palette turns off dynamic color</string>
     <string name="settings_color_primary">Primary</string>
     <string name="settings_color_secondary">Secondary</string>
     <string name="settings_color_tertiary">Tertiary</string>
