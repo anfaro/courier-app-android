@@ -117,7 +117,9 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
@@ -137,11 +139,14 @@ private const val ROUTE_LAYER = "courier-route-layer"
 private const val UNSELECTED_LAYER = "courier-unselected-layer"
 private const val SELECTED_LAYER = "courier-selected-layer"
 private const val START_LAYER = "courier-start-layer"
+private const val CLUSTER_LAYER = "courier-cluster-layer"
+private const val CLUSTER_COUNT_LAYER = "courier-cluster-count-layer"
 
 private val MAP_STYLE_JSON = """
     {
       "version": 8,
       "name": "Courier OSM",
+      "glyphs": "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
       "sources": {
         "osm": {
           "type": "raster",
@@ -1410,6 +1415,14 @@ private fun CourierMapView(
                         return@addOnMapClickListener true
                     }
                     val screenPoint: PointF = map.projection.toScreenLocation(latLng)
+                    val clusterFeatures = runCatching {
+                        map.queryRenderedFeatures(screenPoint, CLUSTER_LAYER)
+                    }.getOrDefault(emptyList())
+                    if (clusterFeatures.isNotEmpty()) {
+                        val nextZoom = (map.cameraPosition.zoom + 2.0).coerceAtMost(16.0)
+                        map.animateCamera(CameraUpdateFactory.newLatLngZoom(latLng, nextZoom))
+                        return@addOnMapClickListener true
+                    }
                     val features = runCatching {
                         map.queryRenderedFeatures(screenPoint, SELECTED_LAYER, UNSELECTED_LAYER)
                     }.getOrDefault(emptyList())
@@ -1505,7 +1518,11 @@ private fun CourierMapView(
 private fun addCourierLayers(style: Style) {
     if (style.getSource(CUSTOMERS_SOURCE) == null) {
         style.addSource(
-            GeoJsonSource(CUSTOMERS_SOURCE, FeatureCollection.fromFeatures(emptyList())),
+            GeoJsonSource(
+                CUSTOMERS_SOURCE,
+                FeatureCollection.fromFeatures(emptyList()),
+                GeoJsonOptions().withCluster(true).withClusterMaxZoom(14).withClusterRadius(56),
+            ),
         )
     }
     if (style.getSource(START_SOURCE) == null) {
@@ -1531,7 +1548,7 @@ private fun addCourierLayers(style: Style) {
     }
     if (style.getLayer(UNSELECTED_LAYER) == null) {
         val layer = CircleLayer(UNSELECTED_LAYER, CUSTOMERS_SOURCE)
-        layer.setFilter(Expression.eq(Expression.get("selected"), false))
+        layer.setFilter(Expression.all(Expression.eq(Expression.get("selected"), false), Expression.eq(Expression.has("point_count"), false)))
         layer.withProperties(
             PropertyFactory.circleRadius(8f),
             PropertyFactory.circleColor(Color.parseColor("#9CA3AF")),
@@ -1542,12 +1559,36 @@ private fun addCourierLayers(style: Style) {
     }
     if (style.getLayer(SELECTED_LAYER) == null) {
         val layer = CircleLayer(SELECTED_LAYER, CUSTOMERS_SOURCE)
-        layer.setFilter(Expression.eq(Expression.get("selected"), true))
+        layer.setFilter(Expression.all(Expression.eq(Expression.get("selected"), true), Expression.eq(Expression.has("point_count"), false)))
         layer.withProperties(
             PropertyFactory.circleRadius(11f),
             PropertyFactory.circleColor(Color.parseColor("#0A2FFF")),
             PropertyFactory.circleStrokeWidth(3f),
             PropertyFactory.circleStrokeColor(Color.WHITE),
+        )
+        style.addLayer(layer)
+    }
+    if (style.getLayer(CLUSTER_LAYER) == null) {
+        val layer = CircleLayer(CLUSTER_LAYER, CUSTOMERS_SOURCE)
+        layer.setFilter(Expression.eq(Expression.has("point_count"), true))
+        layer.withProperties(
+            PropertyFactory.circleRadius(19f),
+            PropertyFactory.circleColor(Color.parseColor("#2563EB")),
+            PropertyFactory.circleStrokeWidth(3f),
+            PropertyFactory.circleStrokeColor(Color.WHITE),
+        )
+        style.addLayer(layer)
+    }
+    if (style.getLayer(CLUSTER_COUNT_LAYER) == null) {
+        val layer = SymbolLayer(CLUSTER_COUNT_LAYER, CUSTOMERS_SOURCE)
+        layer.setFilter(Expression.eq(Expression.has("point_count"), true))
+        layer.withProperties(
+            PropertyFactory.textField(Expression.get("point_count_abbreviated")),
+            PropertyFactory.textSize(12f),
+            PropertyFactory.textColor(Color.WHITE),
+            PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+            PropertyFactory.textAllowOverlap(true),
+            PropertyFactory.textIgnorePlacement(true),
         )
         style.addLayer(layer)
     }

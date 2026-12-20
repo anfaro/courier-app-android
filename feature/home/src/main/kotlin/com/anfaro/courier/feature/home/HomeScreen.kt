@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierSpacing
 import com.anfaro.courier.core.designsystem.components.SectionHeader
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
@@ -155,7 +156,7 @@ fun HomeScreen(
             val displayName = state.userName.ifBlank { "User" }
             CourierCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(CourierSpacing.xl),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Row(
@@ -580,7 +581,7 @@ private fun NextIncomingCard(
         shadowElevation = 1.dp,
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(CourierSpacing.xl),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -727,7 +728,7 @@ private fun EarningsMiniCard(
             shadowElevation = 1.dp,
         ) {
             Row(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(CourierSpacing.xl),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -763,7 +764,7 @@ private fun EarningsMiniCard(
                 .clip(RoundedCornerShape(28.dp))
                 .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)))
                 .clickable(onClick = onClick)
-                .padding(20.dp),
+                .padding(CourierSpacing.xl),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -831,7 +832,7 @@ private fun MiniStatCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(CourierSpacing.lg),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {

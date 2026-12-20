@@ -1,6 +1,7 @@
 package com.anfaro.courier
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -70,6 +71,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -182,7 +184,18 @@ private fun MainScaffold(
         showAvatarMenu = false
     }
 
-    BackHandler(enabled = overlay != null) { closeOverlay() }
+    var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
+    PredictiveBackHandler(enabled = overlay != null) { progress ->
+        try {
+            progress.collect { event -> predictiveBackProgress = event.progress }
+            closeOverlay()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            predictiveBackProgress = 0f
+            throw e
+        } finally {
+            predictiveBackProgress = 0f
+        }
+    }
     BackHandler(enabled = showAvatarMenu) { showAvatarMenu = false }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -260,7 +273,14 @@ private fun MainScaffold(
             val destination: Any = overlay ?: selectedTab
             AnimatedContent(
                 targetState = destination,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val p = predictiveBackProgress
+                        alpha = 1f - 0.25f * p
+                        scaleX = 1f - 0.04f * p
+                        scaleY = 1f - 0.04f * p
+                    },
                 transitionSpec = {
                     val from = initialState
                     val to = targetState
