@@ -1,6 +1,7 @@
 package com.anfaro.courier.feature.sessions
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
@@ -192,9 +193,35 @@ fun SessionsRoute(
 
     var showNewSessionDialog by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = selectedIncomingId != null) { viewModel.closeIncoming() }
-    BackHandler(enabled = selectedIncomingId == null && selectedSessionId != null) {
-        viewModel.closeSession()
+    // Predictive back (Android 14+): dragging back pulls the current
+    // destination down with the finger; releasing past the threshold
+    // completes the close with a fade handoff (see transitionSpec),
+    // cancelling springs it back. The entry destination is captured at
+    // gesture start so Incoming -> Session and Session -> List both work.
+    val predictiveBack = remember { androidx.compose.animation.core.Animatable(0f) }
+    var predictiveCompleted by remember { mutableStateOf(false) }
+    PredictiveBackHandler(enabled = selectedSessionId != null) { progress ->
+        val fromIncoming = selectedIncomingId != null
+        try {
+            progress.collect { event -> predictiveBack.snapTo(event.progress) }
+            predictiveCompleted = true
+            if (fromIncoming) viewModel.closeIncoming() else viewModel.closeSession()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            predictiveBack.animateTo(
+                targetValue = 0f,
+                animationSpec = androidx.compose.animation.core.tween(180),
+            )
+            throw e
+        }
+    }
+    LaunchedEffect(selectedSessionId, selectedIncomingId) {
+        if (predictiveCompleted) {
+            predictiveCompleted = false
+            predictiveBack.animateTo(
+                targetValue = 0f,
+                animationSpec = androidx.compose.animation.core.tween(220),
+            )
+        }
     }
 
     var detailSnapshot by remember { mutableStateOf(detail) }
@@ -217,10 +244,25 @@ fun SessionsRoute(
 
     AnimatedContent(
         targetState = sessionsDestination,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val prog = predictiveBack.value
+                translationY = prog * size.height * 0.35f
+                alpha = 1f - 0.25f * prog
+                scaleX = 1f - 0.03f * prog
+                scaleY = 1f - 0.03f * prog
+            },
         transitionSpec = {
             val emphasized = CourierMotion.emphasized<IntOffset>()
             when {
+                // Predictive-back completion: the outgoing screen was
+                // already dragged down with the finger and the container
+                // offset settles via LaunchedEffect, so just crossfade.
+                predictiveCompleted ->
+                    fadeIn(animationSpec = androidx.compose.animation.core.tween(200)) togetherWith
+                        fadeOut(animationSpec = androidx.compose.animation.core.tween(200))
+
                 targetState is SessionsDestination.Detail && initialState is SessionsDestination.List ->
                     (slideInVertically(emphasized) { it } +
                         fadeIn(animationSpec = androidx.compose.animation.core.tween(220))) togetherWith
