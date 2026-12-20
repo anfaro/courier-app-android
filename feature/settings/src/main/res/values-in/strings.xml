@@ -15,6 +15,7 @@
     <string name="settings_mode_dark">Gelap</string>
     <string name="settings_mode_system">Sistem</string>
     <string name="settings_palette">Palet aktif</string>
+        <string name="settings_text_size">Ukuran teks</string>
     <string name="settings_color_palette">Palet warna</string>
     <string name="settings_palette_blue">Biru</string>
     <string name="settings_palette_violet">Ungu</string>

@@ -476,12 +476,16 @@ class CourierThemeState internal constructor(
     initialMode: ThemeMode,
     initialDynamicColor: Boolean,
     initialPalette: ColorPalette,
+    initialFontScale: Float,
 ) {
     var mode by mutableStateOf(initialMode)
         private set
     var dynamicColor by mutableStateOf(initialDynamicColor)
         private set
     var palette by mutableStateOf(initialPalette)
+        private set
+    /** User text-size multiplier (1.0 / 1.15 / 1.3) applied via LocalDensity. */
+    var fontScale by mutableStateOf(initialFontScale)
         private set
 
     fun updateMode(newMode: ThemeMode) {
@@ -494,6 +498,11 @@ class CourierThemeState internal constructor(
         prefs.edit().putBoolean(KEY_DYNAMIC, enabled).apply()
     }
 
+    fun updateFontScale(scale: Float) {
+        fontScale = scale
+        prefs.edit().putFloat(KEY_FONT_SCALE, scale).apply()
+    }
+
     fun updatePalette(newPalette: ColorPalette) {
         palette = newPalette
         prefs.edit().putString(KEY_PALETTE, newPalette.name).apply()
@@ -504,6 +513,7 @@ class CourierThemeState internal constructor(
         private const val KEY_MODE = "theme"
         private const val KEY_DYNAMIC = "dynamic_color"
         private const val KEY_PALETTE = "color_palette"
+        private const val KEY_FONT_SCALE = "font_scale"
 
         fun read(context: Context): CourierThemeState {
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -514,7 +524,8 @@ class CourierThemeState internal constructor(
             val palette = runCatching {
                 ColorPalette.valueOf(prefs.getString(KEY_PALETTE, null).orEmpty())
             }.getOrDefault(ColorPalette.BLUE)
-            return CourierThemeState(prefs, mode, dynamic, palette)
+            val fontScale = prefs.getFloat(KEY_FONT_SCALE, 1f).coerceIn(0.85f, 1.5f)
+            return CourierThemeState(prefs, mode, dynamic, palette, fontScale)
         }
     }
 }

@@ -177,7 +177,13 @@ fun CourierTheme(
         }
     }
 
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    val scaledDensity = androidx.compose.ui.unit.Density(
+        density = baseDensity.density,
+        fontScale = baseDensity.fontScale * themeState.fontScale,
+    )
     CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides scaledDensity,
         LocalCourierThemeState provides themeState,
         LocalCourierTokens provides tokens,
         // Default content color for the whole app: headings/text that don't

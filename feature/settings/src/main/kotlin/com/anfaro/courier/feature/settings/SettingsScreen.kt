@@ -556,6 +556,29 @@ private fun AppearanceCard() {
             }
 
             Text(
+                text = stringResource(R.string.settings_text_size),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                val scales = listOf(1.0f to "100%", 1.15f to "115%", 1.3f to "130%")
+                scales.forEachIndexed { index, (scale, label) ->
+                    SegmentedButton(
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = scales.size,
+                        ),
+                        onClick = { themeState.updateFontScale(scale) },
+                        selected = kotlin.math.abs(themeState.fontScale - scale) < 0.01f,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(label)
+                    }
+                }
+            }
+
+            Text(
                 text = stringResource(R.string.settings_color_palette),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,

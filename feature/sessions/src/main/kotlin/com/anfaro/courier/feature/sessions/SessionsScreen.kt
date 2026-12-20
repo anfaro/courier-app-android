@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -65,6 +66,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -1438,6 +1441,7 @@ private fun IncomingDetailScreen(
                                 )
                             }
                             items(group, key = { it.delivery.id }) { item ->
+                              Box(modifier = Modifier.fillMaxWidth().animateItem()) {
                                 DeliveryCard(
                                     item = item,
                                     canEdit = canEdit,
@@ -1466,6 +1470,7 @@ private fun IncomingDetailScreen(
                                         }
                                     },
                                 )
+                              }
                             }
                         }
                     }
@@ -2495,10 +2500,24 @@ private fun SplitDeliveryDialog(
     val targetLabel = deliveryStatusText(request.targetStatus)
     val currentLabel = deliveryStatusText(request.currentStatus)
 
-    AlertDialog(
+    val haptic = LocalHapticFeedback.current
+    ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(stringResource(R.string.delivery_split_title, targetLabel)) },
-        text = {
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.delivery_split_title, targetLabel),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -2563,25 +2582,28 @@ private fun SplitDeliveryDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (busy) return@Button
-                    busy = true
-                    onConfirm(splitCount) { busy = false }
-                },
-                enabled = !busy && splitCount >= 1,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.delivery_split_confirm))
+                TextButton(onClick = onDismiss, enabled = !busy) {
+                    Text(stringResource(R.string.session_cancel))
+                }
+                Button(
+                    onClick = {
+                        if (busy) return@Button
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        busy = true
+                        onConfirm(splitCount) { busy = false }
+                    },
+                    enabled = !busy && splitCount >= 1,
+                ) {
+                    Text(stringResource(R.string.delivery_split_confirm))
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
-                Text(stringResource(R.string.session_cancel))
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -2601,13 +2623,28 @@ private fun DeliveryEditDialog(
     var confirmDelete by remember { mutableStateOf(false) }
     val genericError = stringResource(R.string.session_error_generic)
 
-    AlertDialog(
+    val haptic = LocalHapticFeedback.current
+    ModalBottomSheet(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text(stringResource(R.string.delivery_edit_title)) },
-        text = {
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.delivery_edit_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(max = 520.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -2637,7 +2674,7 @@ private fun DeliveryEditDialog(
                     DELIVERY_STATUSES.forEach { option ->
                         FilterChip(
                             selected = status == option,
-                            onClick = { status = option; error = null },
+                            onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); status = option; error = null },
                             label = { Text(deliveryStatusText(option)) },
                             enabled = !saving,
                         )
@@ -2686,11 +2723,18 @@ private fun DeliveryEditDialog(
                     Text(stringResource(R.string.delivery_delete))
                 }
             }
-        },
-        confirmButton = {
-            Button(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onDismiss, enabled = !saving) {
+                    Text(stringResource(R.string.session_cancel))
+                }
+                Button(
                 onClick = {
                     if (saving) return@Button
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     val originalPackages = item.delivery.packages.toIntOrNull() ?: 1
                     if (status != item.delivery.status && originalPackages > 1) {
                         onSplitStatusChange(status)
@@ -2713,14 +2757,10 @@ private fun DeliveryEditDialog(
                 } else {
                     Text(stringResource(R.string.delivery_save))
                 }
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) {
-                Text(stringResource(R.string.session_cancel))
-            }
-        },
-    )
+        }
+    }
 
     if (confirmDelete) {
         AlertDialog(

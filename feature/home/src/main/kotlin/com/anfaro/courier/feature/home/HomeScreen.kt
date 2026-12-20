@@ -371,12 +371,14 @@ fun HomeScreen(
             }
         } else {
             items(state.pendingDeliveries, key = { "today-" + it.deliveryId }) { item ->
+              Box(modifier = Modifier.fillMaxWidth().animateItem()) {
                 PendingDeliveryRow(
                     item = item,
                     locale = locale,
                     onToggleDelivered = { onToggleDelivered(item) },
                     onOpen = { onOpenSession(item.sessionId) },
                 )
+              }
             }
         }
 
