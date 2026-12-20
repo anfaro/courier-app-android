@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash icon animation: the package box pops in with a slight
+     overshoot (scale 0.7 -> 1.06 -> 1.0) over 600ms. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_splash">
+    <target
+        android:name="boxGroup"
+        android:animation="@anim/splash_scale_x" />
+    <target
+        android:name="boxGroup"
+        android:animation="@anim/splash_scale_y" />
+</animated-vector>

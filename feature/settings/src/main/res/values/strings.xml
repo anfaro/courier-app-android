@@ -15,6 +15,10 @@
     <string name="settings_mode_dark">Dark</string>
     <string name="settings_mode_system">System</string>
     <string name="settings_palette">Active palette</string>
+        <string name="settings_language">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_indonesian">Bahasa Indonesia</string>
         <string name="settings_text_size">Text size</string>
     <string name="settings_color_palette">Color palette</string>
     <string name="settings_palette_blue">Blue</string>

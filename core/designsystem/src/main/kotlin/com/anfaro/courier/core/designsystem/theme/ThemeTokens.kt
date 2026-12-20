@@ -18,6 +18,37 @@ import androidx.compose.ui.unit.dp
 
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
+/** In-app language override; SYSTEM follows the device locale. */
+enum class AppLanguage { SYSTEM, ENGLISH, INDONESIAN }
+
+fun localeForAppLanguage(language: AppLanguage): java.util.Locale? = when (language) {
+    AppLanguage.SYSTEM -> null
+    AppLanguage.ENGLISH -> java.util.Locale.forLanguageTag("en")
+    AppLanguage.INDONESIAN -> java.util.Locale.forLanguageTag("id")
+}
+
+/** Wraps this context with the given locale (for attachBaseContext overrides). */
+fun Context.withAppLocale(locale: java.util.Locale): Context {
+    val config = android.content.res.Configuration(resources.configuration)
+    config.setLocale(locale)
+    config.setLocales(android.os.LocaleList(locale))
+    return createConfigurationContext(config)
+}
+
+/**
+ * Reads the persisted language override synchronously (for
+ * attachBaseContext, before any Compose theme state exists).
+ * The preference key/name must stay in sync with CourierThemeState.
+ */
+fun readPersistedAppLanguage(context: Context): AppLanguage {
+    val prefs = context.applicationContext.getSharedPreferences(
+        "courier_theme", Context.MODE_PRIVATE,
+    )
+    return runCatching {
+        AppLanguage.valueOf(prefs.getString("app_language", null).orEmpty())
+    }.getOrDefault(AppLanguage.SYSTEM)
+}
+
 /**
  * Material You (Material 3) design tokens for Courier.
  *
@@ -486,6 +517,7 @@ class CourierThemeState internal constructor(
     initialDynamicColor: Boolean,
     initialPalette: ColorPalette,
     initialFontScale: Float,
+    initialLanguage: AppLanguage,
 ) {
     var mode by mutableStateOf(initialMode)
         private set
@@ -495,6 +527,8 @@ class CourierThemeState internal constructor(
         private set
     /** User text-size multiplier (1.0 / 1.15 / 1.3) applied via LocalDensity. */
     var fontScale by mutableStateOf(initialFontScale)
+        private set
+    var language by mutableStateOf(initialLanguage)
         private set
 
     fun updateMode(newMode: ThemeMode) {
@@ -512,6 +546,11 @@ class CourierThemeState internal constructor(
         prefs.edit().putFloat(KEY_FONT_SCALE, scale).apply()
     }
 
+    fun updateLanguage(newLanguage: AppLanguage) {
+        language = newLanguage
+        prefs.edit().putString(KEY_LANGUAGE, newLanguage.name).apply()
+    }
+
     fun updatePalette(newPalette: ColorPalette) {
         palette = newPalette
         prefs.edit().putString(KEY_PALETTE, newPalette.name).apply()
@@ -523,6 +562,7 @@ class CourierThemeState internal constructor(
         private const val KEY_DYNAMIC = "dynamic_color"
         private const val KEY_PALETTE = "color_palette"
         private const val KEY_FONT_SCALE = "font_scale"
+        private const val KEY_LANGUAGE = "app_language"
 
         fun read(context: Context): CourierThemeState {
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -534,7 +574,10 @@ class CourierThemeState internal constructor(
                 ColorPalette.valueOf(prefs.getString(KEY_PALETTE, null).orEmpty())
             }.getOrDefault(ColorPalette.BLUE)
             val fontScale = prefs.getFloat(KEY_FONT_SCALE, 1f).coerceIn(0.85f, 1.5f)
-            return CourierThemeState(prefs, mode, dynamic, palette, fontScale)
+            val language = runCatching {
+                AppLanguage.valueOf(prefs.getString(KEY_LANGUAGE, null).orEmpty())
+            }.getOrDefault(AppLanguage.SYSTEM)
+            return CourierThemeState(prefs, mode, dynamic, palette, fontScale, language)
         }
     }
 }

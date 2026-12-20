@@ -61,6 +61,8 @@ import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.designsystem.components.SectionHeader
 import com.anfaro.courier.core.designsystem.components.StatusPill
 import com.anfaro.courier.core.designsystem.theme.LocalCourierThemeState
+import androidx.compose.ui.platform.LocalContext
+import com.anfaro.courier.core.designsystem.theme.AppLanguage
 import com.anfaro.courier.core.designsystem.theme.ColorPalette
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.ThemeMode
@@ -549,6 +551,38 @@ private fun AppearanceCard() {
                         ),
                         onClick = { themeState.updateMode(mode) },
                         selected = themeState.mode == mode,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(label)
+                    }
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.settings_language),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                val languages = listOf(
+                    AppLanguage.SYSTEM to stringResource(R.string.settings_language_system),
+                    AppLanguage.ENGLISH to stringResource(R.string.settings_language_english),
+                    AppLanguage.INDONESIAN to stringResource(R.string.settings_language_indonesian),
+                )
+                languages.forEachIndexed { index, (language, label) ->
+                    SegmentedButton(
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = languages.size,
+                        ),
+                        onClick = {
+                            if (themeState.language != language) {
+                                themeState.updateLanguage(language)
+                                (LocalContext.current as? android.app.Activity)?.recreate()
+                            }
+                        },
+                        selected = themeState.language == language,
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(label)

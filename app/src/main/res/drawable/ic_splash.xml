@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static first frame for the animated splash icon: white/blue package
+     box (matches the launcher foreground) centered for the Android 12+
+     splash safe zone. Shown as-is on pre-12 devices. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:name="boxGroup"
+        android:pivotX="54"
+        android:pivotY="54">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M54,27 L79,38.5 L54,50 L29,38.5 Z" />
+        <path
+            android:fillColor="#DBEAFE"
+            android:pathData="M28,43 L51.5,53.8 L51.5,81 L28,70.2 Z" />
+        <path
+            android:fillColor="#BFDBFE"
+            android:pathData="M80,43 L56.5,53.8 L56.5,81 L80,70.2 Z" />
+    </group>
+</vector>
