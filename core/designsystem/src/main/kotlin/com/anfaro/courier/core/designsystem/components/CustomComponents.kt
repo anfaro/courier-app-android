@@ -268,77 +268,6 @@ fun CourierPageHeader(
     }
 }
 
-/**
- * Auto-hide behavior for the floating bottom bar: hides while the user
- * scrolls down through content, shows again on scroll-up, on fling
- * toward the top, or when [show] is called (tab switch, entering Map).
- * Attach [connection] via `Modifier.nestedScroll(...)` on the content.
- */
-class FloatingBarScrollBehavior internal constructor(
-    private val thresholdPx: Float,
-) {
-    var visible by androidx.compose.runtime.mutableStateOf(true)
-        private set
-
-    /** When false, scroll deltas are ignored (e.g. on the Map tab). */
-    var enabled: Boolean = true
-
-    private var accumulatedPx: Float = 0f
-
-    fun show() {
-        visible = true
-        accumulatedPx = 0f
-    }
-
-    val connection: NestedScrollConnection = object : NestedScrollConnection {
-        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-            if (enabled) {
-                onScrollDelta(available.y)
-            }
-            return Offset.Zero
-        }
-
-        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-            if (enabled) {
-                when {
-                    available.y > FLING_VELOCITY_THRESHOLD -> show()
-                    available.y < -FLING_VELOCITY_THRESHOLD -> {
-                        visible = false
-                        accumulatedPx = 0f
-                    }
-                }
-            }
-            return Velocity.Zero
-        }
-    }
-
-    private fun onScrollDelta(dy: Float) {
-        if (dy == 0f) return
-        // finger down (dy > 0) scrolls content up toward the top -> show;
-        // finger up (dy < 0) scrolls down through content -> hide.
-        if ((dy > 0f && accumulatedPx < 0f) || (dy < 0f && accumulatedPx > 0f)) {
-            accumulatedPx = 0f
-        }
-        accumulatedPx += dy
-        if (accumulatedPx >= thresholdPx) {
-            show()
-        } else if (accumulatedPx <= -thresholdPx) {
-            visible = false
-            accumulatedPx = 0f
-        }
-    }
-
-    private companion object {
-        const val FLING_VELOCITY_THRESHOLD = 400f
-    }
-}
-
-@Composable
-fun rememberFloatingBarScrollBehavior(): FloatingBarScrollBehavior {
-    val thresholdPx = with(LocalDensity.current) { 18.dp.toPx() }
-    return remember(thresholdPx) { FloatingBarScrollBehavior(thresholdPx) }
-}
-
 data class CourierBottomNavItem(
     val label: String,
     val icon: ImageVector,
@@ -352,37 +281,20 @@ data class CourierBottomNavItem(
  * Items keep the sliding M3 indicator pill and spring icon scaling.
  */
 @Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun CourierBottomNav(
     items: List<CourierBottomNavItem>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    visible: Boolean = true,
+    scrollBehavior: FloatingToolbarScrollBehavior? = null,
 ) {
     val tokens = LocalCourierTokens.current
-    val density = LocalDensity.current
-    val hideOffsetPx = with(density) { 96.dp.toPx() }
-    val offsetY by animateFloatAsState(
-        targetValue = if (visible) 0f else hideOffsetPx,
-        animationSpec = CourierMotion.standard(),
-        label = "floating-nav-offset",
-    )
-    val alpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = CourierMotion.standard(),
-        label = "floating-nav-alpha",
-    )
-    Surface(
-        modifier = modifier
-            .graphicsLayer {
-                translationY = offsetY
-                this.alpha = alpha
-            }
-            .then(if (!visible) Modifier.semantics { invisibleToUser() } else Modifier),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 3.dp,
+    HorizontalFloatingToolbar(
+        expanded = true,
+        modifier = modifier,
+        scrollBehavior = scrollBehavior,
+        contentPadding = PaddingValues(0.dp),
     ) {
         BoxWithConstraints(
             modifier = Modifier

@@ -81,7 +81,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierBottomNav
 import com.anfaro.courier.core.designsystem.components.CourierBottomNavItem
-import com.anfaro.courier.core.designsystem.components.rememberFloatingBarScrollBehavior
 import com.anfaro.courier.core.data.util.LocationPickStore
 import com.anfaro.courier.core.designsystem.components.CourierLogo
 import com.anfaro.courier.core.designsystem.theme.CourierBackground
@@ -143,6 +142,7 @@ fun CourierRoot(viewModel: AppViewModel = hiltViewModel()) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MainScaffold(
     onLogout: () -> Unit,
@@ -162,12 +162,7 @@ private fun MainScaffold(
     var locationPickActive by rememberSaveable { mutableStateOf(false) }
     var sessionDetailOpen by remember { mutableStateOf(false) }
     var showAvatarMenu by rememberSaveable { mutableStateOf(false) }
-    val bottomBarBehavior = rememberFloatingBarScrollBehavior()
-
-    LaunchedEffect(selectedTab, overlay) {
-        bottomBarBehavior.enabled = overlay != ShellOverlay.MAP
-        bottomBarBehavior.show()
-    }
+    val floatingToolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior()
 
     fun closeOverlay() {
         overlay = null
@@ -234,7 +229,7 @@ private fun MainScaffold(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .nestedScroll(bottomBarBehavior.connection),
+                    .nestedScroll(floatingToolbarScrollBehavior),
                 contentAlignment = Alignment.TopCenter,
             ) {
               Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxSize()) {
@@ -429,7 +424,7 @@ private fun MainScaffold(
                     },
                     selectedIndex = selectedTab.ordinal,
                     onSelect = { index -> selectedTab = MainTab.entries[index] },
-                    visible = bottomBarBehavior.visible,
+                    scrollBehavior = floatingToolbarScrollBehavior,
                     modifier = Modifier
                         .widthIn(max = 480.dp)
                         .fillMaxWidth(),
