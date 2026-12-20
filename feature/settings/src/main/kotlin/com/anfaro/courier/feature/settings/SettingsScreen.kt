@@ -501,6 +501,7 @@ private fun IssueCard(issue: OutboxMutationEntity) {
 @Composable
 private fun AppearanceCard() {
     val themeState = LocalCourierThemeState.current
+    val activityContext = LocalContext.current
     CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -579,7 +580,7 @@ private fun AppearanceCard() {
                         onClick = {
                             if (themeState.language != language) {
                                 themeState.updateLanguage(language)
-                                (LocalContext.current as? android.app.Activity)?.recreate()
+                                (activityContext as? android.app.Activity)?.recreate()
                             }
                         },
                         selected = themeState.language == language,
