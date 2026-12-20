@@ -6,15 +6,15 @@
     <set>
         <keyframe
             android:duration="0"
-            android:floatValue="0.7"
+            android:value="0.7"
             android:interpolator="@android:anim/linear_interpolator" />
         <keyframe
             android:duration="350"
-            android:floatValue="1.06"
+            android:value="1.06"
             android:interpolator="@android:anim/decelerate_interpolator" />
         <keyframe
             android:duration="600"
-            android:floatValue="1.0"
+            android:value="1.0"
             android:interpolator="@android:anim/decelerate_interpolator" />
     </set>
 </objectAnimator>
