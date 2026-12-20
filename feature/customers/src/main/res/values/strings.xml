@@ -118,4 +118,5 @@
     <string name="customer_photo_source_imgbb">Cloud · imgBB</string>
     <string name="customer_photo_source_remote">Cloud</string>
     <string name="customer_photo_full_title">House photo</string>
+    <string name="customer_photo_source_iimg">Cloud · iimg.live</string>
 </resources>

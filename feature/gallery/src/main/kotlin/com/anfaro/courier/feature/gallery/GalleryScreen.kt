@@ -477,6 +477,7 @@ private fun galleryPhotoSourceLabel(source: com.anfaro.courier.core.designsystem
             com.anfaro.courier.core.designsystem.components.PhotoSource.LOCAL -> R.string.gallery_photo_source_local
             com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_R2 -> R.string.gallery_photo_source_r2
             com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_IMGBB -> R.string.gallery_photo_source_imgbb
+            com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_IIMG -> R.string.gallery_photo_source_iimg
             com.anfaro.courier.core.designsystem.components.PhotoSource.REMOTE -> R.string.gallery_photo_source_remote
         },
     )

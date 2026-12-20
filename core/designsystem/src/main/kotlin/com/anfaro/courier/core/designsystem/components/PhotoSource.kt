@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Smartphone
@@ -24,8 +25,10 @@ enum class PhotoSource(val icon: ImageVector) {
     LOCAL(Icons.Outlined.Smartphone),
     /** Cloudflare R2 public object storage. */
     CLOUD_R2(Icons.Outlined.Cloud),
-    /** imgBB hosted image. */
+    /** imgBB hosted image (i.ibb.co / imgbb.com). */
     CLOUD_IMGBB(Icons.Outlined.Public),
+    /** Former iimg.live host (subdomain now defunct; URLs no longer resolve). */
+    CLOUD_IIMG(Icons.Outlined.CloudOff),
     /** Any other remote http(s) URL. */
     REMOTE(Icons.Outlined.Link),
 }
@@ -37,7 +40,8 @@ fun photoSourceOf(url: String): PhotoSource {
             u.startsWith("content://") || u.startsWith("/") -> PhotoSource.LOCAL
         u.contains("r2.dev") || u.contains(".r2.") ||
             u.contains("r2.cloudflarestorage") -> PhotoSource.CLOUD_R2
-        u.contains("iimg") || u.contains("imgbb") -> PhotoSource.CLOUD_IMGBB
+        u.contains("iimg.live") -> PhotoSource.CLOUD_IIMG
+        u.contains("ibb.co") || u.contains("imgbb") -> PhotoSource.CLOUD_IMGBB
         else -> PhotoSource.REMOTE
     }
 }

@@ -456,6 +456,7 @@ private fun customerPhotoSourceLabel(source: com.anfaro.courier.core.designsyste
             com.anfaro.courier.core.designsystem.components.PhotoSource.LOCAL -> R.string.customer_photo_source_local
             com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_R2 -> R.string.customer_photo_source_r2
             com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_IMGBB -> R.string.customer_photo_source_imgbb
+            com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_IIMG -> R.string.customer_photo_source_iimg
             com.anfaro.courier.core.designsystem.components.PhotoSource.REMOTE -> R.string.customer_photo_source_remote
         },
     )
