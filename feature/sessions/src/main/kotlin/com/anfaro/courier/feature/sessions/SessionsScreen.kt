@@ -128,6 +128,8 @@ import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierSpacing
+import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.designsystem.components.SkeletonRows
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.SectionHeader
@@ -601,7 +603,7 @@ private fun SessionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(CourierSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -815,7 +817,7 @@ private fun SessionDetailScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(20.dp),
+                                .padding(CourierSpacing.xl),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             Row(
@@ -919,7 +921,7 @@ private fun SessionDetailScreen(
                     item {
                         CourierCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
-                                modifier = Modifier.padding(20.dp),
+                                modifier = Modifier.padding(CourierSpacing.xl),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Row(
@@ -969,7 +971,7 @@ private fun SessionDetailScreen(
                                                 text = rank.customerName,
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
+                                                maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                             Text(
@@ -1155,16 +1157,13 @@ private fun SessionDetailScreen(
     }
 
 
-    message?.let { text ->
-        AlertDialog(
-            onDismissRequest = { message = null },
-            title = { Text(text) },
-            confirmButton = {
-                TextButton(onClick = { message = null }) {
-                    Text(stringResource(R.string.session_ok))
-                }
-            },
-        )
+    val notifySession = rememberCourierNotifier()
+    LaunchedEffect(message) {
+        val text = message
+        if (!text.isNullOrBlank()) {
+            notifySession(text)
+            message = null
+        }
     }
 }
 
@@ -1181,7 +1180,7 @@ private fun IncomingCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(CourierSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -1340,7 +1339,7 @@ private fun IncomingDetailScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(CourierSpacing.lg),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
@@ -1688,16 +1687,13 @@ private fun IncomingDetailScreen(
         }
     }
 
-    message?.let { text ->
-        AlertDialog(
-            onDismissRequest = { message = null },
-            title = { Text(text) },
-            confirmButton = {
-                TextButton(onClick = { message = null }) {
-                    Text(stringResource(R.string.session_ok))
-                }
-            },
-        )
+    val notifySession = rememberCourierNotifier()
+    LaunchedEffect(message) {
+        val text = message
+        if (!text.isNullOrBlank()) {
+            notifySession(text)
+            message = null
+        }
     }
 }
 
@@ -1709,6 +1705,7 @@ private fun deliveryStatusRank(status: String): Int = when (status) {
     else -> 4
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlaceholderEditDialog(
     currentCount: Int,
@@ -1722,10 +1719,23 @@ private fun PlaceholderEditDialog(
     var confirmDelete by remember { mutableStateOf(false) }
     val genericError = stringResource(R.string.session_error_generic)
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(stringResource(R.string.incoming_placeholder_title)) },
-        text = {
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(CourierSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.incoming_placeholder_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1806,9 +1816,15 @@ private fun PlaceholderEditDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onDismiss, enabled = !busy) {
+                    Text(stringResource(R.string.session_cancel))
+                }
+                Button(
                 onClick = {
                     if (busy) return@Button
                     busy = true
@@ -1829,14 +1845,10 @@ private fun PlaceholderEditDialog(
                 } else {
                     Text(stringResource(R.string.session_save))
                 }
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
-                Text(stringResource(R.string.session_cancel))
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -1848,7 +1860,7 @@ private fun PlaceholderCard(
 ) {
     CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(CourierSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -1963,7 +1975,7 @@ private fun CustomerDeliveryGroupHeader(
                 text = item.customerName,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (item.customerAddress.isNotBlank()) {
@@ -1971,7 +1983,7 @@ private fun CustomerDeliveryGroupHeader(
                     text = item.customerAddress,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -2000,7 +2012,7 @@ private fun DeliveryCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(CourierSpacing.lg),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -2018,7 +2030,7 @@ private fun DeliveryCard(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f, fill = false),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -2141,6 +2153,7 @@ private fun DeliveryStatusPill(status: String) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AssignPlaceholderDialog(
     placeholderItem: DeliveryItem,
@@ -2173,20 +2186,16 @@ private fun AssignPlaceholderDialog(
         }
     }
 
-    Dialog(
+    ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .statusBarsPadding()
+                    .fillMaxWidth()
+                    .heightIn(max = 720.dp)
                     .navigationBarsPadding()
+                    .imePadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -2347,7 +2356,7 @@ private fun AssignPlaceholderDialog(
                                     text = stringResource(R.string.incoming_no_customers),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(16.dp),
+                                    modifier = Modifier.padding(CourierSpacing.lg),
                                     textAlign = TextAlign.Center,
                                 )
                             }
@@ -2403,7 +2412,7 @@ private fun AssignPlaceholderDialog(
                                             text = customer.name,
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         if (customer.address.isNotBlank()) {
@@ -2520,7 +2529,6 @@ private fun AssignPlaceholderDialog(
                     }
                 }
             }
-        }
     }
 }
 
@@ -2556,7 +2564,7 @@ private fun SplitDeliveryDialog(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(20.dp),
+                .padding(CourierSpacing.xl),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
@@ -2680,7 +2688,7 @@ private fun DeliveryEditDialog(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(20.dp),
+                .padding(CourierSpacing.xl),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
@@ -3029,6 +3037,7 @@ private fun TimeEditDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddIncomingDialog(
     sessionDate: String,
@@ -3048,19 +3057,14 @@ private fun AddIncomingDialog(
     val invalidTime = stringResource(R.string.incoming_time_invalid)
     val needCustomer = stringResource(R.string.incoming_need_customer_or_placeholder)
 
-    Dialog(
+    ModalBottomSheet(
         onDismissRequest = { if (!saving) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .statusBarsPadding()
+                    .fillMaxWidth()
+                    .heightIn(max = 720.dp)
                     .navigationBarsPadding()
                     .imePadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -3111,7 +3115,7 @@ private fun AddIncomingDialog(
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 ) {
                     Row(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(CourierSpacing.lg),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -3242,9 +3246,9 @@ private fun AddIncomingDialog(
             error = null
             showTimePicker = false
         }
-    }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddDeliveriesDialog(
     customers: List<CustomerEntity>,
@@ -3257,19 +3261,14 @@ private fun AddDeliveriesDialog(
     val genericError = stringResource(R.string.session_error_generic)
     val needCustomer = stringResource(R.string.session_assignment_need_one)
 
-    Dialog(
+    ModalBottomSheet(
         onDismissRequest = { if (!saving) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .statusBarsPadding()
+                    .fillMaxWidth()
+                    .heightIn(max = 720.dp)
                     .navigationBarsPadding()
                     .imePadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -3499,7 +3498,7 @@ private fun CustomerAssignmentRow(
                     text = customer.name,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (customer.address.isNotBlank()) {
@@ -3520,7 +3519,6 @@ private fun CustomerAssignmentRow(
                 },
             )
         }
-    }
 }
 
 /**

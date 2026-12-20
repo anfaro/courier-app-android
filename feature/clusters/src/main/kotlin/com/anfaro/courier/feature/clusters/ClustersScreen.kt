@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.database.dao.ClusterWithCount
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierSpacing
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 
@@ -232,7 +233,7 @@ private fun ClusterCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(CourierSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(

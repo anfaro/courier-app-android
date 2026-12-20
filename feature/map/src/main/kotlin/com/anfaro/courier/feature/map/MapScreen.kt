@@ -141,6 +141,7 @@ private const val SELECTED_LAYER = "courier-selected-layer"
 private const val START_LAYER = "courier-start-layer"
 private const val CLUSTER_LAYER = "courier-cluster-layer"
 private const val CLUSTER_COUNT_LAYER = "courier-cluster-count-layer"
+private const val SELECTED_SOURCE = "courier-selected-customers"
 
 private val MAP_STYLE_JSON = """
     {
@@ -1419,8 +1420,22 @@ private fun CourierMapView(
                         map.queryRenderedFeatures(screenPoint, CLUSTER_LAYER)
                     }.getOrDefault(emptyList())
                     if (clusterFeatures.isNotEmpty()) {
-                        val nextZoom = (map.cameraPosition.zoom + 2.0).coerceAtMost(16.0)
-                        map.animateCamera(CameraUpdateFactory.newLatLngZoom(latLng, nextZoom))
+                        val clusterId = clusterFeatures.first().getNumberProperty("cluster_id")?.toLong()
+                        val source = map.style?.getSourceAs<GeoJsonSource>(CUSTOMERS_SOURCE)
+                        var handled = false
+                        if (clusterId != null && source != null) {
+                            runCatching {
+                                source.getClusterExpansionZoom(clusterId) { expansionZoom ->
+                                    val z = (expansionZoom ?: (map.cameraPosition.zoom + 2.0)).coerceAtMost(16.0)
+                                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(latLng, z))
+                                    handled = true
+                                }
+                            }
+                        }
+                        if (!handled) {
+                            val nextZoom = (map.cameraPosition.zoom + 2.0).coerceAtMost(16.0)
+                            map.animateCamera(CameraUpdateFactory.newLatLngZoom(latLng, nextZoom))
+                        }
                         return@addOnMapClickListener true
                     }
                     val features = runCatching {
@@ -1525,6 +1540,11 @@ private fun addCourierLayers(style: Style) {
             ),
         )
     }
+    if (style.getSource(SELECTED_SOURCE) == null) {
+        style.addSource(
+            GeoJsonSource(SELECTED_SOURCE, FeatureCollection.fromFeatures(emptyList())),
+        )
+    }
     if (style.getSource(START_SOURCE) == null) {
         style.addSource(
             GeoJsonSource(START_SOURCE, FeatureCollection.fromFeatures(emptyList())),
@@ -1558,8 +1578,7 @@ private fun addCourierLayers(style: Style) {
         style.addLayer(layer)
     }
     if (style.getLayer(SELECTED_LAYER) == null) {
-        val layer = CircleLayer(SELECTED_LAYER, CUSTOMERS_SOURCE)
-        layer.setFilter(Expression.all(Expression.eq(Expression.get("selected"), true), Expression.eq(Expression.has("point_count"), false)))
+        val layer = CircleLayer(SELECTED_LAYER, SELECTED_SOURCE)
         layer.withProperties(
             PropertyFactory.circleRadius(11f),
             PropertyFactory.circleColor(Color.parseColor("#0A2FFF")),
@@ -1618,16 +1637,31 @@ private fun updateMapData(
     }
     if (customersKey != holder.lastCustomersKey) {
         holder.lastCustomersKey = customersKey
-        val features = customers.map { item ->
+        // Selected stops live in their own unclustered source so they stay
+        // visible/tappable even inside a cluster bubble; the clustered
+        // source only carries unselected customers.
+        fun featureFor(item: MapCustomer): Feature {
             val feature = Feature.fromGeometry(
                 Point.fromLngLat(item.coordinate.longitude, item.coordinate.latitude),
             )
             feature.addStringProperty("customerId", item.customer.id)
-            feature.addBooleanProperty("selected", item.customer.id in selectedIds)
-            feature
+            return feature
         }
+        val unselectedFeatures = customers
+            .filter { it.customer.id !in selectedIds }
+            .map { item ->
+                featureFor(item).also { it.addBooleanProperty("selected", false) }
+            }
+        val selectedFeatures = customers
+            .filter { it.customer.id in selectedIds }
+            .map { item ->
+                featureFor(item).also { it.addBooleanProperty("selected", true) }
+            }
         style.getSourceAs<GeoJsonSource>(CUSTOMERS_SOURCE)?.setGeoJson(
-            FeatureCollection.fromFeatures(features),
+            FeatureCollection.fromFeatures(unselectedFeatures),
+        )
+        style.getSourceAs<GeoJsonSource>(SELECTED_SOURCE)?.setGeoJson(
+            FeatureCollection.fromFeatures(selectedFeatures),
         )
     }
 

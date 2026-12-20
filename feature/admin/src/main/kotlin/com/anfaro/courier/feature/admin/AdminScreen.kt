@@ -67,6 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.activity.compose.PredictiveBackHandler
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.SectionHeader
 import com.anfaro.courier.core.designsystem.components.StatusPill
@@ -167,16 +170,40 @@ fun AdminRoute(
         }
     }
 
-    BackHandler(enabled = state.selectedUserId != null) {
-        viewModel.closeUser()
+    val predictiveBack = remember { androidx.compose.animation.core.Animatable(0f) }
+    var predictiveCompleted by remember { mutableStateOf(false) }
+    PredictiveBackHandler(enabled = state.selectedUserId != null) { progress ->
+        try {
+            progress.collect { event -> predictiveBack.snapTo(event.progress) }
+            predictiveCompleted = true
+            viewModel.closeUser()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            predictiveBack.animateTo(0f, androidx.compose.animation.core.tween(180))
+            throw e
+        }
+    }
+    LaunchedEffect(state.selectedUserId) {
+        if (predictiveCompleted) {
+            predictiveCompleted = false
+            predictiveBack.animateTo(0f, androidx.compose.animation.core.tween(220))
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         if (state.selectedUserId != null) {
+            Box(
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    val pr = predictiveBack.value
+                    alpha = 1f - 0.15f * pr
+                    scaleX = 1f - 0.06f * pr
+                    scaleY = 1f - 0.06f * pr
+                },
+            ) {
             AdminUserPerformanceScreen(
                 state = state,
                 onBack = viewModel::closeUser,
             )
+            }
         } else {
             AdminHubScreen(
                 state = state,
@@ -266,25 +293,12 @@ fun AdminRoute(
             )
         }
 
-        state.message?.let { message ->
-            LaunchedEffect(message) {
-                kotlinx.coroutines.delay(4_000L)
+        val notifyAdmin = rememberCourierNotifier()
+        LaunchedEffect(state.message) {
+            val text = state.message
+            if (!text.isNullOrBlank()) {
+                notifyAdmin(text)
                 viewModel.dismissMessage()
-            }
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.inverseSurface,
-                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                shadowElevation = 6.dp,
-            ) {
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
             }
         }
     }

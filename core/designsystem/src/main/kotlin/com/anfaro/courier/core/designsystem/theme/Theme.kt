@@ -7,6 +7,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
@@ -182,6 +183,18 @@ fun CourierTheme(
         density = baseDensity.density,
         fontScale = baseDensity.fontScale * themeState.fontScale,
     )
+    // Respect the system "remove animations" setting: animator scale 0
+    // collapses all tween/spring durations app-wide.
+    val reducedMotion = remember(context) {
+        runCatching {
+            android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) == 0f
+        }.getOrDefault(false)
+    }
+    SideEffect { CourierMotion.reducedMotion = reducedMotion }
     CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides scaledDensity,
         LocalCourierThemeState provides themeState,

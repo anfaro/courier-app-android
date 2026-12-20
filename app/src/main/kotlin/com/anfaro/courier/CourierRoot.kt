@@ -94,6 +94,7 @@ import com.anfaro.courier.core.designsystem.components.CourierBottomNavItem
 import com.anfaro.courier.core.data.util.LocationPickStore
 import com.anfaro.courier.core.designsystem.components.CourierLogo
 import com.anfaro.courier.core.designsystem.theme.CourierBackground
+import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.feature.admin.AdminRoute
 import com.anfaro.courier.feature.auth.LoginRoute
@@ -130,7 +131,7 @@ fun CourierRoot(viewModel: AppViewModel = hiltViewModel()) {
             targetState = session != null,
             transitionSpec = {
                 (fadeIn(animationSpec = tween(320, easing = FastOutSlowInEasing)) +
-                    slideInVertically(animationSpec = tween(360, easing = FastOutSlowInEasing)) { it / 12 }) togetherWith
+                    slideInVertically(animationSpec = tween(CourierMotion.DurationLong, easing = FastOutSlowInEasing)) { it / 12 }) togetherWith
                     (fadeOut(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
                         slideOutVertically(animationSpec = tween(260, easing = FastOutSlowInEasing)) { -it / 12 })
             },
@@ -207,7 +208,10 @@ private fun MainScaffold(
             )
         }
     }
-    BackHandler(enabled = showAvatarMenu) { showAvatarMenu = false }
+    PredictiveBackHandler(enabled = showAvatarMenu) { progress ->
+        progress.collect { }
+        showAvatarMenu = false
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
       BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -299,12 +303,12 @@ private fun MainScaffold(
                     val to = targetState
                     if (from is MainTab && to is MainTab) {
                         val direction = if (to.ordinal > from.ordinal) 1 else -1
-                        (fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing)) +
+                        (fadeIn(animationSpec = tween(CourierMotion.DurationMedium, easing = FastOutSlowInEasing)) +
                             slideInHorizontally(animationSpec = tween(340, easing = FastOutSlowInEasing)) { offset ->
                                 offset / 5 * direction
                             }) togetherWith
                             (fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
-                                slideOutHorizontally(animationSpec = tween(280, easing = FastOutSlowInEasing)) { offset ->
+                                slideOutHorizontally(animationSpec = tween(CourierMotion.DurationMedium, easing = FastOutSlowInEasing)) { offset ->
                                     -offset / 5 * direction
                                 })
                     } else if (predictiveCompleted) {
@@ -312,11 +316,11 @@ private fun MainScaffold(
                             fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing))
                     } else {
                         (fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing)) +
-                            slideInVertically(animationSpec = tween(360, easing = FastOutSlowInEasing)) { offset ->
+                            slideInVertically(animationSpec = tween(CourierMotion.DurationLong, easing = FastOutSlowInEasing)) { offset ->
                                 offset / 7
                             }) togetherWith
                             (fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
-                                slideOutVertically(animationSpec = tween(280, easing = FastOutSlowInEasing)) { offset ->
+                                slideOutVertically(animationSpec = tween(CourierMotion.DurationMedium, easing = FastOutSlowInEasing)) { offset ->
                                     offset / 7
                                 })
                     }

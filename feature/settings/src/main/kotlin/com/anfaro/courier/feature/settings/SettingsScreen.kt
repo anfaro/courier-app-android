@@ -7,6 +7,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -54,6 +55,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.database.entity.OutboxMutationEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierSpacing
+import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.designsystem.components.SectionHeader
 import com.anfaro.courier.core.designsystem.components.StatusPill
 import com.anfaro.courier.core.designsystem.theme.LocalCourierThemeState
@@ -84,16 +87,13 @@ fun SettingsRoute(
         onFullResync = viewModel::fullResync,
     )
 
-    message?.let { text ->
-        AlertDialog(
-            onDismissRequest = viewModel::dismissMessage,
-            title = { Text(text) },
-            confirmButton = {
-                TextButton(onClick = viewModel::dismissMessage) {
-                    Text(stringResource(R.string.settings_ok))
-                }
-            },
-        )
+    val notifySettings = rememberCourierNotifier()
+    LaunchedEffect(message) {
+        val text = message
+        if (!text.isNullOrBlank()) {
+            notifySettings(text)
+            viewModel.dismissMessage()
+        }
     }
 }
 
@@ -132,7 +132,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(CourierSpacing.lg),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(
@@ -255,7 +255,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(CourierSpacing.lg),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     LabeledValue(
@@ -289,7 +289,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(CourierSpacing.lg),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     LabeledValue(
@@ -446,7 +446,7 @@ private fun IssueCard(issue: OutboxMutationEntity) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(CourierSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
@@ -502,7 +502,7 @@ private fun AppearanceCard() {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(CourierSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
@@ -608,10 +608,69 @@ private fun AppearanceCard() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+
+            PalettePreview(palette = themeState.palette)
         }
     }
 }
 
+
+@Composable
+private fun PalettePreview(palette: ColorPalette) {
+    val dark = LocalCourierTokens.current.dark
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = palette.primaryContainerFor(dark),
+        contentColor = palette.onPrimaryContainerFor(dark),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier.padding(CourierSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(CourierSpacing.sm),
+        ) {
+            Text(
+                text = "Aa",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = palette.primaryFor(dark),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(CourierSpacing.sm)) {
+                PalettePreviewChip(
+                    label = stringResource(R.string.settings_color_primary),
+                    container = palette.primaryFor(dark),
+                    content = palette.onPrimaryFor(dark),
+                )
+                PalettePreviewChip(
+                    label = stringResource(R.string.settings_color_secondary),
+                    container = palette.secondaryContainerFor(dark),
+                    content = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                PalettePreviewChip(
+                    label = stringResource(R.string.settings_color_tertiary),
+                    container = palette.tertiaryContainerFor(dark),
+                    content = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PalettePreviewChip(
+    label: String,
+    container: androidx.compose.ui.graphics.Color,
+    content: androidx.compose.ui.graphics.Color,
+) {
+    Surface(shape = CircleShape, color = container, contentColor = content) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    }
+}
 
 @Composable
 private fun PaletteOption(

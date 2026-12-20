@@ -16,20 +16,42 @@ import androidx.compose.ui.graphics.graphicsLayer
  * Shared motion tokens for fluid, spring-led transitions across the app.
  */
 object CourierMotion {
+    /** Shared duration tokens so shell/sessions transitions stay in sync. */
+    const val DurationShort = 180
+    const val DurationMedium = 280
+    const val DurationLong = 360
+
+    /** Quick fade used for predictive-back completion handoffs. */
+    fun crossfadeSpec(): androidx.compose.animation.core.TweenSpec<Float> =
+        androidx.compose.animation.core.tween(if (reducedMotion) 0 else DurationShort)
+
+    /**
+     * Set from CourierTheme when the system "remove animations" setting
+     * is on (animator duration scale 0): shared springs collapse to
+     * near-instant and crossfades become cuts.
+     */
+    @Volatile
+    var reducedMotion: Boolean = false
+
+    private fun <T> instant(): SpringSpec<T> = spring(
+        dampingRatio = 1f,
+        stiffness = 10000f,
+    )
+
     /** Emphasized spring for hero/shell transitions. */
-    fun <T> emphasized(): SpringSpec<T> = spring(
+    fun <T> emphasized(): SpringSpec<T> = if (reducedMotion) instant() else spring(
         dampingRatio = 0.86f,
         stiffness = Spring.StiffnessMediumLow,
     )
 
     /** Standard spring for everyday state changes. */
-    fun <T> standard(): SpringSpec<T> = spring(
+    fun <T> standard(): SpringSpec<T> = if (reducedMotion) instant() else spring(
         dampingRatio = 0.92f,
         stiffness = Spring.StiffnessMedium,
     )
 
     /** Snappy spring for small controls (icons, chips). */
-    fun <T> snappy(): SpringSpec<T> = spring(
+    fun <T> snappy(): SpringSpec<T> = if (reducedMotion) instant() else spring(
         dampingRatio = 0.78f,
         stiffness = Spring.StiffnessHigh,
     )

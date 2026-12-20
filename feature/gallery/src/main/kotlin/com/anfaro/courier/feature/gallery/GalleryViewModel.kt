@@ -80,6 +80,7 @@ data class GalleryUiState(
     val isUploading: Boolean = false,
     val isSavingEditor: Boolean = false,
     val message: String? = null,
+    val isLoading: Boolean = true,
 ) {
     val activeItem: GalleryCustomerItem?
         get() = items.firstOrNull { it.customer.id == activeCustomerId }
@@ -137,6 +138,7 @@ class GalleryViewModel @Inject constructor(
             isUploading = local.isUploading,
             isSavingEditor = local.isSavingEditor,
             message = local.message,
+            isLoading = false,
         )
     }.stateIn(
         scope = viewModelScope,

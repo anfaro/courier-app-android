@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ImageNotSupported
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
@@ -200,6 +201,8 @@ fun HousePhotoField(
                             model = imageModelFor(entry),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
+                            placeholder = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
+                            error = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
                             modifier = Modifier.fillMaxSize(),
                         )
                         Surface(

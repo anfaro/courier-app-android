@@ -181,6 +181,15 @@ enum class ColorPalette(
         ),
     );
 
+    fun primaryContainerFor(dark: Boolean): Color =
+        if (dark) spec.darkPrimaryContainer else spec.lightPrimaryContainer
+    fun onPrimaryContainerFor(dark: Boolean): Color =
+        if (dark) spec.darkOnPrimaryContainer else spec.lightOnPrimaryContainer
+    fun secondaryContainerFor(dark: Boolean): Color =
+        if (dark) spec.darkSecondaryContainer else spec.lightSecondaryContainer
+    fun tertiaryContainerFor(dark: Boolean): Color =
+        if (dark) spec.darkTertiaryContainer else spec.lightTertiaryContainer
+
     fun primaryFor(dark: Boolean): Color = if (dark) spec.darkPrimary else spec.lightPrimary
     fun onPrimaryFor(dark: Boolean): Color = if (dark) spec.darkOnPrimary else spec.lightOnPrimary
     fun secondaryFor(dark: Boolean): Color = if (dark) spec.darkSecondary else spec.lightSecondary

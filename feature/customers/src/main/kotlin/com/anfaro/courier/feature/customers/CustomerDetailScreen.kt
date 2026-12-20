@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.ImageNotSupported
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Edit
@@ -469,6 +470,8 @@ private fun CustomerPhotos(photos: List<String>) {
             model = displayPhotos.first(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            placeholder = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
+            error = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(160.dp)
@@ -491,6 +494,8 @@ private fun CustomerPhotos(photos: List<String>) {
                 model = displayPhotos[page],
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                placeholder = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
+                error = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
                 modifier = Modifier.fillMaxSize(),
             )
         }

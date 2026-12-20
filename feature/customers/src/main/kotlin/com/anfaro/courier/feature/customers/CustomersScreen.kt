@@ -63,6 +63,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.outlined.MyLocation
@@ -80,6 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,6 +96,7 @@ import com.anfaro.courier.core.data.util.StagedPhotos
 import com.anfaro.courier.core.data.util.LocationPickStore
 import com.anfaro.courier.core.data.util.CurrentLocationFetcher
 import com.anfaro.courier.core.designsystem.components.HousePhotoField
+import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.designsystem.components.SkeletonRows
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.EmptyState
@@ -127,8 +130,23 @@ fun CustomersRoute(
     val detail by viewModel.detailState.collectAsStateWithLifecycle()
     val deliveryHistory by viewModel.deliveryHistoryState.collectAsStateWithLifecycle()
     var showDeliveryHistory by remember { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(enabled = showDeliveryHistory) {
-        showDeliveryHistory = false
+    val predictiveBack = remember { androidx.compose.animation.core.Animatable(0f) }
+    var predictiveCompleted by remember { mutableStateOf(false) }
+    PredictiveBackHandler(enabled = showDeliveryHistory) { progress ->
+        try {
+            progress.collect { event -> predictiveBack.snapTo(event.progress) }
+            predictiveCompleted = true
+            showDeliveryHistory = false
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            predictiveBack.animateTo(0f, androidx.compose.animation.core.tween(180))
+            throw e
+        }
+    }
+    LaunchedEffect(showDeliveryHistory) {
+        if (predictiveCompleted) {
+            predictiveCompleted = false
+            predictiveBack.animateTo(0f, androidx.compose.animation.core.tween(220))
+        }
     }
     LaunchedEffect(detail?.customer?.id) {
         showDeliveryHistory = false
@@ -184,7 +202,7 @@ fun CustomersRoute(
                             onPresetChange = viewModel::setHistoryPreset,
                             onCustomRange = viewModel::setHistoryCustomRange,
                             onClearFilter = viewModel::clearHistoryFilter,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().graphicsLayer { val pr = predictiveBack.value; alpha = 1f - 0.15f * pr; scaleX = 1f - 0.06f * pr; scaleY = 1f - 0.06f * pr },
                         )
                     } else {
                     CustomerDetailScreen(
@@ -273,16 +291,13 @@ fun CustomersRoute(
         )
     }
 
-    message?.let { text ->
-        AlertDialog(
-            onDismissRequest = viewModel::dismissMessage,
-            title = { Text(text) },
-            confirmButton = {
-                TextButton(onClick = viewModel::dismissMessage) {
-                    Text(stringResource(R.string.customer_ok))
-                }
-            },
-        )
+    val notifyRoute = rememberCourierNotifier()
+    LaunchedEffect(message) {
+        val text = message
+        if (!text.isNullOrBlank()) {
+            notifyRoute(text)
+            viewModel.dismissMessage()
+        }
     }
 }
 

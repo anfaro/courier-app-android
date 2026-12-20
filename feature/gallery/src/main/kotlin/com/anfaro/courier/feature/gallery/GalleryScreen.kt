@@ -5,6 +5,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import com.anfaro.courier.core.designsystem.components.HousePhotoField
+import com.anfaro.courier.core.designsystem.components.SkeletonRows
+import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.data.util.StagedPhotos
 import com.anfaro.courier.core.designsystem.components.createCameraTempFile
 import androidx.activity.compose.BackHandler
@@ -132,25 +134,12 @@ fun GalleryRoute(
             )
         }
 
-        state.message?.let { message ->
-            LaunchedEffect(message) {
-                kotlinx.coroutines.delay(3_500L)
+        val notifyGallery = rememberCourierNotifier()
+        LaunchedEffect(state.message) {
+            val text = state.message
+            if (!text.isNullOrBlank()) {
+                notifyGallery(text)
                 viewModel.dismissMessage()
-            }
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.inverseSurface,
-                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                shadowElevation = 6.dp,
-            ) {
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
             }
         }
     }
@@ -224,6 +213,11 @@ private fun GalleryBrowseScreen(
                     )
                 }
                 when {
+                    state.isLoading -> {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            SkeletonRows(count = 3, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
                     state.analytics.total == 0 -> {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             CourierCard(modifier = Modifier.fillMaxWidth()) {
