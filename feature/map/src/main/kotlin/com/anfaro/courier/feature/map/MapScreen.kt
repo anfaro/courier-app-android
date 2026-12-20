@@ -1420,22 +1420,13 @@ private fun CourierMapView(
                         map.queryRenderedFeatures(screenPoint, CLUSTER_LAYER)
                     }.getOrDefault(emptyList())
                     if (clusterFeatures.isNotEmpty()) {
-                        val clusterId = clusterFeatures.first().getNumberProperty("cluster_id")?.toLong()
                         val source = map.style?.getSourceAs<GeoJsonSource>(CUSTOMERS_SOURCE)
-                        var handled = false
-                        if (clusterId != null && source != null) {
-                            runCatching {
-                                source.getClusterExpansionZoom(clusterId) { expansionZoom ->
-                                    val z = (expansionZoom ?: (map.cameraPosition.zoom + 2.0)).coerceAtMost(16.0)
-                                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(latLng, z))
-                                    handled = true
-                                }
-                            }
-                        }
-                        if (!handled) {
-                            val nextZoom = (map.cameraPosition.zoom + 2.0).coerceAtMost(16.0)
-                            map.animateCamera(CameraUpdateFactory.newLatLngZoom(latLng, nextZoom))
-                        }
+                        val expansionZoom = runCatching {
+                            source?.getClusterExpansionZoom(clusterFeatures.first())
+                        }.getOrNull()
+                        val nextZoom = (expansionZoom?.toDouble()
+                            ?: (map.cameraPosition.zoom + 2.0)).coerceAtMost(16.0)
+                        map.animateCamera(CameraUpdateFactory.newLatLngZoom(latLng, nextZoom))
                         return@addOnMapClickListener true
                     }
                     val features = runCatching {
