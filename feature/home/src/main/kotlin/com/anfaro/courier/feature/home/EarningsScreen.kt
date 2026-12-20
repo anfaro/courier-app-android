@@ -242,7 +242,7 @@ private fun EarningsHeroCard(
                         color = Color.White.copy(alpha = 0.15f),
                         contentColor = Color.White,
                     ) {
-                        IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {
+                        IconButton(onClick = onPrevious) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
                                 contentDescription = stringResource(R.string.earnings_period_prev),
@@ -258,8 +258,7 @@ private fun EarningsHeroCard(
                         IconButton(
                             onClick = onNext,
                             enabled = !state.isCurrentPeriod,
-                            modifier = Modifier.size(32.dp),
-                        ) {
+                            ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                                 contentDescription = stringResource(R.string.earnings_period_next),

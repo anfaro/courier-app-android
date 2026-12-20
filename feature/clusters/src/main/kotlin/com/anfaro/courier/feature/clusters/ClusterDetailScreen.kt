@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.CourierPageHeader
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
@@ -198,6 +199,15 @@ fun ClusterDetailScreen(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                         )
                     }
+                }
+            }
+
+            if (detail.members.isEmpty()) {
+                item {
+                    EmptyState(
+                        title = stringResource(R.string.cluster_members_empty_title),
+                        body = stringResource(R.string.cluster_members_empty_body),
+                    )
                 }
             }
 

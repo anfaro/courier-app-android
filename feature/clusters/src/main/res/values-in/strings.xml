@@ -10,6 +10,8 @@
     <string name="cluster_notes">Catatan</string>
     <string name="cluster_customer_count">%1$d pelanggan</string>
     <string name="cluster_empty_title">Belum ada klaster</string>
+    <string name="cluster_members_empty_title">Belum ada pelanggan di klaster ini</string>
+    <string name="cluster_members_empty_body">Tambahkan pelanggan ke klaster ini dari profil pelanggan.</string>
     <string name="cluster_empty_body">Buat klaster untuk mengelompokkan pelanggan berdasarkan area atau rute.</string>
     <string name="cluster_delete">Hapus</string>
     <string name="cluster_delete_title">Hapus klaster?</string>

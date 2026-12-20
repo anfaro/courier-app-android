@@ -58,10 +58,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarExitDirection
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierBottomNav
+import com.anfaro.courier.core.designsystem.components.LocalCourierSnackbarHostState
 import com.anfaro.courier.core.designsystem.components.CourierBottomNavItem
 import com.anfaro.courier.core.data.util.LocationPickStore
 import com.anfaro.courier.core.designsystem.components.CourierLogo
@@ -165,6 +170,7 @@ private fun MainScaffold(
     var locationPickActive by rememberSaveable { mutableStateOf(false) }
     var sessionDetailOpen by remember { mutableStateOf(false) }
     var showAvatarMenu by rememberSaveable { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
     val floatingToolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(
         exitDirection = FloatingToolbarExitDirection.Bottom,
     )
@@ -189,8 +195,20 @@ private fun MainScaffold(
         } else {
             WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         }
+        CompositionLocalProvider(LocalCourierSnackbarHostState provides snackbarHostState) {
         Scaffold(
             containerColor = Color.Transparent,
+            snackbarHost = { hostState ->
+                Snackbar(
+                    hostState = hostState,
+                    modifier = Modifier.padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = if (useRail) 16.dp else 84.dp,
+                    ),
+                )
+            },
             // While the session-detail custom bar is shown, it applies its
             // own status-bar padding inside its (borderless) surface, so
             // zero the Scaffold insets to avoid counting them twice and
@@ -436,6 +454,7 @@ private fun MainScaffold(
                 )
             }
         }
+        } // snackbar provider
       }
 
         AvatarMenuOverlay(
@@ -554,7 +573,7 @@ private fun GlassHeader(
                         border = androidx.compose.foundation.BorderStroke(1.dp, tokens.cardBorder),
                         shadowElevation = 1.dp,
                     ) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                        IconButton(onClick = onBack) {
                             Icon(
                                 imageVector = Icons.Outlined.ChevronLeft,
                                 contentDescription = stringResource(R.string.cd_map_back),

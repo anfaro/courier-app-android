@@ -94,6 +94,7 @@ import com.anfaro.courier.core.data.util.StagedPhotos
 import com.anfaro.courier.core.data.util.LocationPickStore
 import com.anfaro.courier.core.data.util.CurrentLocationFetcher
 import com.anfaro.courier.core.designsystem.components.HousePhotoField
+import com.anfaro.courier.core.designsystem.components.SkeletonRows
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.StatusPill
@@ -867,12 +868,7 @@ private fun CustomerEditorDialog(
                 }
 
                 if (state.isLoading) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator()
-                    }
+                    SkeletonRows(count = 4, modifier = Modifier.fillMaxSize())
                 } else {
                     Column(
                         modifier = Modifier

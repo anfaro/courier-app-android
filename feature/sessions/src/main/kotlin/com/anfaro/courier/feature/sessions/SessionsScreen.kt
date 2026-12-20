@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -85,6 +86,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
@@ -116,6 +122,7 @@ import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.SkeletonRows
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.SectionHeader
 import com.anfaro.courier.core.designsystem.components.StatusBarSegment
@@ -370,12 +377,7 @@ fun SessionsRoute(
 
 @Composable
 private fun LoadingScreen() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        CircularProgressIndicator()
-    }
+    SkeletonRows(count = 5, modifier = Modifier.fillMaxSize())
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -657,7 +659,7 @@ private fun SessionDetailScreen(
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                        IconButton(onClick = onBack, modifier = Modifier.minimumInteractiveComponentSize().size(40.dp)) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = stringResource(R.string.cd_session_back),
@@ -702,7 +704,7 @@ private fun SessionDetailScreen(
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
-                            IconButton(onClick = onOpenSearch, modifier = Modifier.size(40.dp)) {
+                            IconButton(onClick = onOpenSearch, modifier = Modifier.minimumInteractiveComponentSize().size(40.dp)) {
                                 Icon(
                                     imageVector = Icons.Outlined.Search,
                                     contentDescription = stringResource(R.string.cd_session_search),
@@ -3457,6 +3459,12 @@ private fun RepeatStepperButton(
     Box(
         modifier = modifier
             .size(48.dp)
+            .semantics {
+                this.contentDescription = contentDescription
+                role = androidx.compose.ui.semantics.Role.Button
+                if (!enabled) disabled()
+                stateDescription = ""
+            }
             .indication(interactionSource, ripple(bounded = false))
             .pointerInput(Unit) {
                 detectTapGestures(

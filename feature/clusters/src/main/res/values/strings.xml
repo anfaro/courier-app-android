@@ -10,6 +10,8 @@
     <string name="cluster_notes">Notes</string>
     <string name="cluster_customer_count">%1$d customers</string>
     <string name="cluster_empty_title">No clusters yet</string>
+    <string name="cluster_members_empty_title">No customers in this cluster yet</string>
+    <string name="cluster_members_empty_body">Add customers to this cluster from a customer profile.</string>
     <string name="cluster_empty_body">Create a cluster to group customers by area or route.</string>
     <string name="cluster_delete">Delete</string>
     <string name="cluster_delete_title">Delete cluster?</string>

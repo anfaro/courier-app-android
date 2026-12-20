@@ -2,7 +2,6 @@ package com.anfaro.courier.feature.customers
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -60,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.anfaro.courier.core.database.entity.CustomerVisitEntity
 import com.anfaro.courier.core.designsystem.components.StatusBarSegment
+import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.designsystem.components.StatusLegendRow
 import com.anfaro.courier.core.designsystem.components.StatusStackedBar
 import com.anfaro.courier.core.designsystem.components.CourierPageHeader
@@ -85,6 +85,7 @@ fun CustomerDetailScreen(
 ) {
     val customer = detail.customer
     val context = LocalContext.current
+    val notify = rememberCourierNotifier()
     val tokens = LocalCourierTokens.current
     val locale = LocalConfiguration.current.locales[0]
     var checkOutBusy by remember(customer.id) { mutableStateOf(false) }
@@ -140,7 +141,7 @@ fun CustomerDetailScreen(
                                         clipboard?.setPrimaryClip(
                                             android.content.ClipData.newPlainText("share", url),
                                         )
-                                        Toast.makeText(context, linkCopiedText, Toast.LENGTH_SHORT).show()
+                                        notify(linkCopiedText)
                                     }
                                 }
                             },
@@ -428,11 +429,7 @@ fun CustomerDetailScreen(
                         onCheckOut(visit.id) { result ->
                             checkOutBusy = false
                             result.onFailure {
-                                Toast.makeText(
-                                    context,
-                                    it.message ?: checkOutFailedText,
-                                    Toast.LENGTH_SHORT,
-                                ).show()
+notify(it.message ?: checkOutFailedText)
                             }
                         }
                     },
