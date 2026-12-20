@@ -2487,6 +2487,7 @@ private data class SplitRequest(
     val targetStatus: String,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SplitDeliveryDialog(
     request: SplitRequest,
@@ -2606,6 +2607,7 @@ private fun SplitDeliveryDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DeliveryEditDialog(
     item: DeliveryItem,

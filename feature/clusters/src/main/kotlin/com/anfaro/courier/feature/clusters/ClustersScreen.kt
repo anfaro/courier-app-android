@@ -274,6 +274,7 @@ private fun ClusterCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ClusterEditorDialog(
     state: ClusterEditorState,
