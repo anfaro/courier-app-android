@@ -52,25 +52,28 @@ fun PhotoSourceBadge(
     label: String,
     modifier: Modifier = Modifier,
 ) {
+    // inverseSurface/inverseOnSurface flip with the theme, so the chip
+    // stays high-contrast over arbitrary photos in light AND dark mode
+    // (plain surface/scrim pairs go dark-on-dark in dark mode).
     Surface(
         modifier = modifier,
         shape = androidx.compose.foundation.shape.CircleShape,
-        color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.65f),
-        contentColor = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.88f),
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             androidx.compose.material3.Icon(
                 imageVector = source.icon,
                 contentDescription = null,
-                modifier = Modifier.size(12.dp),
+                modifier = Modifier.size(14.dp),
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             )
         }
