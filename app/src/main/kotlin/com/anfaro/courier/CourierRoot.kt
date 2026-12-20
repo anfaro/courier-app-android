@@ -59,6 +59,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarExitDirection
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
@@ -198,9 +199,9 @@ private fun MainScaffold(
         CompositionLocalProvider(LocalCourierSnackbarHostState provides snackbarHostState) {
         Scaffold(
             containerColor = Color.Transparent,
-            snackbarHost = { hostState ->
-                Snackbar(
-                    hostState = hostState,
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
                     modifier = Modifier.padding(
                         start = 16.dp,
                         end = 16.dp,
