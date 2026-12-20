@@ -113,4 +113,9 @@
     <string name="customer_history_clear_filter">Hapus filter</string>
     <string name="customer_history_packages">%1$d paket</string>
     <string name="customer_route_planner">Perencana rute</string>
+    <string name="customer_photo_source_local">Di perangkat ini</string>
+    <string name="customer_photo_source_r2">Cloud · R2</string>
+    <string name="customer_photo_source_imgbb">Cloud · imgBB</string>
+    <string name="customer_photo_source_remote">Cloud</string>
+    <string name="customer_photo_full_title">Foto rumah</string>
 </resources>

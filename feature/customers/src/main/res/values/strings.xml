@@ -113,4 +113,9 @@
     <string name="customer_history_clear_filter">Clear filter</string>
     <string name="customer_history_packages">%1$d packages</string>
     <string name="customer_route_planner">Route planner</string>
+    <string name="customer_photo_source_local">On this device</string>
+    <string name="customer_photo_source_r2">Cloud · R2</string>
+    <string name="customer_photo_source_imgbb">Cloud · imgBB</string>
+    <string name="customer_photo_source_remote">Cloud</string>
+    <string name="customer_photo_full_title">House photo</string>
 </resources>

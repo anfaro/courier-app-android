@@ -47,4 +47,8 @@
     <string name="cd_gallery_delete_image">Hapus gambar</string>
     <string name="cd_gallery_remove_photo">Hapus foto</string>
     <string name="cd_gallery_open_editor">Buka editor galeri</string>
+    <string name="gallery_photo_source_local">Di perangkat ini</string>
+    <string name="gallery_photo_source_r2">Cloud · R2</string>
+    <string name="gallery_photo_source_imgbb">Cloud · imgBB</string>
+    <string name="gallery_photo_source_remote">Cloud</string>
 </resources>

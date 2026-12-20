@@ -60,6 +60,14 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.anfaro.courier.core.database.entity.CustomerVisitEntity
 import com.anfaro.courier.core.designsystem.components.StatusBarSegment
+import com.anfaro.courier.core.designsystem.components.photoSourceOf
+import com.anfaro.courier.core.designsystem.components.PhotoSourceBadge
+import com.anfaro.courier.core.designsystem.components.CourierSpacing
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.designsystem.components.StatusLegendRow
 import com.anfaro.courier.core.designsystem.components.StatusStackedBar
@@ -442,8 +450,21 @@ notify(it.message ?: checkOutFailedText)
 }
 
 @Composable
+private fun customerPhotoSourceLabel(source: com.anfaro.courier.core.designsystem.components.PhotoSource): String =
+    stringResource(
+        when (source) {
+            com.anfaro.courier.core.designsystem.components.PhotoSource.LOCAL -> R.string.customer_photo_source_local
+            com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_R2 -> R.string.customer_photo_source_r2
+            com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_IMGBB -> R.string.customer_photo_source_imgbb
+            com.anfaro.courier.core.designsystem.components.PhotoSource.REMOTE -> R.string.customer_photo_source_remote
+        },
+    )
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun CustomerPhotos(photos: List<String>) {
     val tokens = LocalCourierTokens.current
+    var fullPhotoUrl by remember(photos) { mutableStateOf<String?>(null) }
     val displayPhotos = photos.filter {
         it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
     }
@@ -466,56 +487,129 @@ private fun CustomerPhotos(photos: List<String>) {
         return
     }
     if (displayPhotos.size == 1) {
-        AsyncImage(
-            model = displayPhotos.first(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            placeholder = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
-            error = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(160.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(tokens.surfaceHover),
-        )
-        return
-    }
-    val pagerState = rememberPagerState(pageCount = { displayPhotos.size })
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(tokens.surfaceHover),
-        ) { page ->
+        val url = displayPhotos.first()
+        Box(modifier = Modifier.fillMaxWidth()) {
             AsyncImage(
-                model = displayPhotos[page],
+                model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 placeholder = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
                 error = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(tokens.surfaceHover)
+                    .clickable { fullPhotoUrl = url },
+            )
+            PhotoSourceBadge(
+                source = photoSourceOf(url),
+                label = customerPhotoSourceLabel(photoSourceOf(url)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp),
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            displayPhotos.indices.forEach { index ->
-                Box(
+    } else {
+        val pagerState = rememberPagerState(pageCount = { displayPhotos.size })
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                HorizontalPager(
+                    state = pagerState,
                     modifier = Modifier
-                        .padding(horizontal = 3.dp)
-                        .size(if (pagerState.currentPage == index) 8.dp else 6.dp)
-                        .background(
-                            color = if (pagerState.currentPage == index) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                tokens.textSecondary.copy(alpha = 0.4f)
-                            },
-                            shape = CircleShape,
-                        ),
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(tokens.surfaceHover),
+                ) { page ->
+                    AsyncImage(
+                        model = displayPhotos[page],
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        placeholder = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
+                        error = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable { fullPhotoUrl = displayPhotos[page] },
+                    )
+                }
+                val currentUrl = displayPhotos[pagerState.currentPage.coerceIn(0, displayPhotos.lastIndex)]
+                PhotoSourceBadge(
+                    source = photoSourceOf(currentUrl),
+                    label = customerPhotoSourceLabel(photoSourceOf(currentUrl)),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                displayPhotos.indices.forEach { index ->
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 3.dp)
+                            .size(if (pagerState.currentPage == index) 8.dp else 6.dp)
+                            .background(
+                                color = if (pagerState.currentPage == index) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    tokens.textSecondary.copy(alpha = 0.4f)
+                                },
+                                shape = CircleShape,
+                            ),
+                    )
+                }
+            }
+        }
+    }
+
+    fullPhotoUrl?.let { url ->
+        ModalBottomSheet(
+            onDismissRequest = { fullPhotoUrl = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(CourierSpacing.sm),
+                ) {
+                    Text(
+                        text = stringResource(R.string.customer_photo_full_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    PhotoSourceBadge(
+                        source = photoSourceOf(url),
+                        label = customerPhotoSourceLabel(photoSourceOf(url)),
+                    )
+                }
+                AsyncImage(
+                    model = url,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    placeholder = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
+                    error = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Outlined.ImageNotSupported),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 520.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(tokens.surfaceHover),
+                )
+                Text(
+                    text = url.substringAfterLast("/").ifBlank { url },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

@@ -47,4 +47,8 @@
     <string name="cd_gallery_delete_image">Delete image</string>
     <string name="cd_gallery_remove_photo">Remove photo</string>
     <string name="cd_gallery_open_editor">Open gallery editor</string>
+    <string name="gallery_photo_source_local">On this device</string>
+    <string name="gallery_photo_source_r2">Cloud · R2</string>
+    <string name="gallery_photo_source_imgbb">Cloud · imgBB</string>
+    <string name="gallery_photo_source_remote">Cloud</string>
 </resources>

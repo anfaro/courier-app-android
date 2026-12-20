@@ -5,6 +5,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import com.anfaro.courier.core.designsystem.components.HousePhotoField
+import com.anfaro.courier.core.designsystem.components.photoSourceOf
+import com.anfaro.courier.core.designsystem.components.PhotoSourceBadge
 import com.anfaro.courier.core.designsystem.components.SkeletonRows
 import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.data.util.StagedPhotos
@@ -469,6 +471,17 @@ private fun GallerySearchField(value: String, onValueChange: (String) -> Unit) {
 }
 
 @Composable
+private fun galleryPhotoSourceLabel(source: com.anfaro.courier.core.designsystem.components.PhotoSource): String =
+    stringResource(
+        when (source) {
+            com.anfaro.courier.core.designsystem.components.PhotoSource.LOCAL -> R.string.gallery_photo_source_local
+            com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_R2 -> R.string.gallery_photo_source_r2
+            com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_IMGBB -> R.string.gallery_photo_source_imgbb
+            com.anfaro.courier.core.designsystem.components.PhotoSource.REMOTE -> R.string.gallery_photo_source_remote
+        },
+    )
+
+@Composable
 private fun GalleryCard(
     modifier: Modifier = Modifier,
     item: GalleryCustomerItem,
@@ -487,6 +500,16 @@ private fun GalleryCard(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 GalleryImage(urls = item.photos, modifier = Modifier.fillMaxSize())
+                val firstPhoto = item.photos.firstOrNull()
+                if (firstPhoto != null) {
+                    PhotoSourceBadge(
+                        source = photoSourceOf(firstPhoto),
+                        label = galleryPhotoSourceLabel(photoSourceOf(firstPhoto)),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp),
+                    )
+                }
             }
             Column(
                 modifier = Modifier
@@ -527,7 +550,11 @@ private fun GalleryCard(
  * (mirrors the web GalleryImage behavior).
  */
 @Composable
-private fun GalleryImage(urls: List<String>, modifier: Modifier = Modifier) {
+private fun GalleryImage(
+    urls: List<String>,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
     var index by remember(urls) { mutableIntStateOf(0) }
     var failed by remember(urls) { mutableStateOf(false) }
     val currentUrl = urls.getOrNull(index)
@@ -540,7 +567,7 @@ private fun GalleryImage(urls: List<String>, modifier: Modifier = Modifier) {
             SubcomposeAsyncImage(
                 model = currentUrl,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
                 loading = {
                     Box(
@@ -639,9 +666,22 @@ private fun GalleryDetailDialog(
                         ) { page ->
                             val url = photos.getOrNull(page)
                             if (url != null) {
-                                GalleryImage(urls = listOf(url), modifier = Modifier.fillMaxSize())
+                                GalleryImage(
+                                    urls = listOf(url),
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit,
+                                )
                             }
                         }
+                    }
+                    if (currentPhoto != null) {
+                        PhotoSourceBadge(
+                            source = photoSourceOf(currentPhoto),
+                            label = galleryPhotoSourceLabel(photoSourceOf(currentPhoto)),
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(10.dp),
+                        )
                     }
                     Row(
                         modifier = Modifier
