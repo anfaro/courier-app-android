@@ -454,7 +454,7 @@ private fun SessionsListScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         val sessionsReveal = rememberPagedReveal(resetKey = listOf(periodFilter, cutoffRange))
-            LazyColumn(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .pullToRefresh(isRefreshing, pullRefreshState, onRefresh = onRefresh),
