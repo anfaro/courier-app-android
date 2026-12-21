@@ -1036,7 +1036,7 @@ private fun SessionDetailScreen(
                 onClick = { showAddIncoming = true },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(start = 16.dp, end = 16.dp, bottom = 100.dp)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                     .size(64.dp),
                 shape = RoundedCornerShape(20.dp),
             ) {
@@ -1535,7 +1535,7 @@ private fun IncomingDetailScreen(
                 onClick = { showAddDeliveries = true },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(start = 16.dp, end = 16.dp, bottom = 100.dp)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                     .size(64.dp),
                 shape = RoundedCornerShape(20.dp),
             ) {
