@@ -96,6 +96,8 @@ import com.anfaro.courier.core.data.util.StagedPhotos
 import com.anfaro.courier.core.data.util.LocationPickStore
 import com.anfaro.courier.core.data.util.CurrentLocationFetcher
 import com.anfaro.courier.core.designsystem.components.HousePhotoField
+import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
+import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
 import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.designsystem.components.SkeletonRows
 import com.anfaro.courier.core.designsystem.components.CourierCard
@@ -356,6 +358,7 @@ fun CustomersScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
+            val customersReveal = rememberPagedReveal(resetKey = listOf(state.query, state.quickFilter, state.sort, state.selectedClusterId))
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -469,13 +472,18 @@ fun CustomersScreen(
                         }
                     }
                 } else {
-                    itemsIndexed(state.customers, key = { _, item -> item.customer.id }) { index, item ->
+                    itemsIndexed(state.customers.take(customersReveal.visibleCount), key = { _, item -> item.customer.id }) { index, item ->
                         CustomerCard(
                             modifier = Modifier.animateItem().staggeredEnter(index),
                             item = item,
                             onClick = { onOpenCustomer(item.customer.id) },
                             onEditClick = { onEditCustomer(item.customer.id) },
                         )
+                    }
+                    if (customersReveal.visibleCount < state.customers.size) {
+                        item {
+                            PagedLoadMoreFooter(hasMore = true, onLoadMore = customersReveal::loadMore)
+                        }
                     }
                 }
             }

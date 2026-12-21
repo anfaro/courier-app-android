@@ -743,7 +743,10 @@ private fun FleetCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                else -> state.users.forEach { user ->
+                else -> {
+                    var fleetExpanded by remember { mutableStateOf(false) }
+                    val visibleUsers = if (fleetExpanded) state.users else state.users.take(10)
+                    visibleUsers.forEach { user ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -794,6 +797,18 @@ private fun FleetCard(
                             contentDescription = stringResource(R.string.cd_admin_open_user),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                    }
+                    if (state.users.size > 10) {
+                        TextButton(onClick = { fleetExpanded = !fleetExpanded }) {
+                            Text(
+                                text = stringResource(
+                                    if (fleetExpanded) R.string.admin_fleet_show_less
+                                    else R.string.admin_fleet_show_all,
+                                    state.users.size,
+                                ),
+                            )
+                        }
                     }
                 }
             }

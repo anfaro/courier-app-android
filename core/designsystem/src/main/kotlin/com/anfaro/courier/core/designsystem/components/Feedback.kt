@@ -136,3 +136,47 @@ fun SkeletonRows(
         }
     }
 }
+
+/**
+ * Incremental reveal state for huge local lists: render only the first
+ * [visibleCount] items, extend by [pageSize] when the footer sentinel
+ * scrolls into view. Reset whenever [resetKey] changes (search/filter/sort).
+ */
+class PagedRevealState(private val pageSize: Int) {
+    var visibleCount by androidx.compose.runtime.mutableStateOf(pageSize)
+        private set
+
+    fun loadMore() {
+        visibleCount += pageSize
+    }
+
+    fun reset() {
+        visibleCount = pageSize
+    }
+}
+
+@Composable
+fun rememberPagedReveal(resetKey: Any?, pageSize: Int = 50): PagedRevealState {
+    val state = remember(pageSize) { PagedRevealState(pageSize) }
+    androidx.compose.runtime.LaunchedEffect(resetKey) { state.reset() }
+    return state
+}
+
+/** Sentinel footer for paged lazy lists: spinner that loads the next page on composition. */
+@Composable
+fun PagedLoadMoreFooter(hasMore: Boolean, onLoadMore: () -> Unit) {
+    if (hasMore) {
+        androidx.compose.runtime.LaunchedEffect(Unit) { onLoadMore() }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+            )
+        }
+    }
+}

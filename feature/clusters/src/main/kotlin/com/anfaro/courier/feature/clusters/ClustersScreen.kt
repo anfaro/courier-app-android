@@ -65,6 +65,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.database.dao.ClusterWithCount
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
+import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
 import com.anfaro.courier.core.designsystem.components.CourierSpacing
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
@@ -166,6 +168,7 @@ fun ClustersScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
+        val clustersReveal = rememberPagedReveal(resetKey = Unit)
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -191,13 +194,18 @@ fun ClustersScreen(
                     }
                 }
             } else {
-                itemsIndexed(state.clusters, key = { _, item -> item.cluster.id }) { index, item ->
+                itemsIndexed(state.clusters.take(clustersReveal.visibleCount), key = { _, item -> item.cluster.id }) { index, item ->
                     ClusterCard(
                         modifier = Modifier.animateItem().staggeredEnter(index),
                         item = item,
                         onClick = { onOpenCluster(item.cluster.id) },
                         onEditClick = { onEditCluster(item.cluster) },
                     )
+                }
+                if (clustersReveal.visibleCount < state.clusters.size) {
+                    item {
+                        PagedLoadMoreFooter(hasMore = true, onLoadMore = clustersReveal::loadMore)
+                    }
                 }
             }
         }

@@ -5,6 +5,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import com.anfaro.courier.core.designsystem.components.HousePhotoField
+import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
+import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
 import com.anfaro.courier.core.designsystem.components.photoSourceOf
 import com.anfaro.courier.core.designsystem.components.PhotoSourceBadge
 import com.anfaro.courier.core.designsystem.components.SkeletonRows
@@ -200,6 +202,7 @@ private fun GalleryBrowseScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
+            val galleryReveal = rememberPagedReveal(resetKey = state.query)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(state.gridColumns),
                 modifier = Modifier.fillMaxSize(),
@@ -245,12 +248,17 @@ private fun GalleryBrowseScreen(
                         }
                     }
                     else -> {
-                        itemsIndexed(state.items, key = { _, item -> item.customer.id }) { index, item ->
+                        itemsIndexed(state.items.take(galleryReveal.visibleCount), key = { _, item -> item.customer.id }) { index, item ->
                             GalleryCard(
                                 modifier = Modifier.animateItem().staggeredEnter(index),
                                 item = item,
                                 onClick = { onOpenDetail(item.customer.id) },
                             )
+                        }
+                        if (galleryReveal.visibleCount < state.items.size) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                PagedLoadMoreFooter(hasMore = true, onLoadMore = galleryReveal::loadMore)
+                            }
                         }
                     }
                 }

@@ -100,4 +100,6 @@
     <string name="cd_admin_search">Search logs</string>
     <string name="cd_admin_clear_search">Clear search</string>
     <string name="cd_admin_open_user">Open user performance</string>
+    <string name="admin_fleet_show_all">Show all %1$d users</string>
+    <string name="admin_fleet_show_less">Show less</string>
 </resources>

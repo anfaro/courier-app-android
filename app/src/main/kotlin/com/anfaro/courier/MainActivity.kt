@@ -20,7 +20,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashStartMillis = android.os.SystemClock.uptimeMillis()
+        installSplashScreen().setKeepOnScreenCondition {
+            // Hold the splash briefly so the icon animation actually plays
+            // instead of being dismissed on the first fast frame.
+            android.os.SystemClock.uptimeMillis() - splashStartMillis < 700L
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {

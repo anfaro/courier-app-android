@@ -44,6 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
+import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.StatusBarSegment
 import com.anfaro.courier.core.designsystem.components.StatusLegendRow
@@ -67,6 +69,10 @@ fun CustomerDeliveryHistoryScreen(
     onClearFilter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val historyReveal = rememberPagedReveal(
+        resetKey = listOf(state.preset, state.customStart, state.customEnd),
+        pageSize = 15,
+    )
     val locale = LocalConfiguration.current.locales[0]
     var showRangePicker by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
@@ -224,7 +230,7 @@ fun CustomerDeliveryHistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val grouped = state.entries.groupBy { it.date }
-                for ((date, dayEntries) in grouped) {
+                for ((date, dayEntries) in grouped.entries.take(historyReveal.visibleCount)) {
                     item(key = "date-$date") {
                         Text(
                             text = formatHistoryDateLabel(
@@ -243,6 +249,11 @@ fun CustomerDeliveryHistoryScreen(
                             locale = locale,
                             onClick = { onOpenSession(entry.sessionId) },
                         )
+                    }
+                }
+                if (historyReveal.visibleCount < grouped.size) {
+                    item {
+                        PagedLoadMoreFooter(hasMore = true, onLoadMore = historyReveal::loadMore)
                     }
                 }
             }

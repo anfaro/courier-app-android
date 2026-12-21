@@ -174,9 +174,14 @@ private fun MainScaffold(
     var sessionDetailOpen by remember { mutableStateOf(false) }
     var showAvatarMenu by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
-    val floatingToolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(
-        exitDirection = FloatingToolbarExitDirection.Bottom,
-    )
+    // Recreated per destination so a collapsed bar from the previous
+    // screen never carries over (e.g. arriving on a short, non-scrollable
+    // screen like Earnings with no way to scroll it back expanded).
+    val floatingToolbarScrollBehavior = remember(selectedTab, overlay) {
+        FloatingToolbarDefaults.exitAlwaysScrollBehavior(
+            exitDirection = FloatingToolbarExitDirection.Bottom,
+        )
+    }
 
     fun closeOverlay() {
         overlay = null

@@ -128,6 +128,8 @@ import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
+import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
 import com.anfaro.courier.core.designsystem.components.CourierSpacing
 import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.designsystem.components.SkeletonRows
@@ -451,7 +453,8 @@ private fun SessionsListScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        LazyColumn(
+        val sessionsReveal = rememberPagedReveal(resetKey = listOf(periodFilter, cutoffRange))
+            LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .pullToRefresh(isRefreshing, pullRefreshState, onRefresh = onRefresh),
@@ -531,13 +534,18 @@ private fun SessionsListScreen(
                     }
                 }
             } else {
-                itemsIndexed(sessions, key = { _, session -> session.id }) { index, session ->
+                itemsIndexed(sessions.take(sessionsReveal.visibleCount), key = { _, session -> session.id }) { index, session ->
                     SessionCard(
                         modifier = Modifier.animateItem().staggeredEnter(index),
                         session = session,
                         counts = statusBySession[session.id],
                         onClick = { onOpenSession(session.id) },
                     )
+                }
+                if (sessionsReveal.visibleCount < sessions.size) {
+                    item {
+                        PagedLoadMoreFooter(hasMore = true, onLoadMore = sessionsReveal::loadMore)
+                    }
                 }
             }
         }

@@ -42,8 +42,11 @@ fun SectionHeader(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    // No fillMaxWidth here: callers embedding this header in a Row (with a
+    // trailing value beside it) must control its own width/weight, or the
+    // sibling gets squeezed to zero and wraps vertically.
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

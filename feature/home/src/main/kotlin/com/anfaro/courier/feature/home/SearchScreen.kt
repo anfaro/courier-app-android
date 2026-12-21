@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
+import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
 import com.anfaro.courier.core.designsystem.components.CourierSearchField
 import com.anfaro.courier.core.designsystem.components.SectionHeader
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
@@ -120,6 +122,7 @@ fun SearchScreen(
             )
         }
 
+        val searchReveal = rememberPagedReveal(resetKey = state.query)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
@@ -270,7 +273,7 @@ fun SearchScreen(
                                 title = "${stringResource(R.string.search_customers_label)} (${state.customers.size})",
                             )
                         }
-                        items(state.customers, key = { "customer-" + it.id }) { customer ->
+                        items(state.customers.take(searchReveal.visibleCount), key = { "customer-" + it.id }) { customer ->
                             SearchResultRow(
                                 modifier = Modifier.staggeredEnter(0),
                                 title = customer.name,
@@ -292,7 +295,7 @@ fun SearchScreen(
                                 title = "${stringResource(R.string.search_clusters_label)} (${state.clusters.size})",
                             )
                         }
-                        items(state.clusters, key = { "cluster-" + it.id }) { cluster ->
+                        items(state.clusters.take(searchReveal.visibleCount), key = { "cluster-" + it.id }) { cluster ->
                             SearchResultRow(
                                 modifier = Modifier.staggeredEnter(1),
                                 title = cluster.name,
@@ -314,7 +317,7 @@ fun SearchScreen(
                                 title = "${stringResource(R.string.search_sessions_label)} (${state.sessions.size})",
                             )
                         }
-                        items(state.sessions, key = { "session-" + it.id }) { session ->
+                        items(state.sessions.take(searchReveal.visibleCount), key = { "session-" + it.id }) { session ->
                             SearchResultRow(
                                 modifier = Modifier.staggeredEnter(2),
                                 title = formatSessionDate(session.date, locale),
@@ -336,7 +339,7 @@ fun SearchScreen(
                                 title = "${stringResource(R.string.search_staff_label)} (${state.staff.size})",
                             )
                         }
-                        items(state.staff, key = { "staff-" + it.id }) { user ->
+                        items(state.staff.take(searchReveal.visibleCount), key = { "staff-" + it.id }) { user ->
                             SearchResultRow(
                                 modifier = Modifier.staggeredEnter(3),
                                 title = user.name,
@@ -350,6 +353,11 @@ fun SearchScreen(
                                 },
                                 onClick = { onOpenStaff(user.id) },
                             )
+                        }
+                    }
+                    if (searchReveal.visibleCount < maxOf(state.customers.size, state.clusters.size, state.sessions.size, state.staff.size)) {
+                        item {
+                            PagedLoadMoreFooter(hasMore = true, onLoadMore = searchReveal::loadMore)
                         }
                     }
                 }
