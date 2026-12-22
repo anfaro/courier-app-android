@@ -12,6 +12,7 @@ import com.anfaro.courier.core.data.util.IdGenerator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOf
 import java.time.LocalDate
 import javax.inject.Inject
@@ -30,7 +31,7 @@ class SalaryRepository @Inject constructor(
     private val outboxWriter: OutboxWriter,
 ) {
     private fun userIdFlow(): Flow<String?> = profileDao.observe().let { flow ->
-        kotlinx.coroutines.flow.map(flow) { it?.id }
+        flow.map { it?.id }
     }
 
     fun observePayouts(): Flow<List<SalaryPayoutEntity>> =

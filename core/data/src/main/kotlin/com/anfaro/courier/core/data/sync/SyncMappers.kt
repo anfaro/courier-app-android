@@ -60,8 +60,8 @@ fun customerFromJson(obj: JsonObject): CustomerEntity? {
         notes = obj.stringOrNull("notes"),
         shareToken = obj.stringOrNull("shareToken"),
         shareTokenExpiresAt = parseIsoMillis(obj.stringOrNull("shareTokenExpiresAt")),
-        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
-        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")),
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")) ?: 0L,
+        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")) ?: 0L,
         serverVersion = obj.intOrNull("version") ?: 0,
     )
 }
@@ -110,8 +110,8 @@ fun clusterFromJson(obj: JsonObject): ClusterEntity? {
         id = id,
         name = name,
         notes = obj.stringOrNull("notes"),
-        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
-        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")),
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")) ?: 0L,
+        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")) ?: 0L,
         serverVersion = obj.intOrNull("version") ?: 0,
     )
 }
@@ -155,8 +155,8 @@ fun sessionFromJson(obj: JsonObject): SessionEntity? {
         totalPackages = obj.stringOrNull("totalPackages") ?: "0",
         deliveredPackages = obj.stringOrNull("deliveredPackages") ?: "0",
         finalized = obj.booleanOrNull("finalized") ?: false,
-        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
-        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")),
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")) ?: 0L,
+        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")) ?: 0L,
         serverVersion = obj.intOrNull("version") ?: 0,
     )
 }
@@ -169,7 +169,7 @@ fun incomingFromJson(obj: JsonObject): IncomingEntity? {
         sessionId = sessionId,
         time = parseIsoMillis(obj.stringOrNull("time")) ?: 0L,
         packages = obj.stringOrNull("packages") ?: "0",
-        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")) ?: 0L,
         serverVersion = obj.intOrNull("version") ?: 0,
     )
 }
@@ -186,7 +186,7 @@ fun sessionDeliveryFromJson(obj: JsonObject): SessionDeliveryEntity? {
         customerId = customerId,
         packages = obj.stringOrNull("packages") ?: "1",
         status = obj.stringOrNull("status") ?: "pending",
-        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")) ?: 0L,
         serverVersion = obj.intOrNull("version") ?: 0,
     )
 }
@@ -208,8 +208,8 @@ fun salaryPayoutFromJson(obj: JsonObject): SalaryPayoutEntity? {
         method = obj.stringOrNull("method"),
         note = obj.stringOrNull("note"),
         serverVersion = obj.intOrNull("version") ?: 0,
-        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
-        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")),
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")) ?: 0L,
+        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")) ?: 0L,
     )
 }
 
@@ -226,8 +226,8 @@ fun salaryAdjustmentFromJson(obj: JsonObject): SalaryAdjustmentEntity? {
         note = obj.stringOrNull("note"),
         createdBy = obj.stringOrNull("createdBy"),
         serverVersion = obj.intOrNull("version") ?: 0,
-        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
-        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")),
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")) ?: 0L,
+        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")) ?: 0L,
     )
 }
 
@@ -242,8 +242,8 @@ fun expenseFromJson(obj: JsonObject): ExpenseEntity? {
         amount = obj.intOrNull("amount") ?: 0,
         note = obj.stringOrNull("note"),
         serverVersion = obj.intOrNull("version") ?: 0,
-        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
-        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")),
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")) ?: 0L,
+        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")) ?: 0L,
     )
 }
 
@@ -260,7 +260,7 @@ fun savedRouteFromJson(obj: JsonObject): SavedRouteEntity? {
         startLng = obj.stringOrNull("startLng"),
         endLat = obj.stringOrNull("endLat"),
         endLng = obj.stringOrNull("endLng"),
-        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")) ?: 0L,
         serverVersion = obj.intOrNull("version") ?: 0,
     )
 }
