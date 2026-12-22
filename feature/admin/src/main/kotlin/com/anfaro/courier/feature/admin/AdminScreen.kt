@@ -8,6 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -1044,7 +1048,8 @@ private fun LogDetailSheet(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                if (!entry.errorMessage.isNullOrBlank()) {
+                val errorMessage = entry.errorMessage
+                if (!errorMessage.isNullOrBlank()) {
                     Text(
                         text = stringResource(R.string.admin_logs_error_message),
                         style = MaterialTheme.typography.labelMedium,
@@ -1053,21 +1058,23 @@ private fun LogDetailSheet(
                     )
                     SelectionContainer {
                         Text(
-                            text = entry.errorMessage,
+                            text = errorMessage,
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                         )
                     }
                 }
-                if (!entry.details.isNullOrBlank() && entry.details != entry.errorMessage) {
+                val detailsText = entry.details
+                if (!detailsText.isNullOrBlank() && detailsText != errorMessage) {
                     SelectionContainer {
                         Text(
-                            text = entry.details,
+                            text = detailsText,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                 }
-                if (!entry.stackTrace.isNullOrBlank()) {
+                val stackTraceText = entry.stackTrace
+                if (!stackTraceText.isNullOrBlank()) {
                     Text(
                         text = stringResource(R.string.admin_logs_stack_trace),
                         style = MaterialTheme.typography.labelMedium,
@@ -1076,7 +1083,7 @@ private fun LogDetailSheet(
                     )
                     SelectionContainer {
                         Text(
-                            text = entry.stackTrace,
+                            text = stackTraceText,
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1145,9 +1152,10 @@ private fun LogEntryRow(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            if (!entry.errorMessage.isNullOrBlank()) {
+            val rowErrorMessage = entry.errorMessage
+            if (!rowErrorMessage.isNullOrBlank()) {
                 Text(
-                    text = entry.errorMessage,
+                    text = rowErrorMessage,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     maxLines = 3,
