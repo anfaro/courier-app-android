@@ -5,6 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -94,6 +98,7 @@ fun SettingsRoute(
         onCheckForUpdates = updateViewModel::checkManually,
         onDownloadUpdate = updateViewModel::downloadAndInstall,
         onDismissUpdate = { tag -> updateViewModel.dismiss(tag) },
+        onRemoveCachedUpdate = updateViewModel::removeCachedUpdate,
     )
 
     val notifySettings = rememberCourierNotifier()
@@ -120,6 +125,7 @@ fun SettingsScreen(
     onCheckForUpdates: () -> Unit = {},
     onDownloadUpdate: () -> Unit = {},
     onDismissUpdate: (String) -> Unit = {},
+    onRemoveCachedUpdate: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var confirmFullResync by remember { mutableStateOf(false) }
@@ -303,6 +309,7 @@ fun SettingsScreen(
                 onCheck = onCheckForUpdates,
                 onDownload = onDownloadUpdate,
                 onDismiss = onDismissUpdate,
+                onRemoveCached = onRemoveCachedUpdate,
             )
         }
 
@@ -382,6 +389,9 @@ fun SettingsScreen(
                             Text(stringResource(R.string.settings_full_resync))
                         }
                     }
+
+                    HorizontalDivider()
+                    PendingBreakdown(state = state)
                 }
             }
         }
@@ -520,11 +530,106 @@ private fun IssueCard(issue: OutboxMutationEntity) {
 }
 
 @Composable
+private fun PendingBreakdown(state: SettingsUiState) {
+    // Merge raw types into friendly categories.
+    val merged = remember(state.pendingByType) {
+        val byLabel = linkedMapOf<String, Int>()
+        // Labels resolved below in composition; group by category key here.
+        state.pendingByType.forEach { row ->
+            val key = pendingCategoryKey(row.type)
+            byLabel[key] = (byLabel[key] ?: 0) + row.count
+        }
+        byLabel.entries.sortedByDescending { it.value }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.settings_pending_list, state.pendingCount),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        if (merged.isEmpty()) {
+            Text(
+                text = stringResource(R.string.settings_pending_none),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            val maxCount = merged.first().value.coerceAtLeast(1)
+            merged.forEach { (category, count) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = pendingCategoryLabel(category),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(96.dp)
+                            .height(8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(count.toFloat() / maxCount.toFloat())
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
+                    }
+                    Text(
+                        text = count.toString(),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.widthIn(min = 24.dp),
+                        textAlign = TextAlign.End,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun pendingCategoryKey(type: String): String = when {
+    type.startsWith("photo.") -> "photo"
+    type.startsWith("customer_visit") -> "visit"
+    type.startsWith("session_delivery") || type.startsWith("incoming") -> "delivery"
+    type.startsWith("customer") -> "customer"
+    type.startsWith("session") -> "session"
+    type.startsWith("cluster") -> "cluster"
+    type.startsWith("saved_route") -> "saved_route"
+    type.startsWith("profile") || type.startsWith("settings") -> "settings"
+    else -> type
+}
+
+@Composable
+private fun pendingCategoryLabel(category: String): String = stringResource(
+    when (category) {
+        "photo" -> R.string.settings_pending_photo
+        "visit" -> R.string.settings_pending_visit
+        "delivery" -> R.string.settings_pending_delivery
+        "customer" -> R.string.settings_pending_customer
+        "session" -> R.string.settings_pending_session
+        "cluster" -> R.string.settings_pending_cluster
+        "saved_route" -> R.string.settings_pending_saved_route
+        "settings" -> R.string.settings_pending_settings
+        else -> category
+    },
+)
+
+@Composable
 private fun UpdatesCard(
     state: UpdateUiState,
     onCheck: () -> Unit,
     onDownload: () -> Unit,
     onDismiss: (String) -> Unit,
+    onRemoveCached: () -> Unit = {},
 ) {
     CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -610,6 +715,25 @@ private fun UpdatesCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
+                }
+                if (state.cachedBytes > 0L) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.settings_updates_cached,
+                                "%.1f MB".format(state.cachedBytes / 1_000_000.0),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(onClick = onRemoveCached) {
+                            Text(stringResource(R.string.settings_updates_remove))
+                        }
+                    }
                 }
                 OutlinedButton(
                     onClick = onCheck,

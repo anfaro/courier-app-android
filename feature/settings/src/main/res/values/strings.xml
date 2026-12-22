@@ -71,4 +71,16 @@
     <string name="settings_updates_downloading">Downloading…</string>
     <string name="settings_updates_failed">Update failed: %1$s</string>
     <string name="settings_updates_debug">Debug builds update via CI artifacts, not GitHub Releases.</string>
+    <string name="settings_pending_list">Pending list (%1$d)</string>
+    <string name="settings_pending_none">Nothing pending</string>
+    <string name="settings_pending_delivery">Delivery</string>
+    <string name="settings_pending_customer">Customer update</string>
+    <string name="settings_pending_photo">Photo upload</string>
+    <string name="settings_pending_session">Session</string>
+    <string name="settings_pending_cluster">Cluster</string>
+    <string name="settings_pending_visit">Visit</string>
+    <string name="settings_pending_saved_route">Saved route</string>
+    <string name="settings_pending_settings">Settings</string>
+    <string name="settings_updates_cached">Downloaded update · %1$s</string>
+    <string name="settings_updates_remove">Remove</string>
 </resources>

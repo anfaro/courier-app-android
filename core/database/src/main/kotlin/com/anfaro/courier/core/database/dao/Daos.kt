@@ -347,6 +347,12 @@ interface SavedRouteDao {
     suspend fun clear()
 }
 
+/** Row for the pending-by-type aggregate query (Settings sync card). */
+data class PendingTypeCount(
+    val type: String,
+    val count: Int,
+)
+
 @Dao
 interface OutboxDao {
     @Query("SELECT * FROM outbox_mutations WHERE status = 'PENDING' ORDER BY createdAt ASC, rowid ASC")
@@ -357,6 +363,9 @@ interface OutboxDao {
 
     @Query("SELECT COUNT(*) FROM outbox_mutations WHERE status = 'PENDING'")
     fun observePendingCount(): Flow<Int>
+
+    @Query("SELECT type AS type, COUNT(*) AS count FROM outbox_mutations WHERE status = 'PENDING' GROUP BY type")
+    fun observePendingCountsByType(): Flow<List<PendingTypeCount>>
 
     @Query("SELECT * FROM outbox_mutations WHERE status != 'PENDING' ORDER BY updatedAt DESC")
     fun observeIssues(): Flow<List<OutboxMutationEntity>>

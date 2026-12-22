@@ -21,6 +21,7 @@ data class UpdateUiState(
     val isDownloading: Boolean = false,
     val downloadProgress: Float? = null,
     val error: String? = null,
+    val cachedBytes: Long = 0L,
 )
 
 @HiltViewModel
@@ -32,8 +33,23 @@ class UpdateViewModel @Inject constructor(
         UpdateUiState(
             currentVersion = updateRepository.currentVersion,
             isDebugBuild = updateRepository.isDebugBuild,
+            cachedBytes = updateRepository.cachedSizeBytes(),
         ),
     )
+
+    init {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            updateRepository.pruneInstalledUpdates()
+            _uiState.update { it.copy(cachedBytes = updateRepository.cachedSizeBytes()) }
+        }
+    }
+
+    fun removeCachedUpdate() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            updateRepository.deleteCachedUpdates()
+            _uiState.update { it.copy(cachedBytes = 0L) }
+        }
+    }
     val uiState: StateFlow<UpdateUiState> = _uiState.asStateFlow()
 
     /** Startup check: throttled to once per day and suppressed for dismissed versions. */
@@ -85,7 +101,13 @@ class UpdateViewModel @Inject constructor(
             updateRepository.download(update) { progress ->
                 _uiState.update { it.copy(downloadProgress = progress) }
             }.onSuccess { file ->
-                _uiState.update { it.copy(isDownloading = false, downloadProgress = null) }
+                _uiState.update {
+                    it.copy(
+                        isDownloading = false,
+                        downloadProgress = null,
+                        cachedBytes = updateRepository.cachedSizeBytes(),
+                    )
+                }
                 updateRepository.install(file)
             }.onFailure { error ->
                 _uiState.update {

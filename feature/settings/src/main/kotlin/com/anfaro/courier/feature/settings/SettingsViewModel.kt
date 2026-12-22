@@ -29,6 +29,7 @@ private data class ProfileFormState(
 
 private data class SyncInfo(
     val pendingCount: Int = 0,
+    val pendingByType: List<com.anfaro.courier.core.database.dao.PendingTypeCount> = emptyList(),
     val issueCount: Int = 0,
     val issues: List<OutboxMutationEntity> = emptyList(),
 )
@@ -93,7 +94,8 @@ class SettingsViewModel @Inject constructor(
         syncInfo,
         syncMeta,
         _message,
-    ) { (profile, form), info, meta, message ->
+        syncRepository.pendingByType,
+    ) { (profile, form), info, meta, message, pendingByType ->
         val effectiveForm = form ?: profile?.let { formFromProfile(it) }
         SettingsUiState(
             profile = profile,
@@ -106,6 +108,7 @@ class SettingsViewModel @Inject constructor(
             isSaving = form?.isSaving ?: false,
             formError = form?.error,
             pendingCount = info.pendingCount,
+            pendingByType = pendingByType,
             issueCount = info.issueCount,
             issues = info.issues,
             cursor = meta.cursor,

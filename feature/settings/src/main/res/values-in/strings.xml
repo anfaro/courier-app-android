@@ -71,4 +71,16 @@
     <string name="settings_updates_downloading">Mengunduh…</string>
     <string name="settings_updates_failed">Pembaruan gagal: %1$s</string>
     <string name="settings_updates_debug">Build debug diperbarui lewat artefak CI, bukan GitHub Releases.</string>
+    <string name="settings_pending_list">Daftar tertunda (%1$d)</string>
+    <string name="settings_pending_none">Tidak ada yang tertunda</string>
+    <string name="settings_pending_delivery">Pengiriman</string>
+    <string name="settings_pending_customer">Pembaruan pelanggan</string>
+    <string name="settings_pending_photo">Unggah foto</string>
+    <string name="settings_pending_session">Sesi</string>
+    <string name="settings_pending_cluster">Klaster</string>
+    <string name="settings_pending_visit">Kunjungan</string>
+    <string name="settings_pending_saved_route">Rute tersimpan</string>
+    <string name="settings_pending_settings">Pengaturan</string>
+    <string name="settings_updates_cached">Pembaruan terunduh · %1$s</string>
+    <string name="settings_updates_remove">Hapus</string>
 </resources>

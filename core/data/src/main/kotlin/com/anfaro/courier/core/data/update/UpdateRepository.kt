@@ -165,12 +165,62 @@ class UpdateRepository @Inject constructor(
         prefs.edit().putString(KEY_DISMISSED_TAG, tag).apply()
     }
 
+    private fun updatesDir(): File = File(context.cacheDir, "updates")
+
+    fun cachedUpdateFile(update: AvailableUpdate): File = File(updatesDir(), update.apkAssetName)
+
+    /** Total bytes of downloaded update APKs currently cached. */
+    fun cachedSizeBytes(): Long =
+        updatesDir().listFiles()?.filter { it.name.endsWith(".apk") }?.sumOf { it.length() } ?: 0L
+
+    /** Deletes every cached update APK; returns how many files were removed. */
+    fun deleteCachedUpdates(): Int {
+        var removed = 0
+        updatesDir().listFiles()?.forEach { file ->
+            if (file.name.endsWith(".apk") && file.delete()) removed++
+        }
+        return removed
+    }
+
+    /**
+     * Deletes cached APKs whose version is no longer newer than the
+     * installed one (i.e. the update was installed since downloading).
+     * Asset names look like courier-<version>-release.apk.
+     */
+    fun pruneInstalledUpdates() {
+        val current = currentVersion
+        if (current.isBlank()) return
+        updatesDir().listFiles()?.forEach { file ->
+            val version = file.name
+                .removePrefix("courier-")
+                .removeSuffix("-release.apk")
+            if (version != file.name && compareVersions(current, version) >= 0) {
+                file.delete()
+            }
+        }
+    }
+
     suspend fun download(
         update: AvailableUpdate,
         onProgress: (Float?) -> Unit,
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val dest = File(File(context.cacheDir, "updates"), update.apkAssetName)
+            val dest = cachedUpdateFile(update)
+            if (dest.exists() && dest.length() > 0L) {
+                // Reuse a previously verified download (e.g. after the user
+                // returns from the unknown-sources permission screen).
+                val expected = update.sha256
+                val valid = if (expected != null) {
+                    sha256Hex(dest).equals(expected, ignoreCase = true)
+                } else {
+                    update.apkSizeBytes <= 0L || dest.length() == update.apkSizeBytes
+                }
+                if (valid) {
+                    onProgress(1f)
+                    return@runCatching dest
+                }
+                dest.delete()
+            }
             updateApi.downloadToFile(update.apkUrl, dest, onProgress)
             val expected = update.sha256
             if (expected != null) {
@@ -179,6 +229,10 @@ class UpdateRepository @Inject constructor(
                     dest.delete()
                     throw IllegalStateException("Downloaded APK checksum mismatch")
                 }
+            }
+            // Prune superseded cached APKs from older versions.
+            updatesDir().listFiles()?.forEach { file ->
+                if (file.name.endsWith(".apk") && file.name != dest.name) file.delete()
             }
             dest
         }
