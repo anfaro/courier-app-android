@@ -66,7 +66,7 @@
     <string name="settings_updates_check">Check for updates</string>
     <string name="settings_updates_checking">Checking…</string>
     <string name="settings_updates_available">Version %1$s is available</string>
-    <string name="settings_updates_up_to_date">You're on the latest version</string>
+    <string name="settings_updates_up_to_date">You\'re on the latest version</string>
     <string name="settings_updates_download">Download &amp; install</string>
     <string name="settings_updates_downloading">Downloading…</string>
     <string name="settings_updates_failed">Update failed: %1$s</string>
