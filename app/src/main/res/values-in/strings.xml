@@ -22,4 +22,6 @@
     <string name="placeholder_sessions_title">Sesi pengiriman</string>
     <string name="placeholder_sessions_body">Sesi harian, paket masuk, dan pelacakan pengiriman akan segera hadir.</string>
     <string name="update_available_snackbar">Pembaruan %1$s tersedia — buka Pengaturan untuk memasang</string>
+    <string name="mode_delivery">Pengiriman</string>
+    <string name="mode_earnings">Penghasilan</string>
 </resources>

@@ -63,6 +63,7 @@ class SyncEngine @Inject constructor(
     private val visitDao: VisitDao,
     private val sessionDao: SessionDao,
     private val savedRouteDao: SavedRouteDao,
+    private val salaryDao: com.anfaro.courier.core.database.dao.SalaryDao,
     private val outboxDao: OutboxDao,
     private val syncStateDao: SyncStateDao,
     private val housePhotoRepository: HousePhotoRepository,
@@ -519,6 +520,9 @@ class SyncEngine @Inject constructor(
             "incoming" -> incomingFromJson(data)?.let { sessionDao.upsertIncoming(it) }
             "session_delivery" -> sessionDeliveryFromJson(data)?.let { sessionDao.upsertDelivery(it) }
             "saved_route" -> savedRouteFromJson(data)?.let { savedRouteDao.upsert(it) }
+            "salary_payout" -> salaryPayoutFromJson(data)?.let { salaryDao.upsertPayout(it) }
+            "salary_adjustment" -> salaryAdjustmentFromJson(data)?.let { salaryDao.upsertAdjustment(it) }
+            "expense" -> expenseFromJson(data)?.let { salaryDao.upsertExpense(it) }
             "profile" -> profileFromJson(data)?.let { profile ->
                 profileDao.upsert(profile)
                 sessionStore.updateUserProfile(
@@ -603,6 +607,9 @@ class SyncEngine @Inject constructor(
             "incoming" -> sessionDao.deleteIncomingById(id)
             "session_delivery" -> sessionDao.deleteDeliveryById(id)
             "saved_route" -> savedRouteDao.deleteById(id)
+            "salary_payout" -> salaryDao.deletePayout(id)
+            "salary_adjustment" -> salaryDao.deleteAdjustment(id)
+            "expense" -> salaryDao.deleteExpense(id)
         }
     }
 
@@ -637,6 +644,9 @@ class SyncEngine @Inject constructor(
             "saved_route" -> savedRouteDao.getById(entityId)?.let {
                 savedRouteDao.upsert(it.copy(serverVersion = version))
             }
+            "salary_payout" -> salaryDao.getPayoutById(entityId)?.let {
+                salaryDao.upsertPayout(it.copy(serverVersion = version))
+            }
             "profile" -> profileDao.get()?.let {
                 profileDao.upsert(it.copy(serverVersion = version))
             }
@@ -653,6 +663,9 @@ class SyncEngine @Inject constructor(
         clusterDao.clear()
         customerDao.clear()
         profileDao.clear()
+        salaryDao.clearPayouts()
+        salaryDao.clearAdjustments()
+        salaryDao.clearExpenses()
     }
 
     private fun OutboxMutationEntity.toPushDto(): PushMutationDto {

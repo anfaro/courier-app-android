@@ -8,6 +8,9 @@ import com.anfaro.courier.core.database.entity.IncomingEntity
 import com.anfaro.courier.core.database.entity.ProfileEntity
 import com.anfaro.courier.core.database.entity.SavedRouteEntity
 import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
+import com.anfaro.courier.core.database.entity.SalaryPayoutEntity
+import com.anfaro.courier.core.database.entity.ExpenseEntity
+import com.anfaro.courier.core.database.entity.SalaryAdjustmentEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -185,6 +188,62 @@ fun sessionDeliveryFromJson(obj: JsonObject): SessionDeliveryEntity? {
         status = obj.stringOrNull("status") ?: "pending",
         createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
         serverVersion = obj.intOrNull("version") ?: 0,
+    )
+}
+
+fun salaryPayoutFromJson(obj: JsonObject): SalaryPayoutEntity? {
+    val id = obj.stringOrNull("id") ?: return null
+    val userId = obj.stringOrNull("userId") ?: return null
+    return SalaryPayoutEntity(
+        id = id,
+        userId = userId,
+        periodStart = obj.stringOrNull("periodStart") ?: return null,
+        periodEnd = obj.stringOrNull("periodEnd") ?: "",
+        expectedPayDate = obj.stringOrNull("expectedPayDate"),
+        status = obj.stringOrNull("status") ?: "expected",
+        expectedSnapshot = obj.intOrNull("expectedSnapshot"),
+        transferredAmount = obj.intOrNull("transferredAmount"),
+        bonusReceived = obj.intOrNull("bonusReceived"),
+        receivedDate = obj.stringOrNull("receivedDate"),
+        method = obj.stringOrNull("method"),
+        note = obj.stringOrNull("note"),
+        serverVersion = obj.intOrNull("version") ?: 0,
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
+        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")),
+    )
+}
+
+fun salaryAdjustmentFromJson(obj: JsonObject): SalaryAdjustmentEntity? {
+    val id = obj.stringOrNull("id") ?: return null
+    val userId = obj.stringOrNull("userId") ?: return null
+    return SalaryAdjustmentEntity(
+        id = id,
+        userId = userId,
+        periodStart = obj.stringOrNull("periodStart") ?: return null,
+        type = obj.stringOrNull("type") ?: "bonus",
+        amount = obj.intOrNull("amount") ?: 0,
+        label = obj.stringOrNull("label") ?: "",
+        note = obj.stringOrNull("note"),
+        createdBy = obj.stringOrNull("createdBy"),
+        serverVersion = obj.intOrNull("version") ?: 0,
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
+        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")),
+    )
+}
+
+fun expenseFromJson(obj: JsonObject): ExpenseEntity? {
+    val id = obj.stringOrNull("id") ?: return null
+    val userId = obj.stringOrNull("userId") ?: return null
+    return ExpenseEntity(
+        id = id,
+        userId = userId,
+        date = obj.stringOrNull("date") ?: return null,
+        category = obj.stringOrNull("category") ?: "",
+        amount = obj.intOrNull("amount") ?: 0,
+        note = obj.stringOrNull("note"),
+        serverVersion = obj.intOrNull("version") ?: 0,
+        createdAt = parseIsoMillis(obj.stringOrNull("createdAt")),
+        updatedAt = parseIsoMillis(obj.stringOrNull("updatedAt")),
     )
 }
 

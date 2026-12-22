@@ -42,4 +42,7 @@ object DatabaseModule {
 
     @Provides
     fun provideSyncStateDao(db: CourierDatabase) = db.syncStateDao()
+
+    @Provides
+    fun provideSalaryDao(db: CourierDatabase) = db.salaryDao()
 }

@@ -170,6 +170,43 @@ object MutationPayloads {
         putNullable("endLng", entity.endLng)
     }
 
+    fun salaryPayout(entity: com.anfaro.courier.core.database.entity.SalaryPayoutEntity): JsonObject =
+        buildJsonObject {
+            put("id", entity.id)
+            put("userId", entity.userId)
+            put("periodStart", entity.periodStart)
+            put("periodEnd", entity.periodEnd)
+            putNullable("expectedPayDate", entity.expectedPayDate)
+            put("status", entity.status)
+            if (entity.expectedSnapshot != null) put("expectedSnapshot", entity.expectedSnapshot)
+            if (entity.transferredAmount != null) put("transferredAmount", entity.transferredAmount)
+            if (entity.bonusReceived != null) put("bonusReceived", entity.bonusReceived)
+            putNullable("receivedDate", entity.receivedDate)
+            putNullable("method", entity.method)
+            putNullable("note", entity.note)
+        }
+
+    fun salaryAdjustment(entity: com.anfaro.courier.core.database.entity.SalaryAdjustmentEntity): JsonObject =
+        buildJsonObject {
+            put("id", entity.id)
+            put("userId", entity.userId)
+            put("periodStart", entity.periodStart)
+            put("type", entity.type)
+            put("amount", entity.amount)
+            put("label", entity.label)
+            putNullable("note", entity.note)
+        }
+
+    fun expense(entity: com.anfaro.courier.core.database.entity.ExpenseEntity): JsonObject =
+        buildJsonObject {
+            put("id", entity.id)
+            put("userId", entity.userId)
+            put("date", entity.date)
+            put("category", entity.category)
+            put("amount", entity.amount)
+            putNullable("note", entity.note)
+        }
+
     fun deleteById(id: String): JsonObject = buildJsonObject {
         put("id", id)
     }

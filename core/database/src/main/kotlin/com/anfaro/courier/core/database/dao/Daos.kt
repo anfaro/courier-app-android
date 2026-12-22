@@ -431,3 +431,48 @@ interface SyncStateDao {
     @Query("DELETE FROM sync_state")
     suspend fun clear()
 }
+
+@Dao
+interface SalaryDao {
+    @Query("SELECT * FROM salary_payouts WHERE userId = :userId ORDER BY periodStart DESC")
+    fun observePayouts(userId: String): Flow<List<com.anfaro.courier.core.database.entity.SalaryPayoutEntity>>
+
+    @Query("SELECT * FROM salary_payouts WHERE userId = :userId AND periodStart = :periodStart LIMIT 1")
+    suspend fun getPayoutByPeriod(userId: String, periodStart: String): com.anfaro.courier.core.database.entity.SalaryPayoutEntity?
+
+    @Query("SELECT * FROM salary_payouts WHERE id = :id LIMIT 1")
+    suspend fun getPayoutById(id: String): com.anfaro.courier.core.database.entity.SalaryPayoutEntity?
+
+    @Upsert
+    suspend fun upsertPayout(payout: com.anfaro.courier.core.database.entity.SalaryPayoutEntity)
+
+    @Query("DELETE FROM salary_payouts WHERE id = :id")
+    suspend fun deletePayout(id: String)
+
+    @Query("SELECT * FROM salary_adjustments WHERE userId = :userId ORDER BY periodStart DESC, createdAt DESC")
+    fun observeAdjustments(userId: String): Flow<List<com.anfaro.courier.core.database.entity.SalaryAdjustmentEntity>>
+
+    @Upsert
+    suspend fun upsertAdjustment(adjustment: com.anfaro.courier.core.database.entity.SalaryAdjustmentEntity)
+
+    @Query("DELETE FROM salary_adjustments WHERE id = :id")
+    suspend fun deleteAdjustment(id: String)
+
+    @Query("SELECT * FROM expenses WHERE userId = :userId ORDER BY date DESC, createdAt DESC")
+    fun observeExpenses(userId: String): Flow<List<com.anfaro.courier.core.database.entity.ExpenseEntity>>
+
+    @Upsert
+    suspend fun upsertExpense(expense: com.anfaro.courier.core.database.entity.ExpenseEntity)
+
+    @Query("DELETE FROM expenses WHERE id = :id")
+    suspend fun deleteExpense(id: String)
+
+    @Query("DELETE FROM salary_payouts")
+    suspend fun clearPayouts()
+
+    @Query("DELETE FROM salary_adjustments")
+    suspend fun clearAdjustments()
+
+    @Query("DELETE FROM expenses")
+    suspend fun clearExpenses()
+}

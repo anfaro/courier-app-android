@@ -53,6 +53,8 @@ import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -95,6 +97,8 @@ import com.anfaro.courier.core.designsystem.components.CourierBottomNavItem
 import com.anfaro.courier.core.data.util.LocationPickStore
 import com.anfaro.courier.core.designsystem.components.CourierLogo
 import com.anfaro.courier.core.designsystem.theme.CourierBackground
+import com.anfaro.courier.core.designsystem.theme.LocalCourierThemeState
+import com.anfaro.courier.core.designsystem.theme.AppMode
 import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.feature.admin.AdminRoute
@@ -103,6 +107,10 @@ import com.anfaro.courier.feature.clusters.ClustersRoute
 import com.anfaro.courier.feature.customers.CustomersRoute
 import com.anfaro.courier.feature.gallery.GalleryRoute
 import com.anfaro.courier.feature.home.EarningsRoute
+import com.anfaro.courier.feature.home.salary.SalaryViewModel
+import com.anfaro.courier.feature.home.salary.SalaryOverviewRoute
+import com.anfaro.courier.feature.home.salary.SalaryHistoryRoute
+import com.anfaro.courier.feature.home.salary.SalaryBreakdownRoute
 import com.anfaro.courier.feature.home.HomeRoute
 import com.anfaro.courier.feature.home.SearchRoute
 import com.anfaro.courier.feature.map.MapRoute
@@ -118,6 +126,15 @@ private enum class MainTab(
     Deliveries(R.string.nav_sessions, Icons.Outlined.Route),
     Customers(R.string.nav_customers, Icons.Outlined.Groups),
     Earnings(com.anfaro.courier.feature.home.R.string.earnings_title, Icons.Outlined.AttachMoney),
+}
+
+private enum class EarningsTab(
+    val labelRes: Int,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+) {
+    Overview(com.anfaro.courier.feature.home.R.string.salary_overview_title, Icons.Outlined.Wallet),
+    Breakdown(com.anfaro.courier.feature.home.R.string.salary_breakdown_title, Icons.Outlined.ListAlt),
+    History(com.anfaro.courier.feature.home.R.string.salary_history_title, Icons.Outlined.History),
 }
 
 private enum class ShellOverlay {
@@ -165,6 +182,10 @@ private fun MainScaffold(
     pendingCount: Int = 0,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.Today) }
+    var selectedEarningsTab by rememberSaveable { mutableStateOf(EarningsTab.Overview) }
+    val themeState = LocalCourierThemeState.current
+    val appMode = themeState.appMode
+    val salaryViewModel: SalaryViewModel = hiltViewModel()
     var customersSegment by rememberSaveable { mutableStateOf(0) }
     var overlay by rememberSaveable { mutableStateOf<ShellOverlay?>(null) }
     var pendingMapCustomerIds by remember { mutableStateOf<List<String>?>(null) }
@@ -198,7 +219,7 @@ private fun MainScaffold(
     // A collapsed bar must never carry over to a new destination: arriving
     // on a short, non-scrollable screen (e.g. Earnings via the Today card)
     // would leave it hidden with no scroll gesture to bring it back.
-    LaunchedEffect(selectedTab, overlay, sessionDetailOpen) {
+    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, appMode, selectedEarningsTab) {
         if (!sessionDetailOpen) {
             runCatching { floatingToolbarScrollBehavior.state.offset = 0f }
         }
@@ -276,6 +297,8 @@ private fun MainScaffold(
             topBar = {
                 if (!(sessionDetailOpen && overlay == null)) {
                 GlassHeader(
+                    appMode = appMode,
+                    onAppModeChange = { themeState.updateAppMode(it) },
                     overlay = overlay,
                     userName = userName,
                     onBack = { closeOverlay() },
@@ -289,15 +312,30 @@ private fun MainScaffold(
           Row(modifier = Modifier.padding(innerPadding)) {
             if (useRail && overlay == null) {
                 com.anfaro.courier.core.designsystem.components.CourierNavigationRail(
-                    items = MainTab.entries.map { tab ->
-                        CourierBottomNavItem(
-                            label = stringResource(tab.labelRes),
-                            icon = tab.icon,
-                            badgeCount = if (tab == MainTab.Today) pendingCount else 0,
-                        )
+                    items = if (appMode == AppMode.EARNINGS) {
+                        EarningsTab.entries.map { tab ->
+                            CourierBottomNavItem(
+                                label = stringResource(tab.labelRes),
+                                icon = tab.icon,
+                            )
+                        }
+                    } else {
+                        MainTab.entries.map { tab ->
+                            CourierBottomNavItem(
+                                label = stringResource(tab.labelRes),
+                                icon = tab.icon,
+                                badgeCount = if (tab == MainTab.Today) pendingCount else 0,
+                            )
+                        }
                     },
-                    selectedIndex = selectedTab.ordinal,
-                    onSelect = { index -> selectedTab = MainTab.entries[index] },
+                    selectedIndex = if (appMode == AppMode.EARNINGS) selectedEarningsTab.ordinal else selectedTab.ordinal,
+                    onSelect = { index ->
+                        if (appMode == AppMode.EARNINGS) {
+                            selectedEarningsTab = EarningsTab.entries[index]
+                        } else {
+                            selectedTab = MainTab.entries[index]
+                        }
+                    },
                     header = {
                         CourierLogo(size = 40.dp)
                     },
@@ -311,7 +349,7 @@ private fun MainScaffold(
                 contentAlignment = Alignment.TopCenter,
             ) {
               Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxSize()) {
-            val destination: Any = overlay ?: selectedTab
+            val destination: Any = overlay ?: if (appMode == AppMode.EARNINGS) selectedEarningsTab else selectedTab
             AnimatedContent(
                 targetState = destination,
                 modifier = Modifier
@@ -486,6 +524,25 @@ private fun MainScaffold(
                             openSessionId = pendingOpenSessionId,
                             onOpenSessionConsumed = { pendingOpenSessionId = null },
                         )
+                        EarningsTab.Overview -> SalaryOverviewRoute(
+                            viewModel = salaryViewModel,
+                            onOpenBreakdown = { selectedEarningsTab = EarningsTab.Breakdown },
+                        )
+                        EarningsTab.Breakdown -> SalaryBreakdownRoute(
+                            viewModel = salaryViewModel,
+                            onOpenSession = { sessionId ->
+                                themeState.updateAppMode(AppMode.DELIVERY)
+                                pendingOpenSessionId = sessionId
+                                selectedTab = MainTab.Deliveries
+                            },
+                        )
+                        EarningsTab.History -> SalaryHistoryRoute(
+                            viewModel = salaryViewModel,
+                            onSelectPeriod = { period ->
+                                salaryViewModel.selectPeriod(period)
+                                selectedEarningsTab = EarningsTab.Breakdown
+                            },
+                        )
                         MainTab.Earnings -> EarningsRoute(modifier = Modifier.fillMaxSize())
                         else -> HomeRoute()
                     }
@@ -505,15 +562,30 @@ private fun MainScaffold(
                 contentAlignment = Alignment.Center,
             ) {
                 CourierBottomNav(
-                    items = MainTab.entries.map { tab ->
-                        CourierBottomNavItem(
-                            label = stringResource(tab.labelRes),
-                            icon = tab.icon,
-                            badgeCount = if (tab == MainTab.Today) pendingCount else 0,
-                        )
+                    items = if (appMode == AppMode.EARNINGS) {
+                        EarningsTab.entries.map { tab ->
+                            CourierBottomNavItem(
+                                label = stringResource(tab.labelRes),
+                                icon = tab.icon,
+                            )
+                        }
+                    } else {
+                        MainTab.entries.map { tab ->
+                            CourierBottomNavItem(
+                                label = stringResource(tab.labelRes),
+                                icon = tab.icon,
+                                badgeCount = if (tab == MainTab.Today) pendingCount else 0,
+                            )
+                        }
                     },
-                    selectedIndex = selectedTab.ordinal,
-                    onSelect = { index -> selectedTab = MainTab.entries[index] },
+                    selectedIndex = if (appMode == AppMode.EARNINGS) selectedEarningsTab.ordinal else selectedTab.ordinal,
+                    onSelect = { index ->
+                        if (appMode == AppMode.EARNINGS) {
+                            selectedEarningsTab = EarningsTab.entries[index]
+                        } else {
+                            selectedTab = MainTab.entries[index]
+                        }
+                    },
                     scrollBehavior = floatingToolbarScrollBehavior,
                     modifier = Modifier
                         .widthIn(max = 480.dp)
@@ -610,6 +682,8 @@ private fun CustomersSegmentControl(
 
 @Composable
 private fun GlassHeader(
+    appMode: AppMode = AppMode.DELIVERY,
+    onAppModeChange: (AppMode) -> Unit = {},
     overlay: ShellOverlay?,
     userName: String,
     onBack: () -> Unit,
@@ -667,43 +741,78 @@ private fun GlassHeader(
                             color = tokens.textPrimary,
                         )
                     }
-                    Box(
-                        modifier = Modifier.weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    // Mode selector (Delivery / Earnings)
+                    var modeMenuExpanded by remember { mutableStateOf(false) }
+                    Box {
                         Surface(
-                            modifier = Modifier
-                                .widthIn(max = 500.dp)
-                                .fillMaxWidth()
-                                .clickable(onClick = onSearchClick),
                             shape = CircleShape,
-                            color = tokens.surfaceHover.copy(alpha = 0.8f),
-                            contentColor = tokens.textSecondary,
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                tokens.cardBorder,
-                            ),
-                            shadowElevation = 1.dp,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.clickable { modeMenuExpanded = true },
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Search,
-                                    contentDescription = stringResource(R.string.cd_open_search),
-                                    modifier = Modifier.size(19.dp),
+                                    imageVector = if (appMode == AppMode.EARNINGS) {
+                                        Icons.Outlined.Wallet
+                                    } else {
+                                        Icons.Outlined.LocalShipping
+                                    },
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Text(
-                                    text = stringResource(R.string.search_hint),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    text = stringResource(
+                                        if (appMode == AppMode.EARNINGS) R.string.mode_earnings
+                                        else R.string.mode_delivery,
+                                    ),
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = tokens.textSecondary.copy(alpha = 0.7f),
                                     maxLines = 1,
+                                )
+                                Icon(
+                                    imageVector = Icons.Outlined.ArrowDropDown,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
+                        DropdownMenu(
+                            expanded = modeMenuExpanded,
+                            onDismissRequest = { modeMenuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.mode_delivery)) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.LocalShipping, contentDescription = null)
+                                },
+                                onClick = {
+                                    modeMenuExpanded = false
+                                    onAppModeChange(AppMode.DELIVERY)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.mode_earnings)) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Wallet, contentDescription = null)
+                                },
+                                onClick = {
+                                    modeMenuExpanded = false
+                                    onAppModeChange(AppMode.EARNINGS)
+                                },
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    IconButton(onClick = onSearchClick) {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = stringResource(R.string.cd_open_search),
+                            tint = tokens.textSecondary,
+                        )
                     }
                     IconButton(onClick = onGalleryClick) {
                         Icon(

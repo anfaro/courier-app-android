@@ -1,0 +1,1029 @@
+package com.anfaro.courier.feature.home.salary
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anfaro.courier.core.data.salary.SalaryPeriod
+import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.SectionHeader
+import com.anfaro.courier.core.designsystem.components.StatusPill
+import com.anfaro.courier.feature.home.R
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.Locale
+
+private fun formatRupiah(amount: Long, locale: Locale): String {
+    val grouped = NumberFormat.getNumberInstance(locale).format(amount)
+    return "Rp$grouped"
+}
+
+private fun formatSigned(amount: Long, locale: Locale): String =
+    if (amount >= 0) "+${formatRupiah(amount, locale)}" else "−${formatRupiah(-amount, locale)}"
+
+private fun formatPeriodDate(dateStr: String, locale: Locale): String {
+    val date = runCatching { LocalDate.parse(dateStr) }.getOrNull() ?: return dateStr
+    val pattern = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", locale)
+    return date.format(pattern)
+}
+
+@Composable
+private fun SalaryStatusPill(status: SalaryPeriodStatus) {
+    val (container, content, labelRes) = when (status) {
+        SalaryPeriodStatus.RECEIVED -> Triple(
+            MaterialTheme.colorScheme.tertiaryContainer,
+            MaterialTheme.colorScheme.onTertiaryContainer,
+            R.string.salary_status_received,
+        )
+        SalaryPeriodStatus.AWAITING_TRANSFER -> Triple(
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer,
+            R.string.salary_status_awaiting,
+        )
+        SalaryPeriodStatus.UPCOMING -> Triple(
+            MaterialTheme.colorScheme.surfaceVariant,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            R.string.salary_status_upcoming,
+        )
+        SalaryPeriodStatus.ONGOING -> Triple(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            R.string.salary_status_ongoing,
+        )
+    }
+    StatusPill(text = stringResource(labelRes), containerColor = container, contentColor = content)
+}
+
+@Composable
+fun SalaryOverviewRoute(
+    modifier: Modifier = Modifier,
+    viewModel: SalaryViewModel = hiltViewModel(),
+    onOpenBreakdown: () -> Unit = {},
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val locale = LocalConfiguration.current.locales[0]
+    var showTransfer by remember { mutableStateOf(false) }
+    val latestSettled = state.history.firstOrNull {
+        it.status == SalaryPeriodStatus.AWAITING_TRANSFER || it.status == SalaryPeriodStatus.RECEIVED
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Text(
+                text = stringResource(R.string.salary_overview_title),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+        item {
+            CourierCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.salary_expected_current),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = formatRupiah(state.expected, locale),
+                                style = MaterialTheme.typography.displaySmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        SalaryStatusPill(state.status)
+                    }
+                    Text(
+                        text = stringResource(
+                            R.string.salary_period_packages,
+                            state.deliveredPackages,
+                            formatRupiah(state.ratePerPackage.toLong(), locale),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.salary_pay_date,
+                            formatPeriodDate(state.selectedPeriod.payDate, locale),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (state.unpaidBalance > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.salary_unpaid,
+                                    formatRupiah(state.unpaidBalance, locale),
+                                    state.unpaidPeriods,
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (latestSettled != null) {
+            item {
+                CourierCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.salary_latest_period),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            SalaryStatusPill(latestSettled.status)
+                        }
+                        Text(
+                            text = "${formatPeriodDate(latestSettled.period.start, locale)} – " +
+                                formatPeriodDate(latestSettled.period.end, locale),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.salary_expected),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = formatRupiah(latestSettled.expected, locale),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = stringResource(R.string.salary_received),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = latestSettled.received?.let { formatRupiah(it, locale) }
+                                        ?: "—",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        val variance = latestSettled.variance
+                        if (variance != null) {
+                            Text(
+                                text = stringResource(R.string.salary_variance) +
+                                    " " + formatSigned(variance, locale),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (variance >= 0) {
+                                    MaterialTheme.colorScheme.tertiary
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                },
+                            )
+                        }
+                        if (latestSettled.status == SalaryPeriodStatus.AWAITING_TRANSFER) {
+                            Text(
+                                text = stringResource(
+                                    R.string.salary_expected_on,
+                                    formatPeriodDate(latestSettled.period.payDate, locale),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedButton(
+                                onClick = { showTransfer = true },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.salary_record_transfer))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            OutlinedButton(onClick = onOpenBreakdown, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.salary_open_breakdown))
+            }
+        }
+    }
+
+    if (showTransfer && latestSettled != null) {
+        RecordTransferSheet(
+            period = latestSettled.period,
+            onDismiss = { showTransfer = false },
+            onSave = { amount, bonus, date, method, note, onResult ->
+                viewModel.selectPeriod(latestSettled.period)
+                viewModel.recordTransfer(amount, bonus, date, method, note) { result ->
+                    if (result.isSuccess) showTransfer = false
+                    onResult(result)
+                }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SalaryBreakdownRoute(
+    modifier: Modifier = Modifier,
+    viewModel: SalaryViewModel = hiltViewModel(),
+    onOpenSession: (String) -> Unit = {},
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val locale = LocalConfiguration.current.locales[0]
+    var showTransfer by remember { mutableStateOf(false) }
+    var showExpense by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.salary_breakdown_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = viewModel::previousPeriod) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                            contentDescription = stringResource(R.string.earnings_period_prev),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "${formatPeriodDate(state.selectedPeriod.start, locale)} – " +
+                                formatPeriodDate(state.selectedPeriod.end, locale),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.salary_pay_date,
+                                formatPeriodDate(state.selectedPeriod.payDate, locale),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = viewModel::nextPeriod, enabled = !state.isCurrentPeriod) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.earnings_period_next),
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            CourierCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SalaryBreakdownLine(
+                        label = stringResource(R.string.salary_gross, state.deliveredPackages),
+                        amount = state.gross,
+                        locale = locale,
+                    )
+                    SalaryBreakdownLine(
+                        label = stringResource(R.string.salary_adjustments_net),
+                        amount = state.adjustmentsNet,
+                        locale = locale,
+                        signed = true,
+                    )
+                    SalaryBreakdownLine(
+                        label = stringResource(R.string.salary_expected),
+                        amount = state.expected,
+                        locale = locale,
+                        emphasized = true,
+                    )
+                    if (state.received != null) {
+                        SalaryBreakdownLine(
+                            label = stringResource(R.string.salary_received),
+                            amount = state.received,
+                            locale = locale,
+                            emphasized = true,
+                        )
+                        state.variance?.let { variance ->
+                            SalaryBreakdownLine(
+                                label = stringResource(R.string.salary_variance),
+                                amount = variance,
+                                locale = locale,
+                                signed = true,
+                                color = if (variance >= 0) {
+                                    MaterialTheme.colorScheme.tertiary
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                },
+                            )
+                        }
+                    }
+                    SalaryBreakdownLine(
+                        label = stringResource(R.string.salary_expenses_total),
+                        amount = -state.expensesTotal,
+                        locale = locale,
+                        signed = true,
+                    )
+                    if (state.status != SalaryPeriodStatus.RECEIVED &&
+                        state.status == SalaryPeriodStatus.AWAITING_TRANSFER
+                    ) {
+                        OutlinedButton(
+                            onClick = { showTransfer = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.salary_record_transfer))
+                        }
+                    }
+                }
+            }
+        }
+
+        if (state.days.isNotEmpty()) {
+            item {
+                SectionHeader(title = stringResource(R.string.earnings_per_day))
+            }
+            items(state.days, key = { "day-" + it.date }) { day ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = formatPeriodDate(day.date, locale),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(110.dp)
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    ) {
+                        if (state.maxDayEarnings > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(day.earnings.toFloat() / state.maxDayEarnings.toFloat())
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(MaterialTheme.colorScheme.primary),
+                            )
+                        }
+                    }
+                    Text(
+                        text = formatRupiah(day.earnings, locale),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        if (state.sessions.isNotEmpty()) {
+            item {
+                SectionHeader(title = stringResource(R.string.salary_sessions_title))
+            }
+            items(state.sessions, key = { "session-" + it.sessionId }) { row ->
+                CourierCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenSession(row.sessionId) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = formatPeriodDate(row.date, locale),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.salary_session_packages,
+                                    row.delivered,
+                                    row.totalPackages,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = formatRupiah(row.earnings, locale),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (state.adjustments.isNotEmpty()) {
+            item {
+                SectionHeader(title = stringResource(R.string.salary_adjustments_title))
+            }
+            items(state.adjustments, key = { "adj-" + it.id }) { adj ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(adj.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = adj.type.uppercase(locale),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        text = formatSigned(adj.signedAmount.toLong(), locale),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (adj.signedAmount >= 0) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                    )
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                SectionHeader(
+                    title = stringResource(R.string.salary_expenses_title),
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { showExpense = true }) {
+                    Icon(
+                        Icons.Outlined.Add,
+                        contentDescription = stringResource(R.string.salary_add_expense),
+                    )
+                }
+            }
+        }
+        if (state.expenses.isEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.salary_no_expenses),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            items(state.expenses, key = { "exp-" + it.id }) { expense ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            expense.category,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = formatPeriodDate(expense.date, locale) +
+                                (expense.note?.let { " · $it" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        text = formatRupiah(expense.amount.toLong(), locale),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    IconButton(onClick = { viewModel.deleteExpense(expense.id) }) {
+                        Icon(
+                            Icons.Outlined.Delete,
+                            contentDescription = stringResource(R.string.salary_delete_expense),
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showTransfer) {
+        RecordTransferSheet(
+            period = state.selectedPeriod,
+            onDismiss = { showTransfer = false },
+            onSave = { amount, bonus, date, method, note, onResult ->
+                viewModel.recordTransfer(amount, bonus, date, method, note) { result ->
+                    if (result.isSuccess) showTransfer = false
+                    onResult(result)
+                }
+            },
+        )
+    }
+    if (showExpense) {
+        AddExpenseSheet(
+            onDismiss = { showExpense = false },
+            onSave = { date, category, amount, note, onResult ->
+                viewModel.addExpense(date, category, amount, note) { result ->
+                    if (result.isSuccess) showExpense = false
+                    onResult(result)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SalaryBreakdownLine(
+    label: String,
+    amount: Long,
+    locale: Locale,
+    signed: Boolean = false,
+    emphasized: Boolean = false,
+    color: Color = Color.Unspecified,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            style = if (emphasized) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+            fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Normal,
+            color = if (color == Color.Unspecified) MaterialTheme.colorScheme.onSurface else color,
+        )
+        Text(
+            text = if (signed) formatSigned(amount, locale) else formatRupiah(amount, locale),
+            style = if (emphasized) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (color == Color.Unspecified) MaterialTheme.colorScheme.onSurface else color,
+        )
+    }
+}
+
+@Composable
+fun SalaryHistoryRoute(
+    modifier: Modifier = Modifier,
+    viewModel: SalaryViewModel = hiltViewModel(),
+    onSelectPeriod: (SalaryPeriod) -> Unit = {},
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val locale = LocalConfiguration.current.locales[0]
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text(
+                text = stringResource(R.string.salary_history_title),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+        items(state.history, key = { "period-" + it.period.start }) { entry ->
+            CourierCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onSelectPeriod(entry.period) },
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${formatPeriodDate(entry.period.start, locale)} – " +
+                                formatPeriodDate(entry.period.end, locale),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        SalaryStatusPill(entry.status)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.salary_expected) +
+                                " " + formatRupiah(entry.expected, locale),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.salary_received) +
+                                " " + (entry.received?.let { formatRupiah(it, locale) } ?: "—"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    val variance = entry.variance
+                    if (variance != null) {
+                        Text(
+                            text = stringResource(R.string.salary_variance) +
+                                " " + formatSigned(variance, locale),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (variance >= 0) {
+                                MaterialTheme.colorScheme.tertiary
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(
+                                R.string.salary_expected_on,
+                                formatPeriodDate(entry.period.payDate, locale),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SalaryDateField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showPicker by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { showPicker = true }, modifier = modifier) {
+        Text(if (value.isBlank()) label else "$label: $value")
+    }
+    if (showPicker) {
+        val initial = runCatching { LocalDate.parse(value) }.getOrNull() ?: LocalDate.now()
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { millis ->
+                            onValueChange(
+                                Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString(),
+                            )
+                        }
+                        showPicker = false
+                    },
+                ) {
+                    Text(stringResource(R.string.settings_ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPicker = false }) {
+                    Text(stringResource(R.string.settings_cancel))
+                }
+            },
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RecordTransferSheet(
+    period: SalaryPeriod,
+    onDismiss: () -> Unit,
+    onSave: (Int, Int, String, String?, String?, (Result<Unit>) -> Unit) -> Unit,
+) {
+    var salaryText by remember { mutableStateOf("") }
+    var bonusText by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf(LocalDate.now().toString()) }
+    var method by remember { mutableStateOf<String?>(null) }
+    var note by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = { if (!busy) onDismiss() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(20.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.salary_record_transfer) +
+                    " — ${period.start} → ${period.end}",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            OutlinedTextField(
+                value = salaryText,
+                onValueChange = { salaryText = it.filter { c -> c.isDigit() }; error = null },
+                label = { Text(stringResource(R.string.salary_transfer_amount)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            OutlinedTextField(
+                value = bonusText,
+                onValueChange = { bonusText = it.filter { c -> c.isDigit() }; error = null },
+                label = { Text(stringResource(R.string.salary_transfer_bonus)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            SalaryDateField(
+                label = stringResource(R.string.salary_transfer_date),
+                value = date,
+                onValueChange = { date = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("transfer", "ewallet", "cash").forEach { value ->
+                    val labelRes = when (value) {
+                        "transfer" -> R.string.salary_method_transfer
+                        "ewallet" -> R.string.salary_method_ewallet
+                        else -> R.string.salary_method_cash
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = if (method == value) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        contentColor = if (method == value) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.clickable { method = value },
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text(stringResource(R.string.salary_note)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            error?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            Button(
+                onClick = {
+                    if (busy) return@Button
+                    val amount = salaryText.toIntOrNull()
+                    if (amount == null || amount < 0) {
+                        error = "Invalid amount"
+                        return@Button
+                    }
+                    busy = true
+                    onSave(amount, bonusText.toIntOrNull() ?: 0, date, method, note.ifBlank { null }) { result ->
+                        busy = false
+                        result.onFailure { error = it.message }
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.salary_save_transfer))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddExpenseSheet(
+    onDismiss: () -> Unit,
+    onSave: (String, String, Int, String?, (Result<Unit>) -> Unit) -> Unit,
+) {
+    var date by remember { mutableStateOf(LocalDate.now().toString()) }
+    var category by remember { mutableStateOf("fuel") }
+    var amountText by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val categories = listOf("fuel", "food", "parking", "other")
+
+    ModalBottomSheet(
+        onDismissRequest = { if (!busy) onDismiss() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(20.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.salary_add_expense),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            SalaryDateField(
+                label = stringResource(R.string.salary_transfer_date),
+                value = date,
+                onValueChange = { date = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                categories.forEach { value ->
+                    val labelRes = when (value) {
+                        "fuel" -> R.string.salary_expense_fuel
+                        "food" -> R.string.salary_expense_food
+                        "parking" -> R.string.salary_expense_parking
+                        else -> R.string.salary_expense_other
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = if (category == value) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        contentColor = if (category == value) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant,
+                        },
+                        modifier = Modifier.clickable { category = value },
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = amountText,
+                onValueChange = { amountText = it.filter { c -> c.isDigit() }; error = null },
+                label = { Text(stringResource(R.string.salary_expense_amount)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text(stringResource(R.string.salary_note)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            error?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            Button(
+                onClick = {
+                    if (busy) return@Button
+                    val amount = amountText.toIntOrNull()
+                    if (amount == null || amount <= 0) {
+                        error = "Invalid amount"
+                        return@Button
+                    }
+                    busy = true
+                    onSave(date, category, amount, note.ifBlank { null }) { result ->
+                        busy = false
+                        result.onFailure { error = it.message }
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.salary_add_expense))
+            }
+        }
+    }
+}

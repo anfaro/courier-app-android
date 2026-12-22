@@ -1,6 +1,7 @@
 package com.anfaro.courier.core.database.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
@@ -149,4 +150,73 @@ object OutboxStatus {
 data class SyncStateEntity(
     @PrimaryKey val key: String,
     val value: String,
+)
+
+@Entity(
+    tableName = "salary_payouts",
+    indices = [
+        Index(value = ["userId", "periodStart"], unique = true),
+        Index(value = ["createdAt"]),
+    ],
+)
+data class SalaryPayoutEntity(
+    @PrimaryKey val id: String,
+    val userId: String,
+    /** Cutoff period start (yyyy-MM-dd). */
+    val periodStart: String,
+    val periodEnd: String,
+    val expectedPayDate: String?,
+    /** expected | received (computed/actual states derived in UI). */
+    val status: String = "expected",
+    /** Frozen expected net pay (admin-set at payout time), rupiah. */
+    val expectedSnapshot: Int? = null,
+    /** Actual transferred salary recorded by the courier, rupiah. */
+    val transferredAmount: Int? = null,
+    val bonusReceived: Int? = null,
+    val receivedDate: String? = null,
+    val method: String? = null,
+    val note: String? = null,
+    val serverVersion: Int = 0,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+)
+
+@Entity(
+    tableName = "salary_adjustments",
+    indices = [Index(value = ["userId", "periodStart"])],
+)
+data class SalaryAdjustmentEntity(
+    @PrimaryKey val id: String,
+    val userId: String,
+    val periodStart: String,
+    /** bonus | allowance | deduction | advance */
+    val type: String,
+    val amount: Int,
+    val label: String,
+    val note: String? = null,
+    val createdBy: String? = null,
+    val serverVersion: Int = 0,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+) {
+    /** Signed contribution to expected pay. */
+    val signedAmount: Int
+        get() = if (type == "deduction" || type == "advance") -amount else amount
+}
+
+@Entity(
+    tableName = "expenses",
+    indices = [Index(value = ["userId", "date"])],
+)
+data class ExpenseEntity(
+    @PrimaryKey val id: String,
+    val userId: String,
+    /** yyyy-MM-dd */
+    val date: String,
+    val category: String,
+    val amount: Int,
+    val note: String? = null,
+    val serverVersion: Int = 0,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
 )

@@ -18,6 +18,9 @@ import androidx.compose.ui.unit.dp
 
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
+/** Top-level app mode switched from the header dropdown. */
+enum class AppMode { DELIVERY, EARNINGS }
+
 /** In-app language override; SYSTEM follows the device locale. */
 enum class AppLanguage { SYSTEM, ENGLISH, INDONESIAN }
 
@@ -518,6 +521,7 @@ class CourierThemeState internal constructor(
     initialPalette: ColorPalette,
     initialFontScale: Float,
     initialLanguage: AppLanguage,
+    initialAppMode: AppMode,
 ) {
     var mode by mutableStateOf(initialMode)
         private set
@@ -529,6 +533,8 @@ class CourierThemeState internal constructor(
     var fontScale by mutableStateOf(initialFontScale)
         private set
     var language by mutableStateOf(initialLanguage)
+        private set
+    var appMode by mutableStateOf(initialAppMode)
         private set
 
     fun updateMode(newMode: ThemeMode) {
@@ -544,6 +550,11 @@ class CourierThemeState internal constructor(
     fun updateFontScale(scale: Float) {
         fontScale = scale
         prefs.edit().putFloat(KEY_FONT_SCALE, scale).apply()
+    }
+
+    fun updateAppMode(newMode: AppMode) {
+        appMode = newMode
+        prefs.edit().putString(KEY_APP_MODE, newMode.name).apply()
     }
 
     fun updateLanguage(newLanguage: AppLanguage) {
@@ -563,6 +574,7 @@ class CourierThemeState internal constructor(
         private const val KEY_PALETTE = "color_palette"
         private const val KEY_FONT_SCALE = "font_scale"
         private const val KEY_LANGUAGE = "app_language"
+        private const val KEY_APP_MODE = "app_mode"
 
         fun read(context: Context): CourierThemeState {
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -577,7 +589,10 @@ class CourierThemeState internal constructor(
             val language = runCatching {
                 AppLanguage.valueOf(prefs.getString(KEY_LANGUAGE, null).orEmpty())
             }.getOrDefault(AppLanguage.SYSTEM)
-            return CourierThemeState(prefs, mode, dynamic, palette, fontScale, language)
+            val appMode = runCatching {
+                AppMode.valueOf(prefs.getString(KEY_APP_MODE, null).orEmpty())
+            }.getOrDefault(AppMode.DELIVERY)
+            return CourierThemeState(prefs, mode, dynamic, palette, fontScale, language, appMode)
         }
     }
 }

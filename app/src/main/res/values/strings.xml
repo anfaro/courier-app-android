@@ -22,4 +22,6 @@
     <string name="placeholder_sessions_title">Delivery sessions</string>
     <string name="placeholder_sessions_body">Daily sessions, incoming packages, and delivery tracking are coming next.</string>
     <string name="update_available_snackbar">Update %1$s is available — open Settings to install</string>
+    <string name="mode_delivery">Delivery</string>
+    <string name="mode_earnings">Earnings</string>
 </resources>
