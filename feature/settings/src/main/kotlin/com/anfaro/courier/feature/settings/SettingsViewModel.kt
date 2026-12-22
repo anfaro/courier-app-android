@@ -51,6 +51,7 @@ data class SettingsUiState(
     val isSaving: Boolean = false,
     val formError: String? = null,
     val pendingCount: Int = 0,
+    val pendingByType: List<com.anfaro.courier.core.database.dao.PendingTypeCount> = emptyList(),
     val issueCount: Int = 0,
     val issues: List<OutboxMutationEntity> = emptyList(),
     val cursor: Long? = null,
