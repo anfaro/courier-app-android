@@ -610,8 +610,8 @@ private fun pendingCategoryKey(type: String): String = when {
 }
 
 @Composable
-private fun pendingCategoryLabel(category: String): String = stringResource(
-    when (category) {
+private fun pendingCategoryLabel(category: String): String {
+    val resId = when (category) {
         "photo" -> R.string.settings_pending_photo
         "visit" -> R.string.settings_pending_visit
         "delivery" -> R.string.settings_pending_delivery
@@ -620,9 +620,10 @@ private fun pendingCategoryLabel(category: String): String = stringResource(
         "cluster" -> R.string.settings_pending_cluster
         "saved_route" -> R.string.settings_pending_saved_route
         "settings" -> R.string.settings_pending_settings
-        else -> category
-    },
-)
+        else -> return category
+    }
+    return stringResource(resId)
+}
 
 @Composable
 private fun UpdatesCard(
