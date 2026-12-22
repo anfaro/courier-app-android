@@ -102,7 +102,7 @@
     <string name="salary_status_received">Received</string>
     <string name="salary_status_upcoming">Upcoming</string>
     <string name="salary_gross">Package pay (%1$d delivered)</string>
-    <string name="salary_adjustments_net">Bonuses & deductions</string>
+    <string name="salary_adjustments_net">Bonuses &amp; deductions</string>
     <string name="salary_expenses_total">Expenses</string>
     <string name="salary_sessions_title">Sessions in period</string>
     <string name="salary_session_packages">%1$d/%2$d delivered</string>

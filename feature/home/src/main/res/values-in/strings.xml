@@ -102,7 +102,7 @@
     <string name="salary_status_received">Diterima</string>
     <string name="salary_status_upcoming">Mendatang</string>
     <string name="salary_gross">Bayaran paket (%1$d terkirim)</string>
-    <string name="salary_adjustments_net">Bonus & potongan</string>
+    <string name="salary_adjustments_net">Bonus &amp; potongan</string>
     <string name="salary_expenses_total">Pengeluaran</string>
     <string name="salary_sessions_title">Sesi dalam periode</string>
     <string name="salary_session_packages">%1$d/%2$d terkirim</string>
