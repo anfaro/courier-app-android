@@ -102,4 +102,7 @@
     <string name="cd_admin_open_user">Buka performa pengguna</string>
     <string name="admin_fleet_show_all">Tampilkan semua %1$d pengguna</string>
     <string name="admin_fleet_show_less">Tampilkan lebih sedikit</string>
+    <string name="admin_logs_details">Detail log</string>
+    <string name="admin_logs_error_message">Pesan kesalahan</string>
+    <string name="admin_logs_stack_trace">Stack trace</string>
 </resources>

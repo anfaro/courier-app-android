@@ -7,6 +7,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -839,6 +843,7 @@ private fun LogsCard(
     onSearch: () -> Unit,
     onLoadMore: () -> Unit,
 ) {
+    var selectedLog by remember { mutableStateOf<com.anfaro.courier.core.network.model.AdminLogEntryDto?>(null) }
     CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -935,7 +940,7 @@ private fun LogsCard(
                 )
                 else -> {
                     state.logEntries.forEach { entry ->
-                        LogEntryRow(entry = entry)
+                        LogEntryRow(entry = entry, onClick = { selectedLog = entry })
                     }
                     if (state.logsHasMore) {
                         OutlinedButton(
@@ -953,6 +958,10 @@ private fun LogsCard(
                 }
             }
         }
+    }
+
+    selectedLog?.let { entry ->
+        LogDetailSheet(entry = entry, onDismiss = { selectedLog = null })
     }
 }
 
@@ -991,10 +1000,117 @@ private fun LogStatMini(label: String, today: Int, total: Int, modifier: Modifie
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LogEntryRow(entry: com.anfaro.courier.core.network.model.AdminLogEntryDto) {
+private fun LogDetailSheet(
+    entry: com.anfaro.courier.core.network.model.AdminLogEntryDto,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.admin_logs_details),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = formatLogTimestamp(entry.createdAt ?: entry.timestamp) +
+                    listOfNotNull(entry.level, entry.category, entry.userName)
+                        .joinToString(" · ", prefix = " — "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val message = entry.message ?: entry.action
+                if (!message.isNullOrBlank()) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (!entry.errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = stringResource(R.string.admin_logs_error_message),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    SelectionContainer {
+                        Text(
+                            text = entry.errorMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        )
+                    }
+                }
+                if (!entry.details.isNullOrBlank() && entry.details != entry.errorMessage) {
+                    SelectionContainer {
+                        Text(
+                            text = entry.details,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                if (!entry.stackTrace.isNullOrBlank()) {
+                    Text(
+                        text = stringResource(R.string.admin_logs_stack_trace),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    SelectionContainer {
+                        Text(
+                            text = entry.stackTrace,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                val metaLines = listOfNotNull(
+                    entry.pathname?.let { "path: $it" },
+                    entry.ipAddress?.let { "ip: $it" },
+                    entry.userAgent?.let { "ua: $it" },
+                    entry.targetId?.let { "target: $it" },
+                    entry.userId?.let { "userId: $it" },
+                )
+                if (metaLines.isNotEmpty()) {
+                    Text(
+                        text = metaLines.joinToString("\n"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LogEntryRow(
+    entry: com.anfaro.courier.core.network.model.AdminLogEntryDto,
+    onClick: () -> Unit = {},
+) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1027,6 +1143,15 @@ private fun LogEntryRow(entry: com.anfaro.courier.core.network.model.AdminLogEnt
                     text = message,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            if (!entry.errorMessage.isNullOrBlank()) {
+                Text(
+                    text = entry.errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             val meta = listOfNotNull(entry.category, entry.userName, entry.details?.takeIf { it != message })

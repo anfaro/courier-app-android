@@ -1721,7 +1721,9 @@ private fun PlaceholderEditDialog(
     onSave: (Int, (Result<Unit>) -> Unit) -> Unit,
     onDelete: ((Result<Unit>) -> Unit) -> Unit,
 ) {
-    var count by remember(currentCount) { mutableIntStateOf(currentCount) }
+    // Anchored once per opening: sync updates landing underneath while
+    // the sheet is open must not snap the in-progress edit back.
+    var count by remember { mutableIntStateOf(currentCount) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }

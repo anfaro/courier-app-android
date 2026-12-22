@@ -557,7 +557,9 @@ class SessionRepository @Inject constructor(
                     type = "session_delivery.delete",
                     entityId = existing.id,
                     payload = MutationPayloads.deleteById(existing.id),
-                    baseVersion = existing.serverVersion.takeIf { it > 0 },
+                    // Force-write: a stale baseVersion conflict would resurrect
+                    // the placeholder row from the server's current copy.
+                    baseVersion = null,
                 )
             } else {
                 val remainder = existing.copy(packages = (currentPackages - count).toString())
@@ -566,7 +568,8 @@ class SessionRepository @Inject constructor(
                     type = "session_delivery.upsert",
                     entityId = remainder.id,
                     payload = MutationPayloads.sessionDelivery(remainder),
-                    baseVersion = existing.serverVersion.takeIf { it > 0 },
+                    // Force-write (see delete above): avoids conflict-resurrect loops.
+                    baseVersion = null,
                 )
             }
             val assigned = SessionDeliveryEntity(
@@ -641,7 +644,7 @@ class SessionRepository @Inject constructor(
                     type = "session_delivery.delete",
                     entityId = existing.id,
                     payload = MutationPayloads.deleteById(existing.id),
-                    baseVersion = existing.serverVersion.takeIf { it > 0 },
+                    baseVersion = null,
                 )
             } else {
                 val updated = existing.copy(packages = count.toString())
@@ -650,7 +653,7 @@ class SessionRepository @Inject constructor(
                     type = "session_delivery.upsert",
                     entityId = updated.id,
                     payload = MutationPayloads.sessionDelivery(updated),
-                    baseVersion = existing.serverVersion.takeIf { it > 0 },
+                    baseVersion = null,
                 )
             }
             val total = sessionDao.deliveriesForIncoming(incoming.id)

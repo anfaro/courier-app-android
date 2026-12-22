@@ -102,4 +102,7 @@
     <string name="cd_admin_open_user">Open user performance</string>
     <string name="admin_fleet_show_all">Show all %1$d users</string>
     <string name="admin_fleet_show_less">Show less</string>
+    <string name="admin_logs_details">Log details</string>
+    <string name="admin_logs_error_message">Error message</string>
+    <string name="admin_logs_stack_trace">Stack trace</string>
 </resources>

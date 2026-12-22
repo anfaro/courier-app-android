@@ -280,7 +280,14 @@ data class AdminLogEntryDto(
     val message: String? = null,
     val action: String? = null,
     val userName: String? = null,
+    val userId: String? = null,
     val details: String? = null,
+    val errorMessage: String? = null,
+    val stackTrace: String? = null,
+    val pathname: String? = null,
+    val ipAddress: String? = null,
+    val userAgent: String? = null,
+    val targetId: String? = null,
 )
 
 @Serializable
