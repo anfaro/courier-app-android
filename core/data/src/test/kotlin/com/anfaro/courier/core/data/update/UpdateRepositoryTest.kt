@@ -28,14 +28,14 @@ class UpdateRepositoryTest {
     @Test
     fun `parseSha256Sums extracts hash and filename`() {
         val text = """
-            abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567  courier-0.2.0-release.apk
+            abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567ab  courier-0.2.0-release.apk
             0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef *courier-0.2.0-release.aab
             garbage line
         """.trimIndent()
         val sums = parseSha256Sums(text)
         assertEquals(2, sums.size)
         assertEquals(
-            "abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567",
+            "abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567ab",
             sums["courier-0.2.0-release.apk"],
         )
         assertEquals(
