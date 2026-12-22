@@ -179,15 +179,16 @@ private fun MainScaffold(
     val updateViewModel: com.anfaro.courier.feature.settings.UpdateViewModel = hiltViewModel()
     val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val updateScope = rememberCoroutineScope()
-    val updateContext = androidx.compose.ui.platform.LocalContext.current
+    val updateSnackbarText = stringResource(
+        R.string.update_available_snackbar,
+        updateUiState.available?.version.orEmpty(),
+    )
     LaunchedEffect(Unit) { updateViewModel.checkOnStartup() }
     LaunchedEffect(updateUiState.available?.tag) {
-        updateUiState.available?.let { update ->
+        if (updateUiState.available != null) {
             updateScope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(
-                    updateContext.getString(R.string.update_available_snackbar, update.version),
-                )
+                snackbarHostState.showSnackbar(updateSnackbarText)
             }
         }
     }
