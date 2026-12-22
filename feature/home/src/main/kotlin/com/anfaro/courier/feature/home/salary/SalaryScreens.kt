@@ -399,10 +399,11 @@ fun SalaryBreakdownRoute(
                         locale = locale,
                         emphasized = true,
                     )
-                    if (state.received != null) {
+                    val receivedAmount = state.received
+                    if (receivedAmount != null) {
                         SalaryBreakdownLine(
                             label = stringResource(R.string.salary_received),
-                            amount = state.received,
+                            amount = receivedAmount,
                             locale = locale,
                             emphasized = true,
                         )
@@ -792,12 +793,12 @@ private fun SalaryDateField(
                         showPicker = false
                     },
                 ) {
-                    Text(stringResource(R.string.settings_ok))
+                    Text(stringResource(android.R.string.ok))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPicker = false }) {
-                    Text(stringResource(R.string.settings_cancel))
+                    Text(stringResource(android.R.string.cancel))
                 }
             },
         ) {
@@ -976,7 +977,7 @@ private fun AddExpenseSheet(
                         contentColor = if (category == value) {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant,
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         modifier = Modifier.clickable { category = value },
                     ) {
