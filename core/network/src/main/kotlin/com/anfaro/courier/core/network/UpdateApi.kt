@@ -8,6 +8,8 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.http.ContentType
+import io.ktor.http.contentLength
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.utils.io.readAvailable
 import com.anfaro.courier.core.network.model.GitHubReleaseDto
 import java.io.File
