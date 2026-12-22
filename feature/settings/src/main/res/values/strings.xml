@@ -61,4 +61,14 @@
     <string name="settings_issue_attempts">Attempts: %1$d</string>
     <string name="settings_role_admin">Superadmin</string>
     <string name="settings_role_courier">Courier</string>
+    <string name="settings_section_updates">App updates</string>
+    <string name="settings_updates_current">Current version: %1$s</string>
+    <string name="settings_updates_check">Check for updates</string>
+    <string name="settings_updates_checking">Checking…</string>
+    <string name="settings_updates_available">Version %1$s is available</string>
+    <string name="settings_updates_up_to_date">You're on the latest version</string>
+    <string name="settings_updates_download">Download & install</string>
+    <string name="settings_updates_downloading">Downloading…</string>
+    <string name="settings_updates_failed">Update failed: %1$s</string>
+    <string name="settings_updates_debug">Debug builds update via CI artifacts, not GitHub Releases.</string>
 </resources>

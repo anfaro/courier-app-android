@@ -72,6 +72,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -107,6 +108,7 @@ import com.anfaro.courier.feature.home.SearchRoute
 import com.anfaro.courier.feature.map.MapRoute
 import com.anfaro.courier.feature.sessions.SessionsRoute
 import com.anfaro.courier.feature.settings.SettingsRoute
+import kotlinx.coroutines.launch
 
 private enum class MainTab(
     val labelRes: Int,
@@ -174,6 +176,21 @@ private fun MainScaffold(
     var sessionDetailOpen by remember { mutableStateOf(false) }
     var showAvatarMenu by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val updateViewModel: com.anfaro.courier.feature.settings.UpdateViewModel = hiltViewModel()
+    val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
+    val updateScope = rememberCoroutineScope()
+    val updateContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { updateViewModel.checkOnStartup() }
+    LaunchedEffect(updateUiState.available?.tag) {
+        updateUiState.available?.let { update ->
+            updateScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(
+                    updateContext.getString(R.string.update_available_snackbar, update.version),
+                )
+            }
+        }
+    }
     val floatingToolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(
         exitDirection = FloatingToolbarExitDirection.Bottom,
     )

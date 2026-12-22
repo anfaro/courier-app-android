@@ -61,4 +61,14 @@
     <string name="settings_issue_attempts">Percobaan: %1$d</string>
     <string name="settings_role_admin">Superadmin</string>
     <string name="settings_role_courier">Kurir</string>
+    <string name="settings_section_updates">Pembaruan aplikasi</string>
+    <string name="settings_updates_current">Versi saat ini: %1$s</string>
+    <string name="settings_updates_check">Periksa pembaruan</string>
+    <string name="settings_updates_checking">Memeriksa…</string>
+    <string name="settings_updates_available">Versi %1$s tersedia</string>
+    <string name="settings_updates_up_to_date">Anda menggunakan versi terbaru</string>
+    <string name="settings_updates_download">Unduh & pasang</string>
+    <string name="settings_updates_downloading">Mengunduh…</string>
+    <string name="settings_updates_failed">Pembaruan gagal: %1$s</string>
+    <string name="settings_updates_debug">Build debug diperbarui lewat artefak CI, bukan GitHub Releases.</string>
 </resources>

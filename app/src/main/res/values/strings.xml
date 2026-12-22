@@ -21,4 +21,5 @@
     <string name="nav_map">Route Planner</string>
     <string name="placeholder_sessions_title">Delivery sessions</string>
     <string name="placeholder_sessions_body">Daily sessions, incoming packages, and delivery tracking are coming next.</string>
+    <string name="update_available_snackbar">Update %1$s is available — open Settings to install</string>
 </resources>

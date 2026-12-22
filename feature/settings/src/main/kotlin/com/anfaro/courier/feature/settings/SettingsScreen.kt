@@ -74,8 +74,10 @@ import java.time.format.DateTimeFormatter
 fun SettingsRoute(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
+    updateViewModel: UpdateViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
 
     SettingsScreen(
@@ -88,6 +90,10 @@ fun SettingsRoute(
         onSaveProfile = viewModel::saveProfile,
         onSyncNow = viewModel::syncNow,
         onFullResync = viewModel::fullResync,
+        updateState = updateState,
+        onCheckForUpdates = updateViewModel::checkManually,
+        onDownloadUpdate = updateViewModel::downloadAndInstall,
+        onDismissUpdate = { tag -> updateViewModel.dismiss(tag) },
     )
 
     val notifySettings = rememberCourierNotifier()
@@ -110,6 +116,10 @@ fun SettingsScreen(
     onSaveProfile: () -> Unit,
     onSyncNow: () -> Unit,
     onFullResync: () -> Unit,
+    updateState: UpdateUiState = UpdateUiState(),
+    onCheckForUpdates: () -> Unit = {},
+    onDownloadUpdate: () -> Unit = {},
+    onDismissUpdate: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var confirmFullResync by remember { mutableStateOf(false) }
@@ -282,6 +292,18 @@ fun SettingsScreen(
         }
         item {
             AppearanceCard()
+        }
+
+        item {
+            SectionHeader(title = stringResource(R.string.settings_section_updates))
+        }
+        item {
+            UpdatesCard(
+                state = updateState,
+                onCheck = onCheckForUpdates,
+                onDownload = onDownloadUpdate,
+                onDismiss = onDismissUpdate,
+            )
         }
 
         item {
@@ -493,6 +515,109 @@ private fun IssueCard(issue: OutboxMutationEntity) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun UpdatesCard(
+    state: UpdateUiState,
+    onCheck: () -> Unit,
+    onDownload: () -> Unit,
+    onDismiss: (String) -> Unit,
+) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(CourierSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_updates_current, state.currentVersion.ifBlank { "—" }),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (state.isDebugBuild) {
+                Text(
+                    text = stringResource(R.string.settings_updates_debug),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                val available = state.available
+                when {
+                    state.isChecking -> Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text(
+                            text = stringResource(R.string.settings_updates_checking),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    available != null -> {
+                        Text(
+                            text = stringResource(R.string.settings_updates_available, available.version),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        available.notes?.let { notes ->
+                            Text(
+                                text = notes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 6,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (state.isDownloading) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                LinearProgressIndicator(
+                                    progress = { state.downloadProgress ?: 0f },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_updates_downloading) +
+                                        state.downloadProgress?.let { " ${(it * 100).toInt()}%" }.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = onDownload) {
+                                    Text(stringResource(R.string.settings_updates_download))
+                                }
+                                TextButton(onClick = { onDismiss(available.tag) }) {
+                                    Text(stringResource(R.string.settings_cancel))
+                                }
+                            }
+                        }
+                    }
+                    state.isUpToDate -> Text(
+                        text = stringResource(R.string.settings_updates_up_to_date),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    else -> Unit
+                }
+                state.error?.let { error ->
+                    Text(
+                        text = stringResource(R.string.settings_updates_failed, error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                OutlinedButton(
+                    onClick = onCheck,
+                    enabled = !state.isChecking && !state.isDownloading,
+                ) {
+                    Text(stringResource(R.string.settings_updates_check))
+                }
+            }
         }
     }
 }
