@@ -557,7 +557,6 @@ class SessionRepository @Inject constructor(
                 val converted = existing.copy(
                     customerId = customerId,
                     status = targetStatus,
-                    updatedAt = now,
                 )
                 sessionDao.upsertDelivery(converted)
                 outboxDao.deletePendingForEntity(existing.id)
