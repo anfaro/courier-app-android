@@ -50,7 +50,21 @@ class SessionDeliveryGuardTest {
         assertFalse(
             SessionRepository.shouldCaptureGeocode("delivered", "pending", false, false),
         )
+        // A known-accurate pin needs no capture, and manual pins never do.
         assertFalse(
+            SessionRepository.shouldCaptureGeocode(
+                "delivered", "pending", true, true,
+                existingAccuracy = 20, geocodeSource = "auto",
+            ),
+        )
+        assertFalse(
+            SessionRepository.shouldCaptureGeocode(
+                "delivered", "pending", true, true,
+                existingAccuracy = 4000, geocodeSource = "manual",
+            ),
+        )
+        // Unknown-accuracy legacy pins are eligible for correction.
+        assertTrue(
             SessionRepository.shouldCaptureGeocode("delivered", "pending", true, true),
         )
         assertFalse(
