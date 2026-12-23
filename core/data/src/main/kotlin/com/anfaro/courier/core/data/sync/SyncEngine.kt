@@ -22,6 +22,7 @@ import com.anfaro.courier.core.network.isTimeoutFailure
 import com.anfaro.courier.core.network.isUnknownHostFailure
 import com.anfaro.courier.core.network.model.PullChangeDto
 import com.anfaro.courier.core.network.model.PushMutationDto
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
