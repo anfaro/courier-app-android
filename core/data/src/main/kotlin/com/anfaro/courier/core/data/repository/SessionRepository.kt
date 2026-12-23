@@ -580,17 +580,11 @@ class SessionRepository @Inject constructor(
                 // force-writes that retries could interleave/corrupt.
                 val remainder = existing.copy(packages = (currentPackages - count).toString())
                 sessionDao.upsertDelivery(remainder)
-                val assigned = SessionDeliveryEntity(
-                    id = IdGenerator.newId(),
-                    sessionId = existing.sessionId,
-                    incomingId = existing.incomingId,
-                    customerId = customerId,
-                    packages = count.toString(),
-                    status = targetStatus,
-                    createdAt = now,
-                    serverVersion = 0,
-                )
-                sessionDao.upsertDelivery(assigned)
+                // NOTE: no local upsert of the assigned row — the server's
+                // split creates it with a deterministic id derived from
+                // this mutation's clientMutationId, and the row arrives
+                // via extra.splitDelivery (push result) / pull. Keeping a
+                // local twin with a random id doubled the delivery.
                 outboxDao.deletePendingForEntity(existing.id)
                 outboxWriter.enqueue(
                     type = "session_delivery.upsert",
