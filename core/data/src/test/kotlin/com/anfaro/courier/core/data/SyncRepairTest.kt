@@ -2,6 +2,7 @@ package com.anfaro.courier.core.data
 
 import com.anfaro.courier.core.data.repository.HousePhotoRepository
 import com.anfaro.courier.core.data.sync.isSupersededByPending
+import com.anfaro.courier.core.data.sync.orphanSessionId
 import com.anfaro.courier.core.data.sync.repairableReset
 import com.anfaro.courier.core.database.entity.OutboxMutationEntity
 import com.anfaro.courier.core.database.entity.OutboxStatus
@@ -116,5 +117,23 @@ class SyncRepairTest {
             OutboxStatus.PENDING,
             repairableReset(issue(HousePhotoRepository.PHOTO_UPLOAD_TYPE))?.status,
         )
+    }
+
+    @Test
+    fun orphanSessionIdResolvesParentFromPayloadThenRow() {
+        assertEquals(
+            "SESS001",
+            orphanSessionId("session_delivery.upsert", "SESS001", "SESS002", null),
+        )
+        assertEquals(
+            "SESS002",
+            orphanSessionId("session_delivery.delete", null, "SESS002", null),
+        )
+        assertEquals(
+            "SESS003",
+            orphanSessionId("incoming.upsert", null, null, "SESS003"),
+        )
+        assertEquals(null, orphanSessionId("customer.upsert", "SESS001", null, null))
+        assertEquals(null, orphanSessionId("session.delete", "SESS001", null, null))
     }
 }

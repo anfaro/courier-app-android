@@ -413,6 +413,10 @@ interface OutboxDao {
     @Query("DELETE FROM outbox_mutations WHERE entityId IN (:entityIds) AND status = 'PENDING'")
     suspend fun deletePendingForEntities(entityIds: List<String>)
 
+    /** Deletes queued mutations for [entityIds] in ANY status (session-delete cascade). */
+    @Query("DELETE FROM outbox_mutations WHERE entityId IN (:entityIds)")
+    suspend fun deleteAllForEntities(entityIds: List<String>)
+
     @Query("DELETE FROM outbox_mutations")
     suspend fun clear()
 }

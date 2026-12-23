@@ -96,6 +96,22 @@ internal fun repairableReset(item: OutboxMutationEntity): OutboxMutationEntity? 
     }
 }
 
+/**
+ * Parent session id for delivery/incoming mutations (payload first,
+ * then the local row), or null for unrelated types. Pure counterpart
+ * of the orphan check in [SyncEngine.isOrphanedByDeletedSession].
+ */
+internal fun orphanSessionId(
+    type: String,
+    payloadSessionId: String?,
+    deliverySessionId: String?,
+    incomingSessionId: String?,
+): String? = when (type) {
+    "session_delivery.upsert", "session_delivery.delete" -> payloadSessionId ?: deliverySessionId
+    "incoming.upsert", "incoming.delete" -> payloadSessionId ?: incomingSessionId
+    else -> null
+}
+
 @Singleton
 class SyncEngine @Inject constructor(
     private val sessionStore: SessionStore,
@@ -290,6 +306,11 @@ class SyncEngine @Inject constructor(
         val now = System.currentTimeMillis()
         val issues = runCatching { outboxDao.observeIssues().first() }.getOrDefault(emptyList())
         val pendingSnapshot = outboxDao.pending()
+        for (item in pendingSnapshot) {
+            if (isOrphanedByDeletedSession(item)) {
+                outboxDao.deleteById(item.id)
+            }
+        }
         for (item in issues) {
             if (!forceRepair && now - item.updatedAt < REPAIR_COOLDOWN_MS) {
                 // Recently failed (or just repaired): don't churn it back
@@ -298,6 +319,12 @@ class SyncEngine @Inject constructor(
                 continue
             }
             if (isSupersededByPending(item, pendingSnapshot)) {
+                outboxDao.deleteById(item.id)
+                continue
+            }
+            if (isOrphanedByDeletedSession(item)) {
+                // Parent session was deleted locally (or via pull): the
+                // server can only answer SESSION_NOT_FOUND forever.
                 outboxDao.deleteById(item.id)
                 continue
             }
@@ -341,6 +368,25 @@ class SyncEngine @Inject constructor(
                 existing.copy(address = fixedAddress, updatedAt = System.currentTimeMillis()),
             )
         }
+    }
+
+    /**
+     * True when a delivery/incoming mutation's parent session no longer
+     * exists locally (deleted here or via pull). Such items can never be
+     * applied server-side (SESSION_NOT_FOUND on every push) and must be
+     * dropped instead of reset into another retry loop.
+     */
+    private suspend fun isOrphanedByDeletedSession(item: OutboxMutationEntity): Boolean {
+        val payload = runCatching {
+            json.parseToJsonElement(item.payloadJson).jsonObject
+        }.getOrNull()
+        val sessionId = orphanSessionId(
+            type = item.type,
+            payloadSessionId = payload?.get("sessionId")?.jsonPrimitive?.contentOrNull,
+            deliverySessionId = sessionDao.getDeliveryById(item.entityId)?.sessionId,
+            incomingSessionId = sessionDao.getIncomingById(item.entityId)?.sessionId,
+        ) ?: return false
+        return sessionDao.getById(sessionId) == null
     }
 
     private suspend fun repairIssueItem(item: OutboxMutationEntity, now: Long): OutboxMutationEntity? {
@@ -681,7 +727,16 @@ class SyncEngine @Inject constructor(
                 clusterDao.deleteLinksForCluster(id)
             }
             "customer_visit" -> visitDao.deleteById(id)
-            "session" -> sessionDao.deleteById(id)
+            "session" -> {
+                val incomingIds = sessionDao.incomingsForSession(id).map { it.id }
+                val deliveryIds = sessionDao.deliveriesForSession(id).map { it.id }
+                sessionDao.deleteDeliveriesForSession(id)
+                sessionDao.deleteIncomingsForSession(id)
+                sessionDao.deleteById(id)
+                outboxDao.deleteAllForEntities(
+                    (listOf(id) + incomingIds + deliveryIds).distinct(),
+                )
+            }
             "incoming" -> sessionDao.deleteIncomingById(id)
             "session_delivery" -> sessionDao.deleteDeliveryById(id)
             "saved_route" -> savedRouteDao.deleteById(id)

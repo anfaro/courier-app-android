@@ -162,7 +162,10 @@ class SessionRepository @Inject constructor(
             sessionDao.deleteDeliveriesForSession(id)
             sessionDao.deleteIncomingsForSession(id)
             sessionDao.deleteById(id)
-            outboxDao.deletePendingForEntities(
+            // Purge in ANY status: FAILED/CONFLICT delivery upserts for this
+            // session would otherwise be reset by the repair pass and then
+            // blocked forever (SESSION_NOT_FOUND) after the delete lands.
+            outboxDao.deleteAllForEntities(
                 (listOf(id) + incomingIds + deliveryIds).distinct(),
             )
             outboxWriter.enqueue(
