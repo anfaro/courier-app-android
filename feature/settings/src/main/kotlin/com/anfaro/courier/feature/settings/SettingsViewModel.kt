@@ -57,6 +57,9 @@ data class SettingsUiState(
     val cursor: Long? = null,
     val lastSyncAt: Long? = null,
     val syncState: SyncUiState = SyncUiState(),
+    val serverBaseUrl: String = "",
+    val connectionTesting: Boolean = false,
+    val connectionResult: com.anfaro.courier.core.network.ConnectionTestResult? = null,
     val message: String? = null,
 )
 
@@ -65,6 +68,7 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val syncRepository: SyncRepository,
 ) : ViewModel() {
+    private val _connectionTest = MutableStateFlow<Pair<Boolean, com.anfaro.courier.core.network.ConnectionTestResult?>>(false to null)
     private val _formState = MutableStateFlow<ProfileFormState?>(null)
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -96,7 +100,8 @@ class SettingsViewModel @Inject constructor(
         syncMeta,
         _message,
         syncRepository.pendingByType,
-    ) { (profile, form), info, meta, message, pendingByType ->
+        _connectionTest,
+    ) { (profile, form), info, meta, message, pendingByType, connectionTest ->
         val effectiveForm = form ?: profile?.let { formFromProfile(it) }
         SettingsUiState(
             profile = profile,
@@ -115,6 +120,9 @@ class SettingsViewModel @Inject constructor(
             cursor = meta.cursor,
             lastSyncAt = meta.lastSyncAt,
             syncState = meta.state,
+            serverBaseUrl = syncRepository.serverBaseUrl,
+            connectionTesting = connectionTest.first,
+            connectionResult = connectionTest.second,
             message = message,
         )
     }.stateIn(
@@ -161,6 +169,15 @@ class SettingsViewModel @Inject constructor(
 
     fun dismissMessage() {
         _message.value = null
+    }
+
+    fun testConnection() {
+        if (_connectionTest.value.first) return
+        viewModelScope.launch {
+            _connectionTest.value = true to null
+            val result = runCatching { syncRepository.testConnection() }.getOrNull()
+            _connectionTest.value = false to result
+        }
     }
 
     fun saveProfile() {

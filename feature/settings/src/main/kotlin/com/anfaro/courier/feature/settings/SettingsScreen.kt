@@ -92,6 +92,7 @@ fun SettingsRoute(
         onRateChange = viewModel::onRateChange,
         onTargetSystemChange = viewModel::onTargetSystemChange,
         onGetGeocodeChange = viewModel::onGetGeocodeChange,
+        onTestConnection = viewModel::testConnection,
         onSaveProfile = viewModel::saveProfile,
         onSyncNow = viewModel::syncNow,
         onFullResync = viewModel::fullResync,
@@ -121,6 +122,7 @@ fun SettingsScreen(
     onGetGeocodeChange: (Boolean) -> Unit,
     onSaveProfile: () -> Unit,
     onSyncNow: () -> Unit,
+    onTestConnection: () -> Unit = {},
     onFullResync: () -> Unit,
     updateState: UpdateUiState = UpdateUiState(),
     onCheckForUpdates: () -> Unit = {},
@@ -341,6 +343,10 @@ fun SettingsScreen(
                         label = stringResource(R.string.settings_cursor),
                         value = state.cursor?.toString() ?: "—",
                     )
+                    LabeledValue(
+                        label = stringResource(R.string.settings_server),
+                        value = state.serverBaseUrl.ifBlank { "—" },
+                    )
 
                     val syncState = state.syncState
                     if (syncState.isSyncing) {
@@ -361,15 +367,19 @@ fun SettingsScreen(
                     val syncError = syncState.error
                     if (!syncError.isNullOrBlank()) {
                         Text(
-                            text = if (syncError == com.anfaro.courier.core.data.repository.SyncRepository.SYNC_TIMEOUT_ERROR) {
-                                stringResource(R.string.settings_sync_timeout)
-                            } else {
-                                syncError
+                            text = when (syncError) {
+                                com.anfaro.courier.core.data.repository.SyncRepository.SYNC_TIMEOUT_ERROR ->
+                                    stringResource(R.string.settings_sync_timeout)
+                                com.anfaro.courier.core.data.repository.SyncRepository.SYNC_DNS_ERROR ->
+                                    stringResource(R.string.settings_sync_dns)
+                                else -> syncError
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
+
+                    ConnectionTestSection(state = state, onTest = onTestConnection)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -526,6 +536,86 @@ private fun IssueCard(issue: OutboxMutationEntity) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun ConnectionTestSection(state: SettingsUiState, onTest: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(
+                onClick = onTest,
+                enabled = !state.connectionTesting,
+                modifier = Modifier.weight(1f),
+            ) {
+                if (state.connectionTesting) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(stringResource(R.string.settings_test_connection))
+            }
+        }
+        val result = state.connectionResult
+        if (result != null) {
+            val ok = result.stage == com.anfaro.courier.core.network.ConnectionStage.OK
+            val stageLabel = stringResource(
+                when (result.stage) {
+                    com.anfaro.courier.core.network.ConnectionStage.OK -> R.string.settings_conn_ok
+                    com.anfaro.courier.core.network.ConnectionStage.DNS -> R.string.settings_conn_dns
+                    com.anfaro.courier.core.network.ConnectionStage.CONNECT -> R.string.settings_conn_connect
+                    com.anfaro.courier.core.network.ConnectionStage.TLS -> R.string.settings_conn_tls
+                    com.anfaro.courier.core.network.ConnectionStage.READ -> R.string.settings_conn_read
+                    com.anfaro.courier.core.network.ConnectionStage.HTTP -> R.string.settings_conn_http
+                },
+            )
+            Text(
+                text = stageLabel,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (ok) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+            )
+            Text(
+                text = result.url,
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (result.addresses.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.settings_conn_addresses, result.addresses.joinToString(", ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = stringResource(
+                    R.string.settings_conn_elapsed,
+                    result.elapsedMs,
+                    result.addresses.size,
+                ) + if (result.hasIpv6) " · IPv6" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            result.httpStatus?.let { status ->
+                Text(
+                    text = "HTTP $status",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            result.detail?.let { detail ->
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }

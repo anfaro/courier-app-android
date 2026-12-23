@@ -26,12 +26,16 @@ class SyncRepository @Inject constructor(
     private val syncEngine: SyncEngine,
     private val outboxDao: OutboxDao,
     syncStateDao: SyncStateDao,
+    private val sessionStore: com.anfaro.courier.core.data.auth.SessionStore,
+    private val connectionDiagnostics: com.anfaro.courier.core.network.ConnectionDiagnostics,
+    private val apiConfig: com.anfaro.courier.core.network.ApiConfig,
 ) {
     private val _state = MutableStateFlow(SyncUiState())
     val state: StateFlow<SyncUiState> = _state.asStateFlow()
 
     companion object {
         const val SYNC_TIMEOUT_ERROR = "SYNC_TIMEOUT"
+        const val SYNC_DNS_ERROR = "SYNC_DNS"
     }
 
     val pendingCount: Flow<Int> = outboxDao.observePendingCount()
@@ -56,6 +60,13 @@ class SyncRepository @Inject constructor(
     val cursor: Flow<Long?> = syncStateDao.observe(SyncEngine.KEY_CURSOR).map { it?.toLongOrNull() }
     val lastSyncAt: Flow<Long?> = syncStateDao.observe(SyncEngine.KEY_LAST_SYNC_AT).map { it?.toLongOrNull() }
 
+    /** Active session base URL (or the compiled default when signed out). */
+    val serverBaseUrl: String
+        get() = sessionStore.session.value?.baseUrl ?: apiConfig.defaultBaseUrl
+
+    suspend fun testConnection(): com.anfaro.courier.core.network.ConnectionTestResult =
+        connectionDiagnostics.test(serverBaseUrl)
+
     private fun isTimeoutError(e: Exception): Boolean {
         val name = e.javaClass.simpleName.lowercase()
         val message = e.message?.lowercase().orEmpty()
@@ -77,8 +88,16 @@ class SyncRepository @Inject constructor(
             _state.update { it.copy(isSyncing = false) }
             throw e
         } catch (e: Exception) {
+            val kind = when {
+                isTimeoutError(e) -> SYNC_TIMEOUT_ERROR
+                e is java.net.UnknownHostException -> SYNC_DNS_ERROR
+                else -> null
+            }
             _state.update {
-                it.copy(isSyncing = false, error = e.message ?: "Sync failed")
+                it.copy(
+                    isSyncing = false,
+                    error = kind ?: (e.message ?: "Sync failed"),
+                )
             }
             Result.failure(e)
         }

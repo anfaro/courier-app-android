@@ -83,4 +83,15 @@
     <string name="settings_pending_settings">Settings</string>
     <string name="settings_updates_cached">Downloaded update · %1$s</string>
     <string name="settings_updates_remove">Remove</string>
+    <string name="settings_server">Server</string>
+    <string name="settings_test_connection">Test connection</string>
+    <string name="settings_sync_dns">Could not resolve the server address. Check your connection or DNS settings.</string>
+    <string name="settings_conn_ok">Connected — server reachable</string>
+    <string name="settings_conn_dns">DNS lookup failed</string>
+    <string name="settings_conn_connect">Connection timed out</string>
+    <string name="settings_conn_tls">Secure connection (TLS) failed</string>
+    <string name="settings_conn_read">Reading the response timed out</string>
+    <string name="settings_conn_http">Server answered with an error</string>
+    <string name="settings_conn_addresses">Addresses: %1$s</string>
+    <string name="settings_conn_elapsed">%1$d ms · %2$d address(es)</string>
 </resources>

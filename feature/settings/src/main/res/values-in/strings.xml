@@ -83,4 +83,15 @@
     <string name="settings_pending_settings">Pengaturan</string>
     <string name="settings_updates_cached">Pembaruan terunduh · %1$s</string>
     <string name="settings_updates_remove">Hapus</string>
+    <string name="settings_server">Server</string>
+    <string name="settings_test_connection">Uji koneksi</string>
+    <string name="settings_sync_dns">Tidak dapat menyelesaikan alamat server. Periksa koneksi atau pengaturan DNS Anda.</string>
+    <string name="settings_conn_ok">Terhubung — server dapat dijangkau</string>
+    <string name="settings_conn_dns">Pencarian DNS gagal</string>
+    <string name="settings_conn_connect">Koneksi habis waktu</string>
+    <string name="settings_conn_tls">Koneksi aman (TLS) gagal</string>
+    <string name="settings_conn_read">Membaca respons habis waktu</string>
+    <string name="settings_conn_http">Server menjawab dengan kesalahan</string>
+    <string name="settings_conn_addresses">Alamat: %1$s</string>
+    <string name="settings_conn_elapsed">%1$d ms · %2$d alamat</string>
 </resources>
