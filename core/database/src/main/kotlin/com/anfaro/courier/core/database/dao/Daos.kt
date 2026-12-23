@@ -383,6 +383,16 @@ interface OutboxDao {
     )
     suspend fun getPendingForEntity(entityId: String): OutboxMutationEntity?
 
+    @Query(
+        """
+        SELECT * FROM outbox_mutations
+        WHERE entityId = :entityId
+        ORDER BY createdAt ASC, rowid ASC
+        LIMIT 1
+        """,
+    )
+    suspend fun getAnyForEntity(entityId: String): OutboxMutationEntity?
+
     @Upsert
     suspend fun upsert(mutation: OutboxMutationEntity)
 

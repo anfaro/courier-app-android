@@ -2,9 +2,11 @@ package com.anfaro.courier.core.data
 
 import com.anfaro.courier.core.data.repository.HousePhotoRepository
 import com.anfaro.courier.core.data.sync.isSupersededByPending
+import com.anfaro.courier.core.data.sync.orphanDeliveriesToRecover
 import com.anfaro.courier.core.data.sync.orphanSessionId
 import com.anfaro.courier.core.data.sync.repairableReset
 import com.anfaro.courier.core.database.entity.OutboxMutationEntity
+import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
 import com.anfaro.courier.core.database.entity.OutboxStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -135,5 +137,65 @@ class SyncRepairTest {
         )
         assertEquals(null, orphanSessionId("customer.upsert", "SESS001", null, null))
         assertEquals(null, orphanSessionId("session.delete", "SESS001", null, null))
+    }
+
+    private fun delivery(
+        id: String,
+        customerId: String = "CUST001",
+        packages: String = "1",
+        status: String = "delivered",
+        createdAt: Long,
+        serverVersion: Int = 0,
+        incomingId: String = "INC0001",
+    ) = SessionDeliveryEntity(
+        id = id,
+        sessionId = "SESS001",
+        incomingId = incomingId,
+        customerId = customerId,
+        packages = packages,
+        status = status,
+        createdAt = createdAt,
+        serverVersion = serverVersion,
+    )
+
+    @Test
+    fun genuineLocalOnlyDeliveryIsRecovered() {
+        val synced = delivery("srv0001", createdAt = 100, serverVersion = 1)
+        val orphan = delivery("loc0001", createdAt = 200)
+        val recovered = orphanDeliveriesToRecover(listOf(synced, orphan), emptySet(), emptySet())
+        assertEquals(listOf("loc0001"), recovered.map { it.id })
+    }
+
+    @Test
+    fun alpha7TwinOfSyncedRowIsNotRecovered() {
+        // Local twin created first (random id), server split row applied after.
+        val twin = delivery("loc0001", createdAt = 100)
+        val synced = delivery("srv0001", createdAt = 150, serverVersion = 1)
+        assertTrue(orphanDeliveriesToRecover(listOf(twin, synced), emptySet(), emptySet()).isEmpty())
+    }
+
+    @Test
+    fun queuedOrSplitDerivedRowsAreNotRecoveredAgain() {
+        val queued = delivery("loc0001", createdAt = 100)
+        val splitDerived = delivery("loc0002", createdAt = 110)
+        val recovered = orphanDeliveriesToRecover(
+            listOf(queued, splitDerived),
+            queuedEntityIds = setOf("loc0001"),
+            splitDerivedIds = setOf("loc0002"),
+        )
+        assertTrue(recovered.isEmpty())
+    }
+
+    @Test
+    fun genuineRepeatAssignmentIsNotPairedAway() {
+        // Two identical assigns, only one landed server-side: the second
+        // local row was created after the synced one -> still recovered.
+        val synced = delivery("srv0001", createdAt = 100, serverVersion = 1)
+        val firstLocal = delivery("loc0001", createdAt = 90)
+        val secondLocal = delivery("loc0002", createdAt = 200)
+        val recovered = orphanDeliveriesToRecover(
+            listOf(synced, firstLocal, secondLocal), emptySet(), emptySet(),
+        )
+        assertEquals(listOf("loc0002"), recovered.map { it.id })
     }
 }

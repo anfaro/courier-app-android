@@ -4,6 +4,7 @@ import com.anfaro.courier.core.data.auth.Session
 import com.anfaro.courier.core.data.auth.SessionStore
 import com.anfaro.courier.core.data.repository.HousePhotoRepository
 import com.anfaro.courier.core.data.repository.PlaceholderCustomer
+import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.database.dao.ClusterDao
 import com.anfaro.courier.core.database.dao.CustomerDao
 import com.anfaro.courier.core.database.dao.OutboxDao
@@ -112,6 +113,51 @@ internal fun orphanSessionId(
     else -> null
 }
 
+/**
+ * Local deliveries that exist only on-device and must be (re-)pushed:
+ * `serverVersion == 0`, no queued mutation for their id (or derived
+ * from a queued split mutation), and not already represented by a
+ * synced twin row. Pairing is one-to-one per
+ * (incoming, customer, status, packages): a synced row only "explains"
+ * a candidate created no later than itself (the alpha.7 twin shape:
+ * local row first, server split row applied afterwards), so a genuine
+ * later repeat assignment to the same customer is still recovered.
+ */
+internal fun orphanDeliveriesToRecover(
+    deliveries: List<com.anfaro.courier.core.database.entity.SessionDeliveryEntity>,
+    queuedEntityIds: Set<String>,
+    splitDerivedIds: Set<String>,
+): List<com.anfaro.courier.core.database.entity.SessionDeliveryEntity> {
+    val syncedPool = deliveries
+        .filter { it.serverVersion > 0 }
+        .sortedBy { it.createdAt ?: Long.MAX_VALUE }
+        .toMutableList()
+    val candidates = deliveries
+        .filter {
+            it.serverVersion == 0 &&
+                it.id !in queuedEntityIds &&
+                it.id !in splitDerivedIds
+        }
+        .sortedWith(compareBy({ it.createdAt ?: 0L }, { it.id }))
+    val result = mutableListOf<com.anfaro.courier.core.database.entity.SessionDeliveryEntity>()
+    for (candidate in candidates) {
+        val candidateCreatedAt = candidate.createdAt ?: 0L
+        val twinIndex = syncedPool.indexOfFirst { synced ->
+            synced.incomingId == candidate.incomingId &&
+                synced.customerId == candidate.customerId &&
+                synced.status == candidate.status &&
+                synced.packages == candidate.packages &&
+                (synced.createdAt ?: Long.MAX_VALUE) >= candidateCreatedAt
+        }
+        if (twinIndex >= 0) {
+            syncedPool.removeAt(twinIndex)
+        } else {
+            result += candidate
+        }
+    }
+    return result
+}
+
 @Singleton
 class SyncEngine @Inject constructor(
     private val sessionStore: SessionStore,
@@ -127,6 +173,7 @@ class SyncEngine @Inject constructor(
     private val outboxDao: OutboxDao,
     private val syncStateDao: SyncStateDao,
     private val housePhotoRepository: HousePhotoRepository,
+    private val outboxWriter: OutboxWriter,
 ) {
     private val syncMutex = Mutex()
     private val refreshMutex = Mutex()
@@ -331,6 +378,7 @@ class SyncEngine @Inject constructor(
             val repaired = repairIssueItem(item, now) ?: continue
             outboxDao.upsert(repaired)
         }
+        recoverOrphanedDeliveries()
         val pendingCustomers = outboxDao.pending().filter { it.type == "customer.upsert" }
         for (item in pendingCustomers) {
             val payload = parsePayload(item) ?: continue
@@ -387,6 +435,86 @@ class SyncEngine @Inject constructor(
             incomingSessionId = sessionDao.getIncomingById(item.entityId)?.sessionId,
         ) ?: return false
         return sessionDao.getById(sessionId) == null
+    }
+
+    /**
+     * Self-heal for deliveries that exist only locally (their split
+     * mutation was lost during the sync outages — server has no row,
+     * local Room does). Re-enqueues an idempotent create for each such
+     * orphan (server inserts under the row's existing id), then aligns
+     * the placeholder remainder and the incoming total with local rows.
+     * Skips twins of already-synced rows and rows of deleted/finalized
+     * sessions. Nothing is ever deleted here.
+     */
+    private suspend fun recoverOrphanedDeliveries() {
+        val deliveries = runCatching { sessionDao.observeAllDeliveries().first() }
+            .getOrDefault(emptyList())
+        if (deliveries.isEmpty()) return
+        val queued = mutableSetOf<String>()
+        val splitDerivedIds = mutableSetOf<String>()
+        for (item in outboxDao.pending()) {
+            queued += item.entityId
+            if (item.type == "session_delivery.upsert" &&
+                item.payloadJson.contains("splitCount")
+            ) {
+                // Deterministic id this split will mint server-side.
+                runCatching { splitDerivedIds += SessionRepository.deterministicSplitId(item.id) }
+            }
+        }
+        // Issue items for these entities also count as queued (they will
+        // be retried by repair); only PENDING snapshot above is not enough.
+        runCatching { outboxDao.observeIssues().first() }.getOrDefault(emptyList()).forEach {
+            queued += it.entityId
+        }
+        val orphans = orphanDeliveriesToRecover(deliveries, queued, splitDerivedIds)
+        if (orphans.isEmpty()) return
+
+        val touchedIncomings = linkedSetOf<String>()
+        for (orphan in orphans) {
+            val session = sessionDao.getById(orphan.sessionId) ?: continue
+            if (session.finalized) continue
+            val incoming = sessionDao.getIncomingById(orphan.incomingId) ?: continue
+            outboxWriter.enqueueUpsert(
+                type = "session_delivery.upsert",
+                entityId = orphan.id,
+                payload = MutationPayloads.sessionDelivery(orphan),
+                baseVersion = null,
+            )
+            touchedIncomings += orphan.incomingId
+
+            // Keep the server placeholder remainder aligned with local rows
+            // (only when no split/decrement for it is already queued).
+            val placeholder = sessionDao.deliveriesForIncoming(incoming.id)
+                .firstOrNull { it.customerId == PlaceholderCustomer.ID }
+            if (placeholder != null) {
+                val placeholderQueued = outboxDao.getPendingForEntity(placeholder.id) != null ||
+                    outboxDao.getAnyForEntity(placeholder.id)?.status == OutboxStatus.PENDING
+                if (!placeholderQueued) {
+                    outboxWriter.enqueueUpsert(
+                        type = "session_delivery.upsert",
+                        entityId = placeholder.id,
+                        payload = MutationPayloads.sessionDelivery(placeholder),
+                        baseVersion = null,
+                    )
+                }
+            }
+        }
+        // Align incoming totals with complete local rows, after the creates.
+        for (incomingId in touchedIncomings) {
+            val incoming = sessionDao.getIncomingById(incomingId) ?: continue
+            val total = sessionDao.deliveriesForIncoming(incomingId)
+                .sumOf { it.packages.toIntOrNull() ?: 0 }
+            if (total.toString() != incoming.packages) {
+                val updated = incoming.copy(packages = total.toString())
+                sessionDao.upsertIncoming(updated)
+                outboxWriter.enqueueUpsert(
+                    type = "incoming.upsert",
+                    entityId = updated.id,
+                    payload = MutationPayloads.incoming(updated),
+                    baseVersion = null,
+                )
+            }
+        }
     }
 
     private suspend fun repairIssueItem(item: OutboxMutationEntity, now: Long): OutboxMutationEntity? {
