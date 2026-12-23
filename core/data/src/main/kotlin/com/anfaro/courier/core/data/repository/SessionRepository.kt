@@ -550,60 +550,81 @@ class SessionRepository @Inject constructor(
             ?: return Result.failure(IllegalStateException("Incoming not found"))
         return try {
             val now = System.currentTimeMillis()
+            val assignGeo = captureGeocodeFix(customerId, targetStatus, STATUS_PENDING)
             if (count >= currentPackages) {
-                sessionDao.deleteDeliveryById(existing.id)
+                // Full consume: convert the placeholder row in place locally,
+                // and tell the server to do the same atomically.
+                val converted = existing.copy(
+                    customerId = customerId,
+                    status = targetStatus,
+                    updatedAt = now,
+                )
+                sessionDao.upsertDelivery(converted)
                 outboxDao.deletePendingForEntity(existing.id)
                 outboxWriter.enqueue(
-                    type = "session_delivery.delete",
+                    type = "session_delivery.upsert",
                     entityId = existing.id,
-                    payload = MutationPayloads.deleteById(existing.id),
-                    // Force-write: a stale baseVersion conflict would resurrect
-                    // the placeholder row from the server's current copy.
+                    payload = MutationPayloads.sessionDeliverySplit(
+                        entity = existing,
+                        splitCount = currentPackages,
+                        targetStatus = targetStatus,
+                        targetCustomerId = customerId,
+                        latitude = assignGeo?.latitude,
+                        longitude = assignGeo?.longitude,
+                        locationAccuracy = assignGeo?.accuracyMeters,
+                    ),
                     baseVersion = null,
                 )
             } else {
+                // Partial assign: local decrement + assigned row (offline),
+                // but ONE atomic split mutation instead of two disconnected
+                // force-writes that retries could interleave/corrupt.
                 val remainder = existing.copy(packages = (currentPackages - count).toString())
                 sessionDao.upsertDelivery(remainder)
-                outboxWriter.enqueueUpsert(
+                val assigned = SessionDeliveryEntity(
+                    id = IdGenerator.newId(),
+                    sessionId = existing.sessionId,
+                    incomingId = existing.incomingId,
+                    customerId = customerId,
+                    packages = count.toString(),
+                    status = targetStatus,
+                    createdAt = now,
+                    serverVersion = 0,
+                )
+                sessionDao.upsertDelivery(assigned)
+                outboxDao.deletePendingForEntity(existing.id)
+                outboxWriter.enqueue(
                     type = "session_delivery.upsert",
-                    entityId = remainder.id,
-                    payload = MutationPayloads.sessionDelivery(remainder),
-                    // Force-write (see delete above): avoids conflict-resurrect loops.
+                    entityId = existing.id,
+                    payload = MutationPayloads.sessionDeliverySplit(
+                        entity = existing,
+                        splitCount = count,
+                        targetStatus = targetStatus,
+                        targetCustomerId = customerId,
+                        latitude = assignGeo?.latitude,
+                        longitude = assignGeo?.longitude,
+                        locationAccuracy = assignGeo?.accuracyMeters,
+                    ),
+                    baseVersion = null,
+                )
+                // The assigned row is created server-side by the split; only
+                // enqueue its own upsert when it carries captured geo the
+                // split payload didn't (kept simple: split covers geo too).
+            }
+            // Keep the incoming total authoritative after local changes.
+            val total = sessionDao.deliveriesForIncoming(incoming.id)
+                .sumOf { it.packages.toIntOrNull() ?: 0 }
+            if (total.toString() != incoming.packages) {
+                val updatedIncoming = incoming.copy(packages = total.toString())
+                sessionDao.upsertIncoming(updatedIncoming)
+                outboxDao.deletePendingForEntity(incoming.id)
+                outboxWriter.enqueue(
+                    type = "incoming.upsert",
+                    entityId = incoming.id,
+                    payload = MutationPayloads.incoming(updatedIncoming),
                     baseVersion = null,
                 )
             }
-            val assigned = SessionDeliveryEntity(
-                id = IdGenerator.newId(),
-                sessionId = existing.sessionId,
-                incomingId = existing.incomingId,
-                customerId = customerId,
-                packages = count.toString(),
-                status = targetStatus,
-                createdAt = now,
-                serverVersion = 0,
-            )
-            sessionDao.upsertDelivery(assigned)
-            val assignGeo = captureGeocodeFix(assigned.customerId, targetStatus, STATUS_PENDING)
-            outboxWriter.enqueueUpsert(
-                type = "session_delivery.upsert",
-                entityId = assigned.id,
-                payload = MutationPayloads.sessionDelivery(assigned, assignGeo?.latitude, assignGeo?.longitude, assignGeo?.accuracyMeters),
-                baseVersion = null,
-            )
-            // The server decrements incoming packages on delivery delete but
-            // may not restore them on the compensating create; force a full
-            // incoming upsert with the correct total after the mutations.
-            val total = sessionDao.deliveriesForIncoming(incoming.id)
-                .sumOf { it.packages.toIntOrNull() ?: 0 }
-            val updatedIncoming = incoming.copy(packages = total.toString())
-            sessionDao.upsertIncoming(updatedIncoming)
-            outboxDao.deletePendingForEntity(incoming.id)
-            outboxWriter.enqueue(
-                type = "incoming.upsert",
-                entityId = incoming.id,
-                payload = MutationPayloads.incoming(updatedIncoming),
-                baseVersion = null,
-            )
             recalcSessionTotals(existing.sessionId)
             Result.success(Unit)
         } catch (e: Exception) {

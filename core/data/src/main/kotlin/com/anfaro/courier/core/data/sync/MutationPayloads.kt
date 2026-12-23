@@ -211,6 +211,33 @@ object MutationPayloads {
             putNullable("note", entity.note)
         }
 
+    /**
+     * Atomic server-side split/convert: one mutation decrements (or, when
+     * [targetCustomerId] is set on a full-consume, converts) the original
+     * row and creates the assigned row server-side — no disconnected
+     * delete+create pair for retries to corrupt.
+     */
+    fun sessionDeliverySplit(
+        entity: SessionDeliveryEntity,
+        splitCount: Int,
+        targetStatus: String,
+        targetCustomerId: String? = null,
+        latitude: String? = null,
+        longitude: String? = null,
+        locationAccuracy: Int? = null,
+    ): JsonObject = buildJsonObject {
+        put("id", entity.id)
+        put("sessionId", entity.sessionId)
+        put("incomingId", entity.incomingId)
+        put("packages", entity.packages)
+        put("status", targetStatus)
+        put("splitCount", splitCount)
+        if (targetCustomerId != null) put("customerId", targetCustomerId)
+        if (latitude != null) put("latitude", latitude)
+        if (longitude != null) put("longitude", longitude)
+        if (locationAccuracy != null) put("locationAccuracy", locationAccuracy)
+    }
+
     fun deleteById(id: String): JsonObject = buildJsonObject {
         put("id", id)
     }

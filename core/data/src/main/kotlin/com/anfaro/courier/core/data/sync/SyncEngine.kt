@@ -495,6 +495,23 @@ class SyncEngine @Inject constructor(
         )
     }
 
+/**
+     * Version guard for pulled entities: a stale event (seq order is not
+     * the same as version order across retries/conflicts) must never
+     * overwrite a newer local row. Local optimistic writes carry
+     * serverVersion 0 until pushed; a pulled payload with version 0 is
+     * only applied when we have nothing newer.
+     */
+    private suspend fun shouldApplyVersion(entity: String, entityId: String, incomingVersion: Int): Boolean {
+        val localVersion = when (entity) {
+            "session" -> sessionDao.getById(entityId)?.serverVersion
+            "incoming" -> sessionDao.getIncomingById(entityId)?.serverVersion
+            "session_delivery" -> sessionDao.getDeliveryById(entityId)?.serverVersion
+            else -> null
+        } ?: return true
+        return incomingVersion > localVersion
+    }
+
     private suspend fun applyEntityData(
         entity: String?,
         data: JsonObject,
@@ -516,9 +533,21 @@ class SyncEngine @Inject constructor(
                 clusterDao.upsertLinks(listOf(it))
             }
             "customer_visit" -> customerVisitFromJson(data)?.let { visitDao.upsert(it) }
-            "session" -> sessionFromJson(data)?.let { sessionDao.upsert(it) }
-            "incoming" -> incomingFromJson(data)?.let { sessionDao.upsertIncoming(it) }
-            "session_delivery" -> sessionDeliveryFromJson(data)?.let { sessionDao.upsertDelivery(it) }
+            "session" -> sessionFromJson(data)?.let { parsed ->
+                if (shouldApplyVersion("session", parsed.id, parsed.serverVersion)) {
+                    sessionDao.upsert(parsed)
+                }
+            }
+            "incoming" -> incomingFromJson(data)?.let { parsed ->
+                if (shouldApplyVersion("incoming", parsed.id, parsed.serverVersion)) {
+                    sessionDao.upsertIncoming(parsed)
+                }
+            }
+            "session_delivery" -> sessionDeliveryFromJson(data)?.let { parsed ->
+                if (shouldApplyVersion("session_delivery", parsed.id, parsed.serverVersion)) {
+                    sessionDao.upsertDelivery(parsed)
+                }
+            }
             "saved_route" -> savedRouteFromJson(data)?.let { savedRouteDao.upsert(it) }
             "salary_payout" -> salaryPayoutFromJson(data)?.let { salaryDao.upsertPayout(it) }
             "salary_adjustment" -> salaryAdjustmentFromJson(data)?.let { salaryDao.upsertAdjustment(it) }
