@@ -580,13 +580,8 @@ class SessionRepository @Inject constructor(
                 // force-writes that retries could interleave/corrupt.
                 val remainder = existing.copy(packages = (currentPackages - count).toString())
                 sessionDao.upsertDelivery(remainder)
-                // NOTE: no local upsert of the assigned row — the server's
-                // split creates it with a deterministic id derived from
-                // this mutation's clientMutationId, and the row arrives
-                // via extra.splitDelivery (push result) / pull. Keeping a
-                // local twin with a random id doubled the delivery.
                 outboxDao.deletePendingForEntity(existing.id)
-                outboxWriter.enqueue(
+                val mutationId = outboxWriter.enqueue(
                     type = "session_delivery.upsert",
                     entityId = existing.id,
                     payload = MutationPayloads.sessionDeliverySplit(
@@ -600,24 +595,29 @@ class SessionRepository @Inject constructor(
                     ),
                     baseVersion = null,
                 )
-                // The assigned row is created server-side by the split; only
-                // enqueue its own upsert when it carries captured geo the
-                // split payload didn't (kept simple: split covers geo too).
-            }
-            // Keep the incoming total authoritative after local changes.
-            val total = sessionDao.deliveriesForIncoming(incoming.id)
-                .sumOf { it.packages.toIntOrNull() ?: 0 }
-            if (total.toString() != incoming.packages) {
-                val updatedIncoming = incoming.copy(packages = total.toString())
-                sessionDao.upsertIncoming(updatedIncoming)
-                outboxDao.deletePendingForEntity(incoming.id)
-                outboxWriter.enqueue(
-                    type = "incoming.upsert",
-                    entityId = incoming.id,
-                    payload = MutationPayloads.incoming(updatedIncoming),
-                    baseVersion = null,
+                // Instant local row under the SAME deterministic id the
+                // server will mint for this mutation's split row — push
+                // confirmation (extra.splitDelivery) upserts this very row
+                // instead of creating a twin, and a retried split converges
+                // on it. Mirrors deterministicIdFromMutation (server).
+                val assignedId = deterministicSplitId(mutationId)
+                sessionDao.upsertDelivery(
+                    SessionDeliveryEntity(
+                        id = assignedId,
+                        sessionId = existing.sessionId,
+                        incomingId = existing.incomingId,
+                        customerId = customerId,
+                        packages = count.toString(),
+                        status = targetStatus,
+                        createdAt = now,
+                        serverVersion = 0,
+                    ),
                 )
             }
+            // No compensating incoming upsert: the server re-derives
+            // incomings.packages atomically inside the split mutation.
+            // (The old client-side recompute read local rows that didn't
+            // include the split row yet and wrote back a wrong total.)
             recalcSessionTotals(existing.sessionId)
             Result.success(Unit)
         } catch (e: Exception) {
@@ -867,6 +867,21 @@ class SessionRepository @Inject constructor(
         ): Boolean {
             if (existingStatus == newStatus && existingPackages == newPackages) return true
             return !isTerminalStatus(existingStatus)
+        }
+
+        /**
+         * Mirrors the server's deterministicIdFromMutation(clientMutationId, "split"):
+         * SHA-256 of "split:<id>", first 7 bytes mapped into the nanoid alphabet.
+         */
+        fun deterministicSplitId(clientMutationId: String): String {
+            val hash = java.security.MessageDigest.getInstance("SHA-256")
+                .digest("split:$clientMutationId".toByteArray(Charsets.UTF_8))
+            val alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+            return buildString(7) {
+                for (i in 0 until 7) {
+                    append(alphabet[(hash[i].toInt() and 0xFF) % alphabet.length])
+                }
+            }
         }
 
         fun isValidSplit(splitCount: Int, currentPackages: Int): Boolean =
