@@ -1,6 +1,8 @@
 package com.anfaro.courier.core.data.repository
 
 import com.anfaro.courier.core.data.sync.SyncEngine
+import com.anfaro.courier.core.network.isTimeoutFailure
+import com.anfaro.courier.core.network.isUnknownHostFailure
 import com.anfaro.courier.core.data.sync.SyncSummary
 import com.anfaro.courier.core.database.dao.OutboxDao
 import com.anfaro.courier.core.database.dao.SyncStateDao
@@ -67,11 +69,7 @@ class SyncRepository @Inject constructor(
     suspend fun testConnection(): com.anfaro.courier.core.network.ConnectionTestResult =
         connectionDiagnostics.test(serverBaseUrl)
 
-    private fun isTimeoutError(e: Exception): Boolean {
-        val name = e.javaClass.simpleName.lowercase()
-        val message = e.message?.lowercase().orEmpty()
-        return "timeout" in name || "timeout" in message || "timed out" in message
-    }
+    private fun isTimeoutError(e: Exception): Boolean = e.isTimeoutFailure()
 
     suspend fun sync(fullPull: Boolean = false, forceRepair: Boolean = false): Result<SyncSummary> {
         if (_state.value.isSyncing) {
@@ -89,8 +87,8 @@ class SyncRepository @Inject constructor(
             throw e
         } catch (e: Exception) {
             val kind = when {
+                e.isUnknownHostFailure() -> SYNC_DNS_ERROR
                 isTimeoutError(e) -> SYNC_TIMEOUT_ERROR
-                e is java.net.UnknownHostException -> SYNC_DNS_ERROR
                 else -> null
             }
             _state.update {

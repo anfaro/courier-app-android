@@ -17,6 +17,9 @@ import com.anfaro.courier.core.database.entity.OutboxStatus
 import com.anfaro.courier.core.database.entity.SyncStateEntity
 import com.anfaro.courier.core.network.ApiException
 import com.anfaro.courier.core.network.SyncApi
+import com.anfaro.courier.core.network.isConnectTimeoutFailure
+import com.anfaro.courier.core.network.isTimeoutFailure
+import com.anfaro.courier.core.network.isUnknownHostFailure
 import com.anfaro.courier.core.network.model.PullChangeDto
 import com.anfaro.courier.core.network.model.PushMutationDto
 import kotlinx.coroutines.flow.first
@@ -713,7 +716,19 @@ class SyncEngine @Inject constructor(
     private suspend fun <T> runAuthorized(session: Session, call: suspend (Session) -> T): T {
         val current = sessionStore.session.value ?: session
         return try {
-            call(current)
+            try {
+                call(current)
+            } catch (dnsError: Exception) {
+                // A fresh-client diagnostic can succeed while the shared
+                // Ktor client hits a transient resolver/network-selection
+                // failure (common right after Wi-Fi/mobile switches).
+                // UnknownHost means the request never reached the server,
+                // so one delayed retry is safe for reads and for pushes
+                // protected by the server idempotency ledger.
+                if (!dnsError.isUnknownHostFailure()) throw dnsError
+                delay(DNS_RETRY_DELAY_MS)
+                call(sessionStore.session.value ?: current)
+            }
         } catch (e: ApiException) {
             if (e.statusCode != 401) throw e
             val refreshedSession = refreshMutex.withLock {
@@ -778,5 +793,6 @@ class SyncEngine @Inject constructor(
         private const val MAX_PHOTO_UPLOADS_PER_RUN = 3
         private const val PHOTO_UPLOAD_BUDGET_MS = 60_000L
         private const val MAX_PHOTO_ATTEMPTS = 5
+        private const val DNS_RETRY_DELAY_MS = 750L
     }
 }
