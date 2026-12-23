@@ -94,6 +94,7 @@ class SettingsViewModel @Inject constructor(
         SyncMeta(cursor = cursor, lastSyncAt = lastSyncAt, state = state)
     }
 
+    @Suppress("UNCHECKED_CAST")
     val uiState: StateFlow<SettingsUiState> = combine(
         profileAndForm,
         syncInfo,
@@ -101,7 +102,13 @@ class SettingsViewModel @Inject constructor(
         _message,
         syncRepository.pendingByType,
         _connectionTest,
-    ) { (profile, form), info, meta, message, pendingByType, connectionTest ->
+    ) { values ->
+        val (profile, form) = values[0] as Pair<ProfileEntity?, ProfileFormState?>
+        val info = values[1] as SyncInfo
+        val meta = values[2] as SyncMeta
+        val message = values[3] as String?
+        val pendingByType = values[4] as List<com.anfaro.courier.core.database.dao.PendingTypeCount>
+        val connectionTest = values[5] as Pair<Boolean, com.anfaro.courier.core.network.ConnectionTestResult?>
         val effectiveForm = form ?: profile?.let { formFromProfile(it) }
         SettingsUiState(
             profile = profile,
