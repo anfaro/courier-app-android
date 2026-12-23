@@ -722,6 +722,7 @@ private fun SessionDetailScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = stringResource(R.string.cd_session_back),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                         Column(
@@ -1302,6 +1303,7 @@ private fun IncomingDetailScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = stringResource(R.string.cd_session_back),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 Column(
@@ -1325,6 +1327,7 @@ private fun IncomingDetailScreen(
                         Icon(
                             imageVector = Icons.Outlined.Edit,
                             contentDescription = stringResource(R.string.cd_session_edit_incoming),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                     IconButton(onClick = { showDeleteConfirm = true }) {
@@ -1332,6 +1335,7 @@ private fun IncomingDetailScreen(
                             imageVector = Icons.Outlined.Delete,
                             contentDescription = stringResource(R.string.cd_session_delete),
                             tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
