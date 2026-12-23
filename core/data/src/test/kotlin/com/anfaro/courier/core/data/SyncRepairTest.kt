@@ -1,8 +1,11 @@
 package com.anfaro.courier.core.data
 
+import com.anfaro.courier.core.data.repository.HousePhotoRepository
 import com.anfaro.courier.core.data.sync.isSupersededByPending
+import com.anfaro.courier.core.data.sync.repairableReset
 import com.anfaro.courier.core.database.entity.OutboxMutationEntity
 import com.anfaro.courier.core.database.entity.OutboxStatus
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,6 +56,65 @@ class SyncRepairTest {
                 stale,
                 listOf(item("n3", "CUST001", createdAt = 50)),
             ),
+        )
+    }
+
+    private fun issue(
+        type: String,
+        status: String = OutboxStatus.CONFLICT,
+        lastError: String? = "Version conflict",
+        baseVersion: Int? = 7,
+    ) = OutboxMutationEntity(
+        id = "m-$type",
+        type = type,
+        entityId = "ENT0001",
+        payloadJson = "{}",
+        baseVersion = baseVersion,
+        status = status,
+        attempts = 3,
+        lastError = lastError,
+        createdAt = 100,
+        updatedAt = 100,
+    )
+
+    @Test
+    fun sessionDeleteConflictIsResetForRetry() {
+        val repaired = repairableReset(issue("session.delete"))
+        assertEquals(OutboxStatus.PENDING, repaired?.status)
+        assertEquals(null, repaired?.baseVersion)
+        assertEquals(0, repaired?.attempts)
+        assertEquals(null, repaired?.lastError)
+    }
+
+    @Test
+    fun everyDeleteTypeIsResetForRetry() {
+        listOf(
+            "customer.delete", "cluster.delete", "session.delete", "incoming.delete",
+            "session_delivery.delete", "saved_route.delete", "expense.delete",
+            "salary_payout.delete", "salary_adjustment.delete",
+        ).forEach { type ->
+            val repaired = repairableReset(issue(type, status = OutboxStatus.FAILED))
+            assertEquals(type, OutboxStatus.PENDING, repaired?.status)
+            assertEquals(type, null, repaired?.baseVersion)
+        }
+    }
+
+    @Test
+    fun nonCustomerUpsertsAreResetButIncomingOnlyAfterAlreadyExists() {
+        assertEquals(
+            OutboxStatus.PENDING,
+            repairableReset(issue("expense.upsert"))?.status,
+        )
+        assertEquals(null, repairableReset(issue("incoming.upsert", lastError = "Version conflict")))
+        assertEquals(
+            OutboxStatus.PENDING,
+            repairableReset(issue("incoming.upsert", lastError = "Incoming already exists"))?.status,
+        )
+        // customer.upsert is healed by the caller, never reset blindly here.
+        assertEquals(null, repairableReset(issue("customer.upsert")))
+        assertEquals(
+            OutboxStatus.PENDING,
+            repairableReset(issue(HousePhotoRepository.PHOTO_UPLOAD_TYPE))?.status,
         )
     }
 }

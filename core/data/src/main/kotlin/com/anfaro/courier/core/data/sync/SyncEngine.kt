@@ -67,6 +67,35 @@ internal fun isSupersededByPending(
         other.createdAt >= item.createdAt
 }
 
+/**
+ * Whether a terminal FAILED/CONFLICT outbox item should be reset to
+ * PENDING with baseVersion dropped:
+ * - every `.upsert` (server resolves by id; client payload is the
+ *   latest local state) except `incoming.upsert`, which only retries
+ *   after an "already exists" conflict (re-run as update), and
+ *   `customer.upsert`, whose caller may also heal a blank address;
+ * - every `.delete` (a stale baseVersion must never strand a delete —
+ *   the server treats a missing row as an already-applied delete);
+ * - photo uploads (handled by their own retry budget).
+ */
+internal fun repairableReset(item: OutboxMutationEntity): OutboxMutationEntity? {
+    fun reset(it: OutboxMutationEntity): OutboxMutationEntity = it.copy(
+        status = OutboxStatus.PENDING,
+        attempts = 0,
+        lastError = null,
+        baseVersion = null,
+    )
+    return when {
+        item.type == HousePhotoRepository.PHOTO_UPLOAD_TYPE -> reset(item)
+        item.type == "customer.upsert" -> null // caller heals blank address first
+        item.type == "incoming.upsert" ->
+            if (item.lastError?.contains("already exists") == true) reset(item) else null
+        item.type.endsWith(".delete") -> reset(item)
+        item.type.endsWith(".upsert") -> reset(item)
+        else -> null
+    }
+}
+
 @Singleton
 class SyncEngine @Inject constructor(
     private val sessionStore: SessionStore,
@@ -181,7 +210,11 @@ class SyncEngine @Inject constructor(
                     }
                     "conflict" -> {
                         val current = result.current
-                        if (current != null) {
+                        // Never resurrect a locally-deleted entity from a
+                        // delete conflict's `current`: the repaired delete
+                        // (baseVersion dropped) retries next sync and the
+                        // server treats a missing row as already deleted.
+                        if (current != null && !mutation.type.endsWith(".delete")) {
                             applyEntityData(
                                 entity = entity,
                                 data = current,
@@ -317,30 +350,19 @@ class SyncEngine @Inject constructor(
             lastError = null,
             updatedAt = now,
         )
-        return when (item.type) {
-            "customer.upsert" -> {
-                val payload = parsePayload(item) ?: return null
-                var repaired = item.copy(baseVersion = null)
-                if (payload.address.isNullOrBlank()) {
-                    val fixed = fixedAddressFor(item, payload)
-                    healPlaceholderRoom(fixed)
-                    repaired = repaired.copy(
-                        payloadJson = MutationPayloads.withStringField(payload.json, "address", fixed).toString(),
-                    )
-                }
-                reset(repaired)
+        if (item.type == "customer.upsert") {
+            val payload = parsePayload(item) ?: return null
+            var repaired = item.copy(baseVersion = null)
+            if (payload.address.isNullOrBlank()) {
+                val fixed = fixedAddressFor(item, payload)
+                healPlaceholderRoom(fixed)
+                repaired = repaired.copy(
+                    payloadJson = MutationPayloads.withStringField(payload.json, "address", fixed).toString(),
+                )
             }
-            "incoming.upsert" -> {
-                if (item.lastError?.contains("already exists") == true) {
-                    reset(item.copy(baseVersion = null))
-                } else {
-                    null
-                }
-            }
-            "session.upsert", "session_delivery.upsert" -> reset(item.copy(baseVersion = null))
-            HousePhotoRepository.PHOTO_UPLOAD_TYPE -> reset(item)
-            else -> null
+            return reset(repaired)
         }
+        return repairableReset(item)?.let { reset(it) }
     }
 
     private fun isPermanentPhotoFailure(error: Throwable): Boolean = when (error) {
