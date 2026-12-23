@@ -94,4 +94,8 @@
     <string name="settings_conn_http">Server answered with an error</string>
     <string name="settings_conn_addresses">Addresses: %1$s</string>
     <string name="settings_conn_elapsed">%1$d ms · %2$d address(es)</string>
+    <string name="settings_sync_phase_repair">Repairing stuck sync items…</string>
+    <string name="settings_sync_phase_photos">Uploading photos…</string>
+    <string name="settings_sync_phase_push">Sending changes to server…</string>
+    <string name="settings_sync_phase_pull">Receiving changes from server…</string>
 </resources>

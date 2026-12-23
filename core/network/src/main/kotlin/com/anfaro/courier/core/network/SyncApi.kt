@@ -42,6 +42,15 @@ class SyncApi @Inject constructor(
             parameter("limit", limit)
             if (full) parameter("full", "true")
             if (!entities.isNullOrEmpty()) parameter("entities", entities.joinToString(","))
+            timeout {
+                // A 300-change page plus server-side snapshot work can
+                // legitimately exceed the global 30s request cap on slow
+                // links; give pull the same headroom as push. The server
+                // sync routes are configured for 60s.
+                requestTimeoutMillis = 90_000
+                socketTimeoutMillis = 90_000
+                connectTimeoutMillis = 15_000
+            }
         }
         return response.requireBody()
     }

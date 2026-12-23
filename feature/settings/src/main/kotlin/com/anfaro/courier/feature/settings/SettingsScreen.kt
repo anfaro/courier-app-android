@@ -352,6 +352,24 @@ fun SettingsScreen(
                     val syncState = state.syncState
                     if (syncState.isSyncing) {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        val phaseText = when (syncState.phase) {
+                            com.anfaro.courier.core.data.sync.SyncPhase.REPAIR ->
+                                stringResource(R.string.settings_sync_phase_repair)
+                            com.anfaro.courier.core.data.sync.SyncPhase.PHOTO_UPLOAD ->
+                                stringResource(R.string.settings_sync_phase_photos)
+                            com.anfaro.courier.core.data.sync.SyncPhase.PUSH ->
+                                stringResource(R.string.settings_sync_phase_push)
+                            com.anfaro.courier.core.data.sync.SyncPhase.PULL ->
+                                stringResource(R.string.settings_sync_phase_pull)
+                            com.anfaro.courier.core.data.sync.SyncPhase.IDLE -> null
+                        }
+                        if (phaseText != null) {
+                            Text(
+                                text = phaseText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     val summary = syncState.lastSummary
                     if (summary != null) {

@@ -23,6 +23,9 @@ import com.anfaro.courier.core.network.isUnknownHostFailure
 import com.anfaro.courier.core.network.model.PullChangeDto
 import com.anfaro.courier.core.network.model.PushMutationDto
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,6 +37,14 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import javax.inject.Inject
 import javax.inject.Singleton
+
+enum class SyncPhase {
+    IDLE,
+    REPAIR,
+    PHOTO_UPLOAD,
+    PUSH,
+    PULL,
+}
 
 data class SyncSummary(
     val pushed: Int = 0,
@@ -75,27 +86,37 @@ class SyncEngine @Inject constructor(
     private val syncMutex = Mutex()
     private val refreshMutex = Mutex()
 
+    private val _phase = MutableStateFlow(SyncPhase.IDLE)
+    val phase: StateFlow<SyncPhase> = _phase.asStateFlow()
+
     suspend fun sync(fullPull: Boolean = false, forceRepair: Boolean = false): SyncSummary = syncMutex.withLock {
         val initialSession = sessionStore.session.value
             ?: throw IllegalStateException("Not signed in")
-        val pushed = pushOutbox(initialSession, forceRepair)
-        val activeSession = sessionStore.session.value ?: initialSession
-        val pulled = pullAll(activeSession, fullPull)
-        recalcAllSessionTotalsLocally()
-        syncStateDao.put(
-            SyncStateEntity(KEY_LAST_SYNC_AT, System.currentTimeMillis().toString()),
-        )
-        SyncSummary(
-            pushed = pushed,
-            pulled = pulled.pulled,
-            cursor = pulled.cursor,
-            snapshotApplied = pulled.snapshotApplied,
-        )
+        try {
+            val pushed = pushOutbox(initialSession, forceRepair)
+            val activeSession = sessionStore.session.value ?: initialSession
+            val pulled = pullAll(activeSession, fullPull)
+            recalcAllSessionTotalsLocally()
+            syncStateDao.put(
+                SyncStateEntity(KEY_LAST_SYNC_AT, System.currentTimeMillis().toString()),
+            )
+            SyncSummary(
+                pushed = pushed,
+                pulled = pulled.pulled,
+                cursor = pulled.cursor,
+                snapshotApplied = pulled.snapshotApplied,
+            )
+        } finally {
+            _phase.value = SyncPhase.IDLE
+        }
     }
 
     private suspend fun pushOutbox(initialSession: Session, forceRepair: Boolean = false): Int {
+        _phase.value = SyncPhase.REPAIR
         repairKnownIssues(forceRepair)
+        _phase.value = SyncPhase.PHOTO_UPLOAD
         var pushed = processPendingPhotoUploads()
+        _phase.value = SyncPhase.PUSH
         val pending = outboxDao.pending()
             .filter { it.type != HousePhotoRepository.PHOTO_UPLOAD_TYPE }
         if (pending.isEmpty()) return pushed
@@ -114,10 +135,11 @@ class SyncEngine @Inject constructor(
                 // Server applies mutations sequentially and records each
                 // result in its idempotency ledger, so a timed-out batch
                 // replays the applied prefix fast on immediate retry.
-                // (Ktor types aren't on this module's classpath; match by name.)
-                val typeName = e.javaClass.simpleName.lowercase()
-                val isTimeout = "timeout" in typeName || "timed out" in (e.message?.lowercase().orEmpty())
-                val isConnectTimeout = "connect" in typeName
+                // Classify by walking the cause chain (Ktor may wrap the
+                // underlying OkHttp timeout); DNS failures already got
+                // their one retry inside runAuthorized.
+                val isTimeout = e.isTimeoutFailure()
+                val isConnectTimeout = e.isConnectTimeoutFailure() || e.isUnknownHostFailure()
                 if (isTimeout && !isConnectTimeout) {
                     runAuthorized(sessionStore.session.value ?: session) { activeSession ->
                         syncApi.push(
@@ -435,6 +457,7 @@ class SyncEngine @Inject constructor(
     }
 
     private suspend fun pullAll(initialSession: Session, fullPull: Boolean): PullOutcome {
+        _phase.value = SyncPhase.PULL
         var requestCursor = if (fullPull) {
             0L
         } else {

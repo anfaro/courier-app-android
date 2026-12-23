@@ -14,11 +14,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
 data class SyncUiState(
     val isSyncing: Boolean = false,
+    val phase: com.anfaro.courier.core.data.sync.SyncPhase = com.anfaro.courier.core.data.sync.SyncPhase.IDLE,
     val lastSummary: SyncSummary? = null,
     val error: String? = null,
 )
@@ -34,6 +36,18 @@ class SyncRepository @Inject constructor(
 ) {
     private val _state = MutableStateFlow(SyncUiState())
     val state: StateFlow<SyncUiState> = _state.asStateFlow()
+
+    private val phaseScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default,
+    )
+
+    init {
+        phaseScope.launch {
+            syncEngine.phase.collect { phase ->
+                _state.update { it.copy(phase = phase) }
+            }
+        }
+    }
 
     companion object {
         const val SYNC_TIMEOUT_ERROR = "SYNC_TIMEOUT"

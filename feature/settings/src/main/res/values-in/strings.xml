@@ -94,4 +94,8 @@
     <string name="settings_conn_http">Server menjawab dengan kesalahan</string>
     <string name="settings_conn_addresses">Alamat: %1$s</string>
     <string name="settings_conn_elapsed">%1$d ms · %2$d alamat</string>
+    <string name="settings_sync_phase_repair">Memperbaiki item sinkron yang macet…</string>
+    <string name="settings_sync_phase_photos">Mengunggah foto…</string>
+    <string name="settings_sync_phase_push">Mengirim perubahan ke server…</string>
+    <string name="settings_sync_phase_pull">Menerima perubahan dari server…</string>
 </resources>

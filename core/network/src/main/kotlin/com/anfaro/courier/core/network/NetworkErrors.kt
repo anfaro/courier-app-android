@@ -25,7 +25,8 @@ fun Throwable.isConnectTimeoutFailure(): Boolean = causeChain().any { error ->
     ("connect" in name && "timeout" in name) ||
         ("connect" in name && "timed out" in message) ||
         "connect timeout" in message ||
-        "connect timed out" in message
+        "connect timed out" in message ||
+        "connection timed out" in message
 }
 
 private fun Throwable.causeChain(): Sequence<Throwable> = generateSequence(this) { it.cause }
