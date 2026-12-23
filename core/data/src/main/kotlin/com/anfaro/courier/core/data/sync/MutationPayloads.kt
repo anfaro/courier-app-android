@@ -73,6 +73,8 @@ object MutationPayloads {
         put("address", entity.address)
         putNullable("latitude", entity.latitude)
         putNullable("longitude", entity.longitude)
+        if (entity.locationAccuracy != null) put("locationAccuracy", entity.locationAccuracy)
+        putNullable("geocodeSource", entity.geocodeSource)
         putNullable("housePictureUrl", entity.housePictureUrl ?: photos.firstOrNull())
         put(
             "housePictures",
@@ -133,6 +135,7 @@ object MutationPayloads {
         entity: SessionDeliveryEntity,
         latitude: String? = null,
         longitude: String? = null,
+        locationAccuracy: Int? = null,
     ): JsonObject = buildJsonObject {
         put("id", entity.id)
         put("sessionId", entity.sessionId)
@@ -142,6 +145,7 @@ object MutationPayloads {
         put("status", entity.status)
         if (latitude != null) put("latitude", latitude)
         if (longitude != null) put("longitude", longitude)
+        if (locationAccuracy != null) put("locationAccuracy", locationAccuracy)
     }
 
     fun customerVisit(entity: CustomerVisitEntity): JsonObject = buildJsonObject {

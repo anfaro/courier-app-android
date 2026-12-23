@@ -742,6 +742,7 @@ class CustomersViewModel @Inject constructor(
                 ?: CustomerEntity(id = current.customerId, name = "", address = "")
             val remoteDraft = current.draftPhotos.filterNot { StagedPhotos.isStaged(it) }
             val stagedDraft = current.draftPhotos.filter { StagedPhotos.isStaged(it) }
+            val coordsChanged = latRaw != (base.latitude ?: "") || lngRaw != (base.longitude ?: "")
             val entity = base.copy(
                 name = current.name,
                 phoneNumber = current.phoneNumber,
@@ -751,6 +752,10 @@ class CustomersViewModel @Inject constructor(
                 notes = current.notes,
                 latitude = latRaw.ifBlank { null },
                 longitude = lngRaw.ifBlank { null },
+                // Manual edits (typed, my-location, pick-on-map) are never
+                // auto-overwritten; unchanged coords keep prior metadata.
+                geocodeSource = if (coordsChanged) "manual" else base.geocodeSource,
+                locationAccuracy = if (coordsChanged) null else base.locationAccuracy,
                 housePictureUrl = remoteDraft.firstOrNull(),
                 housePicturesJson = housePhotoUrlsJson(remoteDraft),
             )

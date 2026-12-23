@@ -31,6 +31,10 @@ data class CustomerEntity(
     val housePictureUrl: String? = null,
     val housePicturesJson: String? = null,
     val validHousePictureUrl: Boolean? = null,
+    /** Accuracy (meters) of the stored pin, when known. */
+    val locationAccuracy: Int? = null,
+    /** "auto" (auto-geocode) | "manual" (editor/pick-on-map) | null (unknown/legacy). */
+    val geocodeSource: String? = null,
     val landmark: String? = null,
     val accessInfo: String? = null,
     val notes: String? = null,

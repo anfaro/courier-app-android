@@ -90,4 +90,53 @@ class SessionDeliveryGuardTest {
         assertFalse(SessionRepository.isValidSplit(4, 3))
         assertFalse(SessionRepository.isValidSplit(1, 1))
     }
+
+    @Test
+    fun `auto geocode captures when no pin and skips manual pins`() {
+        assertTrue(
+            SessionRepository.shouldCaptureGeocode(
+                targetStatus = "delivered", previousStatus = "pending",
+                geocodeEnabled = true, hasPin = false,
+            ),
+        )
+        assertFalse(
+            SessionRepository.shouldCaptureGeocode(
+                targetStatus = "delivered", previousStatus = "pending",
+                geocodeEnabled = true, hasPin = true,
+                existingAccuracy = 10, geocodeSource = "manual",
+            ),
+        )
+    }
+
+    @Test
+    fun `auto geocode correction requires clearly better accuracy`() {
+        // Coarse stored pin (4000m) + good new fix (50m) -> accept.
+        assertTrue(
+            SessionRepository.isAcceptableAutoFix(
+                hasPin = true, existingAccuracy = 4000,
+                geocodeSource = "auto", newAccuracy = 50,
+            ),
+        )
+        // Coarse new fix over a decent stored pin -> reject.
+        assertFalse(
+            SessionRepository.isAcceptableAutoFix(
+                hasPin = true, existingAccuracy = 40,
+                geocodeSource = "auto", newAccuracy = 3000,
+            ),
+        )
+        // Manual pin is never replaced.
+        assertFalse(
+            SessionRepository.isAcceptableAutoFix(
+                hasPin = true, existingAccuracy = 4000,
+                geocodeSource = "manual", newAccuracy = 10,
+            ),
+        )
+        // Unknown-accuracy fix over an existing pin -> reject.
+        assertFalse(
+            SessionRepository.isAcceptableAutoFix(
+                hasPin = true, existingAccuracy = 4000,
+                geocodeSource = "auto", newAccuracy = null,
+            ),
+        )
+    }
 }

@@ -428,11 +428,11 @@ class SessionRepository @Inject constructor(
         return try {
             val updated = existing.copy(status = status, packages = packagesText)
             sessionDao.upsertDelivery(updated)
-            val geo = captureGeocode(updated.customerId, status, existing.status)
+            val geo = captureGeocodeFix(updated.customerId, status, existing.status)
             outboxWriter.enqueueUpsert(
                 type = "session_delivery.upsert",
                 entityId = updated.id,
-                payload = MutationPayloads.sessionDelivery(updated, geo?.first, geo?.second),
+                payload = MutationPayloads.sessionDelivery(updated, geo?.latitude, geo?.longitude, geo?.accuracyMeters),
                 baseVersion = existing.serverVersion.takeIf { it > 0 },
             )
             val incoming = sessionDao.getIncomingById(existing.incomingId)
@@ -498,11 +498,11 @@ class SessionRepository @Inject constructor(
                 serverVersion = 0,
             )
             sessionDao.upsertDelivery(split)
-            val splitGeo = captureGeocode(split.customerId, targetStatus, existing.status)
+            val splitGeo = captureGeocodeFix(split.customerId, targetStatus, existing.status)
             outboxWriter.enqueueUpsert(
                 type = "session_delivery.upsert",
                 entityId = split.id,
-                payload = MutationPayloads.sessionDelivery(split, splitGeo?.first, splitGeo?.second),
+                payload = MutationPayloads.sessionDelivery(split, splitGeo?.latitude, splitGeo?.longitude, splitGeo?.accuracyMeters),
                 baseVersion = null,
             )
             recalcSessionTotals(existing.sessionId)
@@ -583,11 +583,11 @@ class SessionRepository @Inject constructor(
                 serverVersion = 0,
             )
             sessionDao.upsertDelivery(assigned)
-            val assignGeo = captureGeocode(assigned.customerId, targetStatus, STATUS_PENDING)
+            val assignGeo = captureGeocodeFix(assigned.customerId, targetStatus, STATUS_PENDING)
             outboxWriter.enqueueUpsert(
                 type = "session_delivery.upsert",
                 entityId = assigned.id,
-                payload = MutationPayloads.sessionDelivery(assigned, assignGeo?.first, assignGeo?.second),
+                payload = MutationPayloads.sessionDelivery(assigned, assignGeo?.latitude, assignGeo?.longitude, assignGeo?.accuracyMeters),
                 baseVersion = null,
             )
             // The server decrements incoming packages on delivery delete but
@@ -762,24 +762,56 @@ class SessionRepository @Inject constructor(
      * updated immediately (the server applies the same fix from the
      * payload and its version-bumped update arrives via pull).
      */
-    private suspend fun captureGeocode(
+    private data class CapturedFix(val latitude: String, val longitude: String, val accuracyMeters: Int?)
+
+    private suspend fun captureGeocodeFix(
         customerId: String,
         targetStatus: String,
         previousStatus: String,
-    ): Pair<String, String>? {
+    ): CapturedFix? {
         val customer = customerDao.getById(customerId) ?: return null
         val hasPin = parseCoordinateOrNull(customer.latitude) != null &&
             parseCoordinateOrNull(customer.longitude) != null
         val geocodeEnabled = profileDao.get()?.getGeocode ?: true
-        if (!shouldCaptureGeocode(targetStatus, previousStatus, geocodeEnabled, hasPin)) {
+        if (!shouldCaptureGeocode(
+                targetStatus = targetStatus,
+                previousStatus = previousStatus,
+                geocodeEnabled = geocodeEnabled,
+                hasPin = hasPin,
+                existingAccuracy = customer.locationAccuracy,
+                geocodeSource = customer.geocodeSource,
+            )
+        ) {
             return null
         }
-        val fix = CurrentLocationFetcher.fetch(context, timeoutMs = 5_000).getOrNull()
-            ?: return null
-        val lat = String.format(java.util.Locale.US, "%.6f", fix.first)
-        val lng = String.format(java.util.Locale.US, "%.6f", fix.second)
-        customerDao.upsert(customer.copy(latitude = lat, longitude = lng))
-        return lat to lng
+        // Accuracy-aware fetch: keep listening until GPS converges
+        // (≤100m) instead of accepting the first coarse network fix.
+        val fix = CurrentLocationFetcher.fetchBest(
+            context,
+            timeoutMs = 20_000L,
+            maxAccuracyMeters = AUTO_GEOCODE_MAX_ACCURACY_METERS,
+        ).getOrNull() ?: return null
+        val accuracy = fix.accuracyMeters?.toInt()
+        if (!isAcceptableAutoFix(
+                hasPin = hasPin,
+                existingAccuracy = customer.locationAccuracy,
+                geocodeSource = customer.geocodeSource,
+                newAccuracy = accuracy,
+            )
+        ) {
+            return null
+        }
+        val lat = String.format(java.util.Locale.US, "%.6f", fix.latitude)
+        val lng = String.format(java.util.Locale.US, "%.6f", fix.longitude)
+        customerDao.upsert(
+            customer.copy(
+                latitude = lat,
+                longitude = lng,
+                locationAccuracy = accuracy,
+                geocodeSource = "auto",
+            ),
+        )
+        return CapturedFix(lat, lng, accuracy)
     }
 
     private fun parseCoordinateOrNull(value: String?): Double? {
@@ -829,16 +861,51 @@ class SessionRepository @Inject constructor(
         fun isValidAssignment(count: Int, currentPackages: Int): Boolean =
             count >= 1 && count <= currentPackages
 
+        /** Auto-geocode accepts only fixes at or below this accuracy (meters). */
+        const val AUTO_GEOCODE_MAX_ACCURACY_METERS = 100f
+
+        /**
+         * Whether a new fix may replace the stored pin: always when there
+         * is no pin; never over a manual pin; otherwise only when the new
+         * fix is at least 3x more accurate than the stored one (or the
+         * stored accuracy is unknown).
+         */
+        fun isAcceptableAutoFix(
+            hasPin: Boolean,
+            existingAccuracy: Int?,
+            geocodeSource: String?,
+            newAccuracy: Int?,
+        ): Boolean {
+            if (!hasPin) return true
+            if (geocodeSource == "manual") return false
+            if (newAccuracy == null) return false
+            if (newAccuracy > AUTO_GEOCODE_MAX_ACCURACY_METERS) return false
+            if (existingAccuracy == null) return true
+            return existingAccuracy > AUTO_GEOCODE_MAX_ACCURACY_METERS ||
+                newAccuracy * 3 < existingAccuracy
+        }
+
         fun shouldCaptureGeocode(
             targetStatus: String,
             previousStatus: String,
             geocodeEnabled: Boolean,
             hasPin: Boolean,
-        ): Boolean =
-            targetStatus == STATUS_DELIVERED &&
-                previousStatus != STATUS_DELIVERED &&
-                geocodeEnabled &&
-                !hasPin
+            existingAccuracy: Int? = null,
+            geocodeSource: String? = null,
+        ): Boolean {
+            if (targetStatus != STATUS_DELIVERED ||
+                previousStatus == STATUS_DELIVERED ||
+                !geocodeEnabled
+            ) {
+                return false
+            }
+            if (!hasPin) return true
+            // Correction path: a poor/unknown auto pin may be replaced by
+            // a clearly better fix; manual pins are never auto-captured.
+            return geocodeSource != "manual" &&
+                (existingAccuracy == null ||
+                    existingAccuracy > AUTO_GEOCODE_MAX_ACCURACY_METERS)
+        }
         private val DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
     }
 }
