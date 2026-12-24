@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -712,18 +713,24 @@ private fun GlassHeader(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (overlay != null) {
+                    // Borderless 40dp disc (matches the session/incoming
+                    // custom bar); the bordered/shadowed ~48dp circle read
+                    // oversized next to it. Touch target stays >=48dp.
                     Surface(
                         shape = CircleShape,
-                        color = tokens.cardBg,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = tokens.textSecondary,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, tokens.cardBorder),
-                        shadowElevation = 1.dp,
                     ) {
-                        IconButton(onClick = onBack) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(40.dp),
+                        ) {
                             Icon(
                                 imageVector = Icons.Outlined.ChevronLeft,
                                 contentDescription = stringResource(R.string.cd_map_back),
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
@@ -817,6 +824,7 @@ private fun GlassHeader(
                             imageVector = Icons.Outlined.Search,
                             contentDescription = stringResource(R.string.cd_open_search),
                             tint = tokens.textSecondary,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                     IconButton(onClick = onGalleryClick) {
@@ -824,6 +832,7 @@ private fun GlassHeader(
                             imageVector = Icons.Outlined.PhotoLibrary,
                             contentDescription = stringResource(R.string.cd_open_gallery),
                             tint = tokens.textSecondary,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -831,7 +840,7 @@ private fun GlassHeader(
                 // Avatar (always visible, like the web header)
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
                         .border(
@@ -845,7 +854,7 @@ private fun GlassHeader(
                     Text(
                         text = userName.firstOrNull()?.uppercase() ?: "?",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
