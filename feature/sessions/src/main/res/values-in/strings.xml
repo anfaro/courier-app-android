@@ -120,4 +120,20 @@
     <string name="cd_session_edit_placeholder">Ubah paket placeholder</string>
     <string name="incoming_placeholder_delete">Hapus placeholder</string>
     <string name="incoming_placeholder_delete_confirm">Ketuk lagi untuk menghapus</string>
+    <string name="timeline_title">Linimasa Hari</string>
+    <string name="timeline_open">Linimasa Hari</string>
+    <string name="timeline_filter_all">Semua</string>
+    <string name="timeline_summary_delivered">%1$d/%2$d terkirim</string>
+    <string name="timeline_recorded">%1$d dari %2$d titik punya waktu tercatat</string>
+    <string name="timeline_longest_pause">Jeda terpanjang</string>
+    <string name="timeline_incoming">Incoming #%1$d</string>
+    <string name="timeline_incoming_sub">%1$d/%2$d terkirim</string>
+    <string name="timeline_stop_number">Titik #%1$d</string>
+    <string name="timeline_no_time">Waktu tidak tercatat</string>
+    <string name="timeline_unassigned">Paket belum ditugaskan</string>
+    <string name="timeline_unrecorded_header">Titik tanpa catatan waktu</string>
+    <string name="timeline_leg_min">%1$d mnt</string>
+    <string name="timeline_leg_km">≈%1$.1f km</string>
+    <string name="timeline_leg_min_km">%1$d mnt · ≈%2$.1f km</string>
+    <string name="timeline_empty">Tidak ada pengiriman di sesi ini.</string>
 </resources>

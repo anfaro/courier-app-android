@@ -108,6 +108,8 @@ data class SessionDeliveryEntity(
     val customerId: String,
     val packages: String = "1",
     val status: String = "pending",
+    /** Epoch millis when the delivery entered its current status; null while pending. */
+    val statusAt: Long? = null,
     val createdAt: Long? = null,
     val serverVersion: Int = 0,
 )

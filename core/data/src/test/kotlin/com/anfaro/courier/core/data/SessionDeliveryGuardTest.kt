@@ -2,7 +2,9 @@ package com.anfaro.courier.core.data
 
 import com.anfaro.courier.core.data.repository.PlaceholderCustomer
 import com.anfaro.courier.core.data.repository.SessionRepository
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -120,6 +122,23 @@ class SessionDeliveryGuardTest {
                 existingAccuracy = 10, geocodeSource = "manual",
             ),
         )
+    }
+
+    @Test
+    fun `statusAt stamps on entering a non-pending status`() {
+        assertEquals(1000L, SessionRepository.resolveStatusAt("pending", "delivered", null, 1000L))
+        assertEquals(1000L, SessionRepository.resolveStatusAt("pending", "returned", null, 1000L))
+        assertEquals(1000L, SessionRepository.resolveStatusAt("rescheduled", "delivered", 500L, 1000L))
+    }
+
+    @Test
+    fun `statusAt preserves on package-only edits and clears back to pending`() {
+        // Package-only edit while status is unchanged keeps the stamp.
+        assertEquals(500L, SessionRepository.resolveStatusAt("delivered", "delivered", 500L, 1000L))
+        // Legacy row without a stamp gets one now rather than staying null.
+        assertEquals(1000L, SessionRepository.resolveStatusAt("delivered", "delivered", null, 1000L))
+        assertNull(SessionRepository.resolveStatusAt("rescheduled", "pending", 500L, 1000L))
+        assertNull(SessionRepository.resolveStatusAt("pending", "pending", null, 1000L))
     }
 
     @Test

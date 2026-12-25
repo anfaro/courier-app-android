@@ -143,6 +143,11 @@ object MutationPayloads {
         put("customerId", entity.customerId)
         put("packages", entity.packages)
         put("status", entity.status)
+        if (entity.statusAt != null) {
+            put("statusAt", Instant.ofEpochMilli(entity.statusAt).toString())
+        } else {
+            put("statusAt", JsonNull)
+        }
         if (latitude != null) put("latitude", latitude)
         if (longitude != null) put("longitude", longitude)
         if (locationAccuracy != null) put("locationAccuracy", locationAccuracy)
@@ -222,6 +227,7 @@ object MutationPayloads {
         splitCount: Int,
         targetStatus: String,
         targetCustomerId: String? = null,
+        statusAtMillis: Long? = null,
         latitude: String? = null,
         longitude: String? = null,
         locationAccuracy: Int? = null,
@@ -231,6 +237,7 @@ object MutationPayloads {
         put("incomingId", entity.incomingId)
         put("packages", entity.packages)
         put("status", targetStatus)
+        put("statusAt", statusAtMillis?.let { Instant.ofEpochMilli(it).toString() } ?: JsonNull)
         put("splitCount", splitCount)
         if (targetCustomerId != null) put("customerId", targetCustomerId)
         if (latitude != null) put("latitude", latitude)

@@ -44,6 +44,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
@@ -165,6 +166,7 @@ private sealed interface SessionsDestination {
     data object List : SessionsDestination
     data class Detail(val sessionId: String) : SessionsDestination
     data class Incoming(val sessionId: String, val incomingId: String) : SessionsDestination
+    data class Timeline(val sessionId: String) : SessionsDestination
 }
 
 @Composable
@@ -197,6 +199,10 @@ fun SessionsRoute(
     }
 
     var showNewSessionDialog by rememberSaveable { mutableStateOf(false) }
+    var showTimeline by remember { mutableStateOf(false) }
+    LaunchedEffect(selectedSessionId) {
+        if (selectedSessionId == null) showTimeline = false
+    }
 
     // Predictive back (Android 14+): dragging back pulls the current
     // destination down with the finger; releasing past the threshold
@@ -210,7 +216,11 @@ fun SessionsRoute(
         try {
             progress.collect { event -> predictiveBack.snapTo(event.progress) }
             predictiveCompleted = true
-            if (fromIncoming) viewModel.closeIncoming() else viewModel.closeSession()
+            when {
+                showTimeline -> showTimeline = false
+                fromIncoming -> viewModel.closeIncoming()
+                else -> viewModel.closeSession()
+            }
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             predictiveBack.animateTo(
                 targetValue = 0f,
@@ -241,6 +251,8 @@ fun SessionsRoute(
     }
 
     val sessionsDestination = when {
+        showTimeline && selectedSessionId != null ->
+            SessionsDestination.Timeline(selectedSessionId!!)
         selectedIncomingId != null && selectedSessionId != null ->
             SessionsDestination.Incoming(selectedSessionId!!, selectedIncomingId!!)
         selectedSessionId != null -> SessionsDestination.Detail(selectedSessionId!!)
@@ -281,6 +293,16 @@ fun SessionsRoute(
                         fadeOut(animationSpec = androidx.compose.animation.core.tween(180))
 
                 targetState is SessionsDestination.List && initialState is SessionsDestination.Detail ->
+                    fadeIn(animationSpec = androidx.compose.animation.core.tween(180)) togetherWith
+                        (slideOutVertically(emphasized) { it } +
+                            fadeOut(animationSpec = androidx.compose.animation.core.tween(220)))
+
+                targetState is SessionsDestination.Timeline && initialState is SessionsDestination.Detail ->
+                    (slideInVertically(emphasized) { it } +
+                        fadeIn(animationSpec = androidx.compose.animation.core.tween(220))) togetherWith
+                        fadeOut(animationSpec = androidx.compose.animation.core.tween(180))
+
+                targetState is SessionsDestination.Detail && initialState is SessionsDestination.Timeline ->
                     fadeIn(animationSpec = androidx.compose.animation.core.tween(180)) togetherWith
                         (slideOutVertically(emphasized) { it } +
                             fadeOut(animationSpec = androidx.compose.animation.core.tween(220)))
@@ -389,6 +411,18 @@ fun SessionsRoute(
             }
         }
 
+        is SessionsDestination.Timeline -> {
+            val effectiveDetail = if (detail.session?.id == destination.sessionId) detail else detailSnapshot
+            if (effectiveDetail.session == null) {
+                LoadingScreen()
+            } else {
+                SessionTimelineScreen(
+                    detail = effectiveDetail,
+                    onBack = { showTimeline = false },
+                )
+            }
+        }
+
         is SessionsDestination.Detail -> {
             val effectiveDetail = if (detail.session?.id == destination.sessionId) detail else detailSnapshot
             val session = effectiveDetail.session
@@ -421,6 +455,7 @@ fun SessionsRoute(
                     onAddIncoming = { millis, assignments, placeholderCount, onResult ->
                         viewModel.addIncoming(session.id, millis, assignments, placeholderCount, onResult)
                     },
+                    onOpenTimeline = { showTimeline = true },
                 )
             }
         }
@@ -677,6 +712,7 @@ private fun SessionDetailScreen(
     onFinalize: (Boolean, (Result<Unit>) -> Unit) -> Unit,
     onDeleteSession: ((Result<Unit>) -> Unit) -> Unit,
     onAddIncoming: (Long, List<PackageAssignment>, Int, (Result<String>) -> Unit) -> Unit,
+    onOpenTimeline: () -> Unit = {},
 ) {
     val locale = LocalConfiguration.current.locales[0]
     var showEditDate by remember { mutableStateOf(false) }
@@ -898,6 +934,20 @@ private fun SessionDetailScreen(
                                         count = pending,
                                         percent = if (total > 0) (pending * 100f / total).roundToInt() else 0,
                                     )
+                                }
+                            }
+                            if (session.finalized) {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = onOpenTimeline,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Timeline,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.timeline_open))
                                 }
                             }
                             if (!session.finalized || isSuperAdmin) {
@@ -2146,7 +2196,7 @@ private fun deliveryStatusTextRes(status: String): Int = when (status) {
 }
 
 @Composable
-private fun DeliveryStatusPill(status: String) {
+internal fun DeliveryStatusPill(status: String) {
     when (status) {
         SessionRepository.STATUS_DELIVERED -> StatusPill(
             text = stringResource(R.string.delivery_status_delivered),
@@ -3657,7 +3707,7 @@ private fun formatTime(millis: Long): String =
         .atZone(ZoneId.systemDefault())
         .format(TIME_FORMATTER)
 
-private fun formatSessionDate(date: String, locale: Locale): String {
+internal fun formatSessionDate(date: String, locale: Locale): String {
     val parsed = runCatching { LocalDate.parse(date) }.getOrNull() ?: return date
     return parsed.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy", locale))
 }

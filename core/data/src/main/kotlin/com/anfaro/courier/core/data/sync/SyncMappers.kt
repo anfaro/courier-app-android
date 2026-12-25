@@ -190,6 +190,7 @@ fun sessionDeliveryFromJson(obj: JsonObject): SessionDeliveryEntity? {
         customerId = customerId,
         packages = obj.stringOrNull("packages") ?: "1",
         status = obj.stringOrNull("status") ?: "pending",
+        statusAt = parseIsoMillis(obj.stringOrNull("statusAt")),
         createdAt = parseIsoMillis(obj.stringOrNull("createdAt")) ?: 0L,
         serverVersion = obj.intOrNull("version") ?: 0,
     )

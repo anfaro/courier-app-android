@@ -429,7 +429,13 @@ class SessionRepository @Inject constructor(
             return Result.failure(IllegalStateException("Delivered or returned deliveries cannot be changed"))
         }
         return try {
-            val updated = existing.copy(status = status, packages = packagesText)
+            val updated = existing.copy(
+                status = status,
+                packages = packagesText,
+                statusAt = resolveStatusAt(
+                    existing.status, status, existing.statusAt, System.currentTimeMillis(),
+                ),
+            )
             sessionDao.upsertDelivery(updated)
             val geo = captureGeocodeFix(updated.customerId, status, existing.status)
             outboxWriter.enqueueUpsert(
@@ -497,6 +503,7 @@ class SessionRepository @Inject constructor(
                 customerId = existing.customerId,
                 packages = splitCount.toString(),
                 status = targetStatus,
+                statusAt = resolveStatusAt(existing.status, targetStatus, null, now),
                 createdAt = now,
                 serverVersion = 0,
             )
@@ -560,6 +567,7 @@ class SessionRepository @Inject constructor(
                 val converted = existing.copy(
                     customerId = customerId,
                     status = targetStatus,
+                    statusAt = resolveStatusAt(existing.status, targetStatus, existing.statusAt, now),
                 )
                 sessionDao.upsertDelivery(converted)
                 outboxDao.deletePendingForEntity(existing.id)
@@ -571,6 +579,7 @@ class SessionRepository @Inject constructor(
                         splitCount = currentPackages,
                         targetStatus = targetStatus,
                         targetCustomerId = customerId,
+                        statusAtMillis = resolveStatusAt(existing.status, targetStatus, existing.statusAt, now),
                         latitude = assignGeo?.latitude,
                         longitude = assignGeo?.longitude,
                         locationAccuracy = assignGeo?.accuracyMeters,
@@ -592,6 +601,7 @@ class SessionRepository @Inject constructor(
                         splitCount = count,
                         targetStatus = targetStatus,
                         targetCustomerId = customerId,
+                        statusAtMillis = resolveStatusAt(existing.status, targetStatus, existing.statusAt, now),
                         latitude = assignGeo?.latitude,
                         longitude = assignGeo?.longitude,
                         locationAccuracy = assignGeo?.accuracyMeters,
@@ -612,6 +622,7 @@ class SessionRepository @Inject constructor(
                         customerId = customerId,
                         packages = count.toString(),
                         status = targetStatus,
+                        statusAt = resolveStatusAt(existing.status, targetStatus, null, now),
                         createdAt = now,
                         serverVersion = 0,
                     ),
@@ -870,6 +881,22 @@ class SessionRepository @Inject constructor(
         ): Boolean {
             if (existingStatus == newStatus && existingPackages == newPackages) return true
             return !isTerminalStatus(existingStatus)
+        }
+
+        /**
+         * The statusAt stamp for a delivery entering [targetStatus] at
+         * [now]: null while pending, preserved when the status is
+         * unchanged (package-only edits), otherwise [now].
+         */
+        fun resolveStatusAt(
+            previousStatus: String,
+            targetStatus: String,
+            previousStatusAt: Long?,
+            now: Long,
+        ): Long? = when {
+            targetStatus == STATUS_PENDING -> null
+            previousStatus == targetStatus -> previousStatusAt ?: now
+            else -> now
         }
 
         /**

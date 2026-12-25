@@ -16,6 +16,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): CourierDatabase =
         Room.databaseBuilder(context, CourierDatabase::class.java, CourierDatabase.NAME)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 

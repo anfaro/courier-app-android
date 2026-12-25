@@ -120,4 +120,20 @@
     <string name="cd_session_edit_placeholder">Edit placeholder packages</string>
     <string name="incoming_placeholder_delete">Delete placeholder</string>
     <string name="incoming_placeholder_delete_confirm">Tap again to delete</string>
+    <string name="timeline_title">Day Timeline</string>
+    <string name="timeline_open">Day Timeline</string>
+    <string name="timeline_filter_all">All</string>
+    <string name="timeline_summary_delivered">%1$d/%2$d delivered</string>
+    <string name="timeline_recorded">%1$d of %2$d stops timed</string>
+    <string name="timeline_longest_pause">Longest pause</string>
+    <string name="timeline_incoming">Incoming #%1$d</string>
+    <string name="timeline_incoming_sub">%1$d/%2$d delivered</string>
+    <string name="timeline_stop_number">Stop #%1$d</string>
+    <string name="timeline_no_time">No recorded time</string>
+    <string name="timeline_unassigned">Unassigned packages</string>
+    <string name="timeline_unrecorded_header">Stops without a recorded time</string>
+    <string name="timeline_leg_min">%1$d min</string>
+    <string name="timeline_leg_km">≈%1$.1f km</string>
+    <string name="timeline_leg_min_km">%1$d min · ≈%2$.1f km</string>
+    <string name="timeline_empty">No deliveries in this session.</string>
 </resources>
