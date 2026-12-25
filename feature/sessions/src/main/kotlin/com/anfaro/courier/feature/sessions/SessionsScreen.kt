@@ -229,7 +229,10 @@ fun SessionsRoute(
             throw e
         }
     }
-    LaunchedEffect(selectedSessionId, selectedIncomingId) {
+    // showTimeline is a reset key: closing the timeline changes neither
+    // id, so without it predictiveBack would stay stuck at the gesture-end
+    // transform (scaled/faded detail screen) after a timeline back.
+    LaunchedEffect(selectedSessionId, selectedIncomingId, showTimeline) {
         if (predictiveCompleted) {
             predictiveCompleted = false
             predictiveBack.animateTo(
