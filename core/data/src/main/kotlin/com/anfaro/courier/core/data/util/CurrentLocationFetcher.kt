@@ -142,7 +142,7 @@ object CurrentLocationFetcher {
             fun finish(result: Result<LocationData>) {
                 if (!finished.compareAndSet(false, true)) return
                 cleanup()
-                if (continuation.isActive) continuation.resume(result.getOrThrow())
+                if (continuation.isActive) continuation.resume(result)
             }
 
             fun finishWithError(error: Throwable) {
