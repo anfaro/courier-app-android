@@ -110,6 +110,101 @@ class SessionTimelineTest {
         assertTrue(stops.none { it.stop.isLongestPause })
     }
 
+
+    private fun twoStopDetail(
+        firstAt: Long,
+        secondAt: Long,
+        secondCustomerId: String = "CUST002",
+        customers: List<CustomerEntity>,
+    ): SessionDetailUiState {
+        val incoming = IncomingEntity(
+            id = "INC0001", sessionId = "SESS001", time = firstAt - 300_000L, packages = "2",
+            createdAt = firstAt - 300_000L,
+        )
+        val summary = IncomingSummary(incoming, 2, 2, deliveryCount = 2)
+        val items = listOf(
+            DeliveryItem(delivery("DELV001", "INC0001", "CUST001", firstAt), "A", "Addr 1"),
+            DeliveryItem(delivery("DELV002", "INC0001", secondCustomerId, secondAt), "B", "Addr 2"),
+        )
+        return SessionDetailUiState(
+            session = SessionEntity(id = "SESS001", userId = "USER001", date = "2026-12-25", createdAt = firstAt - 600_000L),
+            incomings = listOf(summary),
+            deliveriesByIncoming = mapOf("INC0001" to items),
+            customers = customers,
+        )
+    }
+
+    private fun secondStop(detail: SessionDetailUiState): TimelineStopData =
+        buildSessionTimeline(detail).rows.filterIsInstance<TimelineRow.Stop>()
+            .map { it.stop }.single { it.item.delivery.id == "DELV002" }
+
+    @Test
+    fun sameMinuteFarStopsAreLateRecord() {
+        val t0 = 1_800_000L
+        val stop = secondStop(
+            twoStopDetail(
+                t0, t0 + 30_000L,
+                customers = listOf(customer("CUST001", "0.0", "0.0"), customer("CUST002", "0.0", "0.01")),
+            ),
+        )
+        assertTrue(stop.isLateRecord)
+        assertEquals(30L, stop.legSeconds)
+    }
+
+    @Test
+    fun sameMinuteSideBySideStopsAreNotLateRecord() {
+        val t0 = 1_800_000L
+        val stop = secondStop(
+            twoStopDetail(
+                t0, t0 + 30_000L,
+                // ~55m away: next-door houses can legitimately be marked within a minute.
+                customers = listOf(customer("CUST001", "0.0", "0.0"), customer("CUST002", "0.0", "0.0005")),
+            ),
+        )
+        assertTrue(!stop.isLateRecord)
+    }
+
+    @Test
+    fun missingPinSameMinuteIsNoLocationNotLateRecord() {
+        val t0 = 1_800_000L
+        val stop = secondStop(
+            twoStopDetail(
+                t0, t0 + 30_000L,
+                customers = listOf(customer("CUST001", "0.0", "0.0"), customer("CUST002", null, null)),
+            ),
+        )
+        assertTrue(stop.isNoLocation)
+        assertTrue(!stop.isLateRecord)
+    }
+
+    @Test
+    fun consecutiveSameCustomerStopsAreMarked() {
+        val t0 = 1_800_000L
+        val stop = secondStop(
+            twoStopDetail(
+                t0, t0 + 30_000L,
+                secondCustomerId = "CUST001",
+                customers = listOf(customer("CUST001", "0.0", "0.0")),
+            ),
+        )
+        assertTrue(stop.isSameCustomer)
+        assertTrue(!stop.isLateRecord)
+    }
+
+    @Test
+    fun longLegsAreMarkedAsLongJump() {
+        val t0 = 1_800_000L
+        val stop = secondStop(
+            twoStopDetail(
+                t0, t0 + 600_000L,
+                // ~6.7 km at the equator.
+                customers = listOf(customer("CUST001", "0.0", "0.0"), customer("CUST002", "0.0", "0.06")),
+            ),
+        )
+        assertTrue(stop.isLongJump)
+        assertTrue(!stop.isLateRecord)
+    }
+
     @Test
     fun haversineKnownDistance() {
         val km = haversineKm(0.0, 0.0, 0.0, 1.0)

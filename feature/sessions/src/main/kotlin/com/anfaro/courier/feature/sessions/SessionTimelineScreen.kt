@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +65,13 @@ import kotlin.math.sqrt
 // Derivation (pure, unit-tested)
 // ---------------------------------------------------------------------------
 
+/** Legs at or under this distance plausibly happen within one minute
+ *  (side-by-side houses, same building, split to same customer). */
+internal const val SIDE_BY_SIDE_MAX_KM = 0.1
+
+/** Legs at or over this distance are marked as informational long jumps. */
+internal const val LONG_JUMP_MIN_KM = 5.0
+
 internal data class TimelineStopData(
     val item: DeliveryItem,
     val incomingOrder: Int,
@@ -71,6 +80,11 @@ internal data class TimelineStopData(
     val legMinutes: Long?,
     val legKm: Double?,
     val isLongestPause: Boolean,
+    val legSeconds: Long? = null,
+    val isLateRecord: Boolean = false,
+    val isNoLocation: Boolean = false,
+    val isSameCustomer: Boolean = false,
+    val isLongJump: Boolean = false,
 )
 
 internal sealed interface TimelineRow {
@@ -163,6 +177,17 @@ internal fun buildSessionTimeline(detail: SessionDetailUiState): SessionTimeline
         } else {
             null
         }
+        val curStatusAt = item.delivery.statusAt!!
+        val prevStatusAt = prev?.delivery?.statusAt
+        val legSeconds = if (prev != null && prevStatusAt != null) {
+            ((curStatusAt - prevStatusAt).coerceAtLeast(0L)) / 1000L
+        } else {
+            null
+        }
+        val sameCustomer = prev != null &&
+            prev.delivery.customerId == item.delivery.customerId &&
+            !PlaceholderCustomer.isPlaceholder(item.delivery.customerId)
+        val sameMinuteAsPrev = prevStatusAt != null && curStatusAt / 60_000L == prevStatusAt / 60_000L
         TimelineStopData(
             item = item,
             incomingOrder = order,
@@ -171,6 +196,17 @@ internal fun buildSessionTimeline(detail: SessionDetailUiState): SessionTimeline
             legMinutes = legMinutes,
             legKm = legKm,
             isLongestPause = false,
+            legSeconds = legSeconds,
+            // Same-minute stamps across a real distance mean the courier
+            // batch-marked after the fact; near-identical pins (next-door
+            // houses, same building) can legitimately happen that fast.
+            isLateRecord = sameMinuteAsPrev && legKm != null && legKm > SIDE_BY_SIDE_MAX_KM,
+            isNoLocation = prev != null &&
+                !PlaceholderCustomer.isPlaceholder(item.delivery.customerId) &&
+                !PlaceholderCustomer.isPlaceholder(prev.delivery.customerId) &&
+                (pinOf(prev) == null || pinOf(item) == null),
+            isSameCustomer = sameCustomer,
+            isLongJump = legKm != null && legKm >= LONG_JUMP_MIN_KM,
         )
     }.let { list ->
         val maxLeg = list.mapNotNull { it.legMinutes }.maxOrNull()
@@ -630,6 +666,7 @@ private fun TimelineStopRow(stop: TimelineStopData) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun TimelineLegLabel(stop: TimelineStopData) {
     val primaryText = when {
@@ -641,6 +678,8 @@ private fun TimelineLegLabel(stop: TimelineStopData) {
             stringResource(R.string.timeline_leg_km, stop.legKm)
         else -> return
     }
+    val scheme = MaterialTheme.colorScheme
+    var rendered = 0
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -659,15 +698,77 @@ private fun TimelineLegLabel(stop: TimelineStopData) {
                 modifier = Modifier.size(16.dp),
             )
         }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = primaryText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterVertically),
+            )
+            if (rendered < 3 && stop.isLateRecord) {
+                TimelineMarkPill(
+                    text = stringResource(R.string.timeline_late_record, stop.legSeconds ?: 0L),
+                    containerColor = scheme.errorContainer,
+                    contentColor = scheme.onErrorContainer,
+                )
+                rendered++
+            }
+            if (rendered < 3 && stop.isNoLocation) {
+                TimelineMarkPill(
+                    text = stringResource(R.string.timeline_no_location),
+                    containerColor = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                )
+                rendered++
+            }
+            if (rendered < 3 && stop.isLongestPause && stop.legMinutes != null) {
+                TimelineMarkPill(
+                    text = stringResource(
+                        R.string.timeline_longest_pause_time,
+                        formatDurationMinutes(stop.legMinutes),
+                    ),
+                    containerColor = scheme.tertiaryContainer,
+                    contentColor = scheme.onTertiaryContainer,
+                )
+                rendered++
+            }
+            if (rendered < 3 && stop.isSameCustomer) {
+                TimelineMarkPill(
+                    text = stringResource(R.string.timeline_same_customer),
+                    containerColor = scheme.surfaceVariant,
+                    contentColor = scheme.onSurfaceVariant,
+                )
+                rendered++
+            }
+            if (rendered < 3 && stop.isLongJump && stop.legKm != null) {
+                TimelineMarkPill(
+                    text = stringResource(R.string.timeline_long_jump, stop.legKm),
+                    containerColor = scheme.surfaceVariant,
+                    contentColor = scheme.onSurfaceVariant,
+                )
+                rendered++
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimelineMarkPill(text: String, containerColor: Color, contentColor: Color) {
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
         Text(
-            text = primaryText + if (stop.isLongestPause) {
-                " · ${stringResource(R.string.timeline_longest_pause)}"
-            } else {
-                ""
-            },
+            text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.offset(y = (-2).dp),
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
 }

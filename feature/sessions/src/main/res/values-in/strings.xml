@@ -17,7 +17,7 @@
     <string name="session_list_title">Sesi</string>
     <string name="session_filter_current">Periode ini</string>
     <string name="session_filter_all">Semua sesi</string>
-    <string name="session_filter_range">%1$s – %2$s</string>
+    <string name="session_filter_range">%1$s / %2$s</string>
     <string name="session_empty_body">Buat sesi untuk mulai mencatat paket masuk dan pengiriman.</string>
     <string name="session_finalized_badge">Final</string>
     <string name="session_finalize">Finalkan</string>
@@ -136,4 +136,12 @@
     <string name="timeline_leg_km">≈%1$.1f km</string>
     <string name="timeline_leg_min_km">%1$d mnt · ≈%2$.1f km</string>
     <string name="timeline_empty">Tidak ada pengiriman di sesi ini.</string>
+    <string name="timeline_late_record">Terlambat dicatat · selisih %1$d dtk</string>
+    <string name="timeline_no_location">Lokasi tidak tersedia</string>
+    <string name="timeline_longest_pause_time">Jeda terpanjang · %1$s</string>
+    <string name="timeline_same_customer">Pelanggan sama</string>
+    <string name="timeline_long_jump">Lompatan jauh · ≈%1$.1f km</string>
+    <string name="session_period_previous">Periode sebelumnya</string>
+    <string name="session_period_next">Periode berikutnya</string>
+    <string name="session_period_toggle_all">Tampilkan semua sesi</string>
 </resources>

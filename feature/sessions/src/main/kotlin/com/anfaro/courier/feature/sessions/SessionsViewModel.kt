@@ -8,6 +8,7 @@ import com.anfaro.courier.core.data.repository.PackageAssignment
 import com.anfaro.courier.core.data.repository.PlaceholderCustomer
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.data.util.cutoffPeriod
+import com.anfaro.courier.core.data.util.shiftPeriod
 import com.anfaro.courier.core.data.repository.SyncRepository
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.IncomingEntity
@@ -28,7 +29,23 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class SessionPeriodFilter { CURRENT, ALL }
+/**
+ * The cutoff period [offset] steps away from the period containing
+ * [today] (0 = current, -1 = previous, ...). Forward steps clamp at
+ * the current period — there is no future period to show.
+ */
+internal fun periodRangeForOffset(
+    offset: Int,
+    today: java.time.LocalDate = java.time.LocalDate.now(),
+): Pair<java.time.LocalDate, java.time.LocalDate> {
+    var range = cutoffPeriod(today)
+    var remaining = offset.coerceAtMost(0)
+    while (remaining < 0) {
+        range = shiftPeriod(range.first, -1)
+        remaining++
+    }
+    return range
+}
 
 data class IncomingSummary(
     val incoming: IncomingEntity,
@@ -164,20 +181,45 @@ class SessionsViewModel @Inject constructor(
     sessionStore: SessionStore,
     private val syncRepository: SyncRepository,
 ) : ViewModel() {
-    val periodFilter = MutableStateFlow(SessionPeriodFilter.CURRENT)
+    /** 0 = current cutoff period; negative = that many periods back. */
+    val periodOffset = MutableStateFlow(0)
 
-    val cutoffRange: StateFlow<Pair<java.time.LocalDate, java.time.LocalDate>> = kotlinx.coroutines.flow.MutableStateFlow(
-        cutoffPeriod(java.time.LocalDate.now()),
+    /** Center-label toggle: bypasses period paging and shows every session. */
+    val allPeriods = MutableStateFlow(false)
+
+    /** Selected period range, or null in All mode. */
+    val selectedPeriodRange: StateFlow<Pair<java.time.LocalDate, java.time.LocalDate>?> = combine(
+        periodOffset,
+        allPeriods,
+    ) { offset, all ->
+        if (all) null else periodRangeForOffset(offset)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = periodRangeForOffset(0),
     )
+
+    /** Start of the earliest period that contains any session (bounds «). */
+    val earliestPeriodStart: StateFlow<java.time.LocalDate?> =
+        sessionRepository.observeSessions().map { all ->
+            all.minByOrNull { it.date }?.let { session ->
+                runCatching { java.time.LocalDate.parse(session.date) }.getOrNull()
+            }?.let { cutoffPeriod(it).first }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
 
     val sessions: StateFlow<List<SessionEntity>> = combine(
         sessionRepository.observeSessions(),
-        periodFilter,
-    ) { all, filter ->
-        if (filter == SessionPeriodFilter.ALL) {
+        periodOffset,
+        allPeriods,
+    ) { all, offset, showAll ->
+        if (showAll) {
             all
         } else {
-            val (start, end) = cutoffPeriod(java.time.LocalDate.now())
+            val (start, end) = periodRangeForOffset(offset)
             all.filter { it.date in start.toString()..end.toString() }
         }
     }.stateIn(
@@ -212,8 +254,16 @@ class SessionsViewModel @Inject constructor(
         initialValue = emptyList(),
     )
 
-    fun setPeriodFilter(filter: SessionPeriodFilter) {
-        periodFilter.value = filter
+    /** Steps the period pager; forward clamps at the current period. */
+    fun stepPeriod(direction: Int) {
+        if (allPeriods.value) return
+        periodOffset.value = (periodOffset.value + direction).coerceAtMost(0)
+    }
+
+    /** Center-label toggle between All sessions and the current period. */
+    fun toggleAllPeriods() {
+        allPeriods.value = !allPeriods.value
+        if (!allPeriods.value) periodOffset.value = 0
     }
 
     val isSuperAdmin: StateFlow<Boolean> = sessionStore.session

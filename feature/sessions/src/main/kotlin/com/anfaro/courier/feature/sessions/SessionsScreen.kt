@@ -44,6 +44,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowLeft
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowRight
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -73,8 +75,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -324,8 +324,10 @@ fun SessionsRoute(
     when (destination) {
         is SessionsDestination.List -> {
             val isSyncingSessions by viewModel.isSyncing.collectAsStateWithLifecycle()
-            val periodFilter by viewModel.periodFilter.collectAsStateWithLifecycle()
-            val cutoffRange by viewModel.cutoffRange.collectAsStateWithLifecycle()
+            val periodOffset by viewModel.periodOffset.collectAsStateWithLifecycle()
+            val allPeriods by viewModel.allPeriods.collectAsStateWithLifecycle()
+            val selectedPeriodRange by viewModel.selectedPeriodRange.collectAsStateWithLifecycle()
+            val earliestPeriodStart by viewModel.earliestPeriodStart.collectAsStateWithLifecycle()
             val dayChartData by viewModel.dayChartData.collectAsStateWithLifecycle()
             val statusBySession by viewModel.statusBySession.collectAsStateWithLifecycle()
             SessionsListScreen(
@@ -336,9 +338,12 @@ fun SessionsRoute(
                 onAddSession = { showNewSessionDialog = true },
                 isRefreshing = isSyncingSessions,
                 onRefresh = viewModel::refreshSync,
-                periodFilter = periodFilter,
-                cutoffRange = cutoffRange,
-                onPeriodFilterChange = viewModel::setPeriodFilter,
+                periodOffset = periodOffset,
+                allPeriods = allPeriods,
+                selectedPeriodRange = selectedPeriodRange,
+                earliestPeriodStart = earliestPeriodStart,
+                onStepPeriod = viewModel::stepPeriod,
+                onToggleAllPeriods = viewModel::toggleAllPeriods,
             )
             if (showNewSessionDialog) {
                 SessionDateDialog(
@@ -471,6 +476,89 @@ private fun LoadingScreen() {
     SkeletonRows(count = 5, modifier = Modifier.fillMaxSize())
 }
 
+@Composable
+private fun SessionPeriodSelector(
+    periodOffset: Int,
+    allPeriods: Boolean,
+    selectedRange: Pair<java.time.LocalDate, java.time.LocalDate>?,
+    earliestPeriodStart: java.time.LocalDate?,
+    onStepPeriod: (Int) -> Unit,
+    onToggleAllPeriods: () -> Unit,
+) {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val dateFormatter = java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy", locale)
+    val canStepBack = !allPeriods && selectedRange != null &&
+        earliestPeriodStart != null && selectedRange.first > earliestPeriodStart
+    val canStepForward = !allPeriods && periodOffset < 0
+    val label = when {
+        allPeriods -> stringResource(R.string.session_filter_all)
+        periodOffset == 0 -> stringResource(R.string.session_filter_current)
+        selectedRange != null -> stringResource(
+            R.string.session_filter_range,
+            selectedRange.first.format(dateFormatter),
+            selectedRange.second.format(dateFormatter),
+        )
+        else -> stringResource(R.string.session_filter_current)
+    }
+    Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = { onStepPeriod(-1) },
+                enabled = canStepBack,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.KeyboardDoubleArrowLeft,
+                    contentDescription = stringResource(R.string.session_period_previous),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onToggleAllPeriods() }
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                AnimatedContent(
+                    targetState = label,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = androidx.compose.animation.core.tween(180))) togetherWith
+                            (fadeOut(animationSpec = androidx.compose.animation.core.tween(120)))
+                    },
+                    label = "session-period-label",
+                ) { text ->
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            IconButton(
+                onClick = { onStepPeriod(1) },
+                enabled = canStepForward,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.KeyboardDoubleArrowRight,
+                    contentDescription = stringResource(R.string.session_period_next),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SessionsListScreen(
@@ -481,9 +569,12 @@ private fun SessionsListScreen(
     onAddSession: () -> Unit,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
-    periodFilter: SessionPeriodFilter = SessionPeriodFilter.CURRENT,
-    cutoffRange: Pair<java.time.LocalDate, java.time.LocalDate>? = null,
-    onPeriodFilterChange: (SessionPeriodFilter) -> Unit = {},
+    periodOffset: Int = 0,
+    allPeriods: Boolean = false,
+    selectedPeriodRange: Pair<java.time.LocalDate, java.time.LocalDate>? = null,
+    earliestPeriodStart: java.time.LocalDate? = null,
+    onStepPeriod: (Int) -> Unit = {},
+    onToggleAllPeriods: () -> Unit = {},
 ) {
     val pullRefreshState = rememberPullToRefreshState()
     Box(
@@ -491,7 +582,7 @@ private fun SessionsListScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        val sessionsReveal = rememberPagedReveal(resetKey = listOf(periodFilter, cutoffRange))
+        val sessionsReveal = rememberPagedReveal(resetKey = listOf(periodOffset, allPeriods, selectedPeriodRange))
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -507,44 +598,14 @@ private fun SessionsListScreen(
                         fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
                         fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
                     )
-                    SingleChoiceSegmentedButtonRow(
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        val periodOptions = listOf(
-                            SessionPeriodFilter.CURRENT to stringResource(R.string.session_filter_current),
-                            SessionPeriodFilter.ALL to stringResource(R.string.session_filter_all),
-                        )
-                        periodOptions.forEachIndexed { index, (filter, label) ->
-                            SegmentedButton(
-                                shape = SegmentedButtonDefaults.itemShape(
-                                    index = index,
-                                    count = periodOptions.size,
-                                ),
-                                onClick = { onPeriodFilterChange(filter) },
-                                selected = periodFilter == filter,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                    }
-                    if (periodFilter == SessionPeriodFilter.CURRENT && cutoffRange != null) {
-                        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-                        val formatter = java.time.format.DateTimeFormatter.ofPattern("d MMM", locale)
-                        Text(
-                            text = stringResource(
-                                R.string.session_filter_range,
-                                cutoffRange.first.format(formatter),
-                                cutoffRange.second.format(formatter),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    SessionPeriodSelector(
+                        periodOffset = periodOffset,
+                        allPeriods = allPeriods,
+                        selectedRange = selectedPeriodRange,
+                        earliestPeriodStart = earliestPeriodStart,
+                        onStepPeriod = onStepPeriod,
+                        onToggleAllPeriods = onToggleAllPeriods,
+                    )
                 }
             }
             if (dayPoints.isNotEmpty()) {

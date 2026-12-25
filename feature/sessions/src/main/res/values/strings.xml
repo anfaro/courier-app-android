@@ -17,7 +17,7 @@
     <string name="session_list_title">Sessions</string>
     <string name="session_filter_current">Current period</string>
     <string name="session_filter_all">All sessions</string>
-    <string name="session_filter_range">%1$s – %2$s</string>
+    <string name="session_filter_range">%1$s / %2$s</string>
     <string name="session_empty_body">Create a session to start recording incoming packages and deliveries.</string>
     <string name="session_finalized_badge">Finalized</string>
     <string name="session_finalize">Finalize</string>
@@ -136,4 +136,12 @@
     <string name="timeline_leg_km">≈%1$.1f km</string>
     <string name="timeline_leg_min_km">%1$d min · ≈%2$.1f km</string>
     <string name="timeline_empty">No deliveries in this session.</string>
+    <string name="timeline_late_record">Late record · %1$ds apart</string>
+    <string name="timeline_no_location">No location provided</string>
+    <string name="timeline_longest_pause_time">Longest pause · %1$s</string>
+    <string name="timeline_same_customer">Same customer</string>
+    <string name="timeline_long_jump">Long jump · ≈%1$.1f km</string>
+    <string name="session_period_previous">Previous period</string>
+    <string name="session_period_next">Next period</string>
+    <string name="session_period_toggle_all">Toggle all sessions</string>
 </resources>
