@@ -828,16 +828,24 @@ private fun CustomerEditorDialog(
         locating = true
         locationError = null
         editorScope.launch {
-            CurrentLocationFetcher.fetch(editorContext).fold(
-                onSuccess = { (lat, lng) ->
-                    locating = false
-                    onLocationCaptured(lat, lng)
-                },
-                onFailure = {
-                    locating = false
-                    locationError = locationFailedText
-                },
-            )
+            try {
+                CurrentLocationFetcher.fetch(editorContext).fold(
+                    onSuccess = { (lat, lng) ->
+                        locating = false
+                        onLocationCaptured(lat, lng)
+                    },
+                    onFailure = {
+                        locating = false
+                        locationError = locationFailedText
+                    },
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                locating = false
+                throw e
+            } catch (_: Exception) {
+                locating = false
+                locationError = locationFailedText
+            }
         }
     }
     val locationPermissionLauncher = rememberLauncherForActivityResult(

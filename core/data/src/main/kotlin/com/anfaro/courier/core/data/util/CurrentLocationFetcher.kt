@@ -10,9 +10,13 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * A location fix bundled with its reported accuracy (meters) and age.
@@ -31,11 +35,21 @@ data class LocationData(
  * Shared device-location fetch used by the Map screen, the customer
  * editor GPS action, and auto-geocode on delivered.
  *
- * [fetch] is the historical best-effort behavior. [fetchBest] is the
- * accuracy-aware path: it keeps listening until a fix at or below
- * [maxAccuracyMeters] arrives (or the timeout expires) and returns the
- * best fix seen, so cold-start network fixes (±km) never masquerade as
- * precise positions.
+ * One implementation ([fetchBest]) backs both entry points:
+ * - [fetchBest]: accuracy-aware — keeps listening until a fix at or
+ *   below [maxAccuracyMeters] arrives (or the timeout expires) and
+ *   returns the best fix seen, so cold-start network fixes (±km)
+ *   never masquerade as precise positions for auto-geocode.
+ * - [fetch]: manual actions (editor "use my location", map locate),
+ *   where the user's tap is the intent: same engine with a relaxed
+ *   accuracy target and best-effort fallback to any fix seen.
+ *
+ * Completion is guarded by an [AtomicBoolean] so racing callbacks
+ * (listener on the main thread, one-shot result on an executor thread,
+ * the timeout runnable) can resume the continuation exactly once;
+ * the listener reference is nullable so cleanup can never dereference
+ * an uninitialized listener. Platform failures are returned as
+ * [Result.failure]; only coroutine cancellation propagates.
  */
 object CurrentLocationFetcher {
 
@@ -83,8 +97,6 @@ object CurrentLocationFetcher {
      * - Otherwise listens for live fixes (GPS preferred, network fallback)
      *   until one meets the accuracy target or [timeoutMs] expires, in
      *   which case the best fix seen so far is returned (if any).
-     * - The callback receives the best fix even when it misses the target;
-     *   callers decide whether to accept it.
      */
     @SuppressLint("MissingPermission")
     suspend fun fetchBest(
@@ -116,36 +128,50 @@ object CurrentLocationFetcher {
         }
 
         return suspendCancellableCoroutine { continuation ->
-            var finished = false
-            var best: Location? = lastKnown?.takeIf { it.accuracyOrNull() != null }?.let { it }
-            var listenerRef: LocationListener? = null
+            val finished = AtomicBoolean(false)
+            val best = AtomicReference<Location?>(lastKnown?.takeIf { it.accuracyOrNull() != null })
+            val listenerRef = AtomicReference<LocationListener?>(null)
+            val handler = android.os.Handler(Looper.getMainLooper())
             var timeoutRunnable: Runnable? = null
 
+            fun cleanup() {
+                listenerRef.get()?.let { runCatching { locationManager.removeUpdates(it) } }
+                timeoutRunnable?.let { handler.removeCallbacks(it) }
+            }
+
             fun finish(result: Result<LocationData>) {
-                if (finished) return
-                finished = true
-                listenerRef?.let { runCatching { locationManager.removeUpdates(it) } }
-                timeoutRunnable?.let { android.os.Handler(Looper.getMainLooper()).removeCallbacks(it) }
-                if (continuation.isActive) continuation.resume(result)
+                if (!finished.compareAndSet(false, true)) return
+                cleanup()
+                if (continuation.isActive) continuation.resume(result.getOrThrow())
+            }
+
+            fun finishWithError(error: Throwable) {
+                if (!finished.compareAndSet(false, true)) return
+                cleanup()
+                if (continuation.isActive) continuation.resumeWithException(error)
             }
 
             fun finishWithBest() {
-                val b = best
+                val b = best.get()
                 if (b != null) finish(Result.success(b.toData()))
-                else finish(Result.failure(IllegalStateException("Location fetch timed out")))
+                else finishWithError(IllegalStateException("Location fetch timed out"))
             }
 
-            val handler = android.os.Handler(Looper.getMainLooper())
-            timeoutRunnable = Runnable { finishWithBest() }
+            fun consider(location: Location) {
+                // Atomically keep the most accurate fix seen so far.
+                while (true) {
+                    val current = best.get()
+                    if (!isBetter(location, current)) break
+                    if (best.compareAndSet(current, location)) break
+                }
+                val acc = location.accuracyOrNull()
+                if (acc != null && acc <= maxAccuracyMeters) {
+                    finish(Result.success(location.toData()))
+                }
+            }
 
             val listener = object : LocationListener {
-                override fun onLocationChanged(location: Location) {
-                    if (isBetter(location, best)) best = location
-                    val acc = location.accuracyOrNull()
-                    if (acc != null && acc <= maxAccuracyMeters) {
-                        finish(Result.success(location.toData()))
-                    }
-                }
+                override fun onLocationChanged(location: Location) = consider(location)
 
                 @Deprecated("Deprecated in Java")
                 override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
@@ -153,19 +179,18 @@ object CurrentLocationFetcher {
                 override fun onProviderEnabled(provider: String) = Unit
 
                 override fun onProviderDisabled(provider: String) {
-                    if (best == null) {
-                        finish(Result.failure(IllegalStateException("Location provider disabled")))
+                    if (best.get() == null) {
+                        finishWithError(IllegalStateException("Location provider disabled"))
                     }
                 }
             }
-            listenerRef = listener
+            listenerRef.set(listener)
+            timeoutRunnable = Runnable { finishWithBest() }
 
             continuation.invokeOnCancellation {
-                finished = true
-                runCatching { locationManager.removeUpdates(listener) }
-                timeoutRunnable?.let { handler.removeCallbacks(it) }
+                finished.set(true)
+                cleanup()
             }
-
             handler.postDelayed(timeoutRunnable!!, timeoutMs)
 
             try {
@@ -194,13 +219,7 @@ object CurrentLocationFetcher {
                         null,
                         Executors.newSingleThreadExecutor(),
                     ) { location ->
-                        if (location != null && !finished) {
-                            if (isBetter(location, best)) best = location
-                            val acc = location.accuracyOrNull()
-                            if (acc != null && acc <= maxAccuracyMeters) {
-                                finish(Result.success(location.toData()))
-                            }
-                        }
+                        if (location != null && !finished.get()) consider(location)
                     }
                 }
             } catch (_: Exception) {
@@ -210,129 +229,23 @@ object CurrentLocationFetcher {
     }
 
     /**
-     * Historical best-effort fetch: fresh last-known first, then a single
-     * live fix. Kept for manual actions (editor/map) where the user's tap
-     * is the intent and any reasonable fix is acceptable.
+     * Manual-action fetch (editor "use my location", map locate): same
+     * engine as [fetchBest] with a relaxed accuracy target (≤250m counts
+     * as good enough) and best-effort fallback to any fix seen before the
+     * timeout expires. Never throws for platform failures: the returned
+     * [Result] carries them; coroutine cancellation still propagates.
      */
-    @SuppressLint("MissingPermission")
     suspend fun fetch(
         context: Context,
         timeoutMs: Long = 8_000L,
     ): Result<Pair<Double, Double>> {
-        if (!hasLocationPermission(context)) {
-            return Result.failure(SecurityException("Location permission not granted"))
-        }
-        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-            ?: return Result.failure(IllegalStateException("Location service unavailable"))
-
-        val lastKnown = listOf(
-            LocationManager.GPS_PROVIDER,
-            LocationManager.NETWORK_PROVIDER,
-            LocationManager.PASSIVE_PROVIDER,
-        ).firstNotNullOfOrNull { provider ->
-            runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull()
-        }
-        if (lastKnown != null) {
-            val data = lastKnown.toData()
-            val acc = data.accuracyMeters
-            if (data.ageSeconds <= 60L && acc != null && acc <= 250f) {
-                return Result.success(lastKnown.latitude to lastKnown.longitude)
-            }
-        }
-
-        return suspendCancellableCoroutine { continuation ->
-            var finished = false
-            var best: Location? = lastKnown
-            lateinit var listener: LocationListener
-            fun finish(result: Result<Pair<Double, Double>>) {
-                if (!finished) {
-                    finished = true
-                    runCatching { locationManager.removeUpdates(listener) }
-                    if (continuation.isActive) continuation.resume(result)
-                }
-            }
-            fun finishWithBest() {
-                val b = best
-                if (b != null) finish(Result.success(b.latitude to b.longitude))
-                else finish(Result.failure(IllegalStateException("Location fetch timed out")))
-            }
-
-            listener = object : LocationListener {
-                override fun onLocationChanged(location: Location) {
-                    if (isBetter(location, best)) best = location
-                    val acc = location.accuracyOrNull()
-                    if (acc != null && acc <= 250f) {
-                        finish(Result.success(location.latitude to location.longitude))
-                    }
-                }
-
-                @Deprecated("Deprecated in Java")
-                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
-
-                override fun onProviderEnabled(provider: String) = Unit
-
-                override fun onProviderDisabled(provider: String) {
-                    finishWithBest()
-                }
-            }
-
-            continuation.invokeOnCancellation {
-                finished = true
-                runCatching { locationManager.removeUpdates(listener) }
-            }
-
-            val timeoutRunnable = Runnable { finishWithBest() }
-            android.os.Handler(Looper.getMainLooper()).postDelayed(timeoutRunnable, timeoutMs)
-            continuation.invokeOnCancellation {
-                android.os.Handler(Looper.getMainLooper()).removeCallbacks(timeoutRunnable)
-            }
-
-            try {
-                val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-                val provider = providers.firstOrNull { candidate ->
-                    runCatching { locationManager.isProviderEnabled(candidate) }.getOrDefault(false)
-                } ?: LocationManager.PASSIVE_PROVIDER
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    locationManager.getCurrentLocation(
-                        provider,
-                        null,
-                        Executors.newSingleThreadExecutor(),
-                    ) { location ->
-                        if (location != null) {
-                            if (isBetter(location, best)) best = location
-                            val acc = location.accuracyOrNull()
-                            if (acc != null && acc <= 250f) {
-                                finish(Result.success(location.latitude to location.longitude))
-                            } else {
-                                try {
-                                    locationManager.requestSingleUpdate(
-                                        provider,
-                                        listener,
-                                        Looper.getMainLooper(),
-                                    )
-                                } catch (_: Exception) {
-                                    finishWithBest()
-                                }
-                            }
-                        } else {
-                            try {
-                                locationManager.requestSingleUpdate(
-                                    provider,
-                                    listener,
-                                    Looper.getMainLooper(),
-                                )
-                            } catch (_: Exception) {
-                                finishWithBest()
-                            }
-                        }
-                    }
-                } else {
-                    @Suppress("DEPRECATION")
-                    locationManager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
-                }
-            } catch (_: Exception) {
-                finishWithBest()
-            }
+        return try {
+            fetchBest(context, timeoutMs = timeoutMs, maxAccuracyMeters = 250f)
+                .map { it.latitude to it.longitude }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 }
