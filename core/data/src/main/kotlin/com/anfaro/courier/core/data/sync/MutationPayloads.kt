@@ -143,8 +143,9 @@ object MutationPayloads {
         put("customerId", entity.customerId)
         put("packages", entity.packages)
         put("status", entity.status)
-        if (entity.statusAt != null) {
-            put("statusAt", Instant.ofEpochMilli(entity.statusAt).toString())
+        val statusAt = entity.statusAt
+        if (statusAt != null) {
+            put("statusAt", Instant.ofEpochMilli(statusAt).toString())
         } else {
             put("statusAt", JsonNull)
         }
@@ -237,7 +238,11 @@ object MutationPayloads {
         put("incomingId", entity.incomingId)
         put("packages", entity.packages)
         put("status", targetStatus)
-        put("statusAt", statusAtMillis?.let { Instant.ofEpochMilli(it).toString() } ?: JsonNull)
+        if (statusAtMillis != null) {
+            put("statusAt", Instant.ofEpochMilli(statusAtMillis).toString())
+        } else {
+            put("statusAt", JsonNull)
+        }
         put("splitCount", splitCount)
         if (targetCustomerId != null) put("customerId", targetCustomerId)
         if (latitude != null) put("latitude", latitude)
