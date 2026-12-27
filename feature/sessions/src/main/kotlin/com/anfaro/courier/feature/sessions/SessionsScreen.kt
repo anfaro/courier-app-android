@@ -5,7 +5,12 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideOutVertically
@@ -761,6 +766,67 @@ private fun SessionCard(
 }
 
 @Composable
+@Composable
+private fun TopCustomerRankRow(
+    rank: SessionCustomerRank,
+    index: Int,
+    onOpenCustomer: (String) -> Unit,
+    trailing: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onOpenCustomer(rank.customerId) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = "#${index + 1}",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Black,
+            color = when (index) {
+                0 -> MaterialTheme.colorScheme.tertiary
+                1 -> MaterialTheme.colorScheme.secondary
+                2 -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.width(28.dp),
+            textAlign = TextAlign.Center,
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Text(
+                text = rank.customerName,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${rank.delivered}/${rank.total} ${stringResource(R.string.delivery_status_delivered)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = rank.total.toString(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Black,
+            )
+            Text(
+                text = stringResource(R.string.session_packages_word),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        trailing()
+    }
+}
+
 private fun SessionDetailScreen(
     session: SessionEntity,
     incomings: List<IncomingSummary>,
@@ -1042,13 +1108,27 @@ private fun SessionDetailScreen(
 
                 if (topCustomers.isNotEmpty()) {
                     item {
+                        val ranked = topCustomers.take(10)
+                        var topExpanded by remember(session.id) { mutableStateOf(false) }
+                        val chevronRotation by animateFloatAsState(
+                            targetValue = if (topExpanded) 180f else 0f,
+                            animationSpec = tween(220),
+                            label = "top-customers-chevron",
+                        )
+                        val topToggleLabel = stringResource(
+                            if (topExpanded) R.string.session_top_customers_collapse
+                            else R.string.session_top_customers_expand,
+                        )
                         CourierCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier.padding(CourierSpacing.xl),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .semantics { stateDescription = topToggleLabel }
+                                        .clickable { topExpanded = !topExpanded },
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -1058,61 +1138,48 @@ private fun SessionDetailScreen(
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    Text(
-                                        text = stringResource(R.string.session_customers_count, topCustomers.size),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                topCustomers.forEachIndexed { index, rank ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { onOpenCustomer(rank.customerId) }
-                                            .padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
+                                    if (topExpanded) {
                                         Text(
-                                            text = "#${index + 1}",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Black,
-                                            color = when (index) {
-                                                0 -> MaterialTheme.colorScheme.tertiary
-                                                1 -> MaterialTheme.colorScheme.secondary
-                                                2 -> MaterialTheme.colorScheme.error
-                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.width(28.dp),
-                                            textAlign = TextAlign.Center,
+                                            text = stringResource(R.string.session_customers_count, ranked.size),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(1.dp),
-                                        ) {
-                                            Text(
-                                                text = rank.customerName,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                text = "${rank.delivered}/${rank.total} ${stringResource(R.string.delivery_status_delivered)}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        Column(horizontalAlignment = Alignment.End) {
-                                            Text(
-                                                text = rank.total.toString(),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Black,
-                                            )
-                                            Text(
-                                                text = stringResource(R.string.session_packages_word),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    }
+                                }
+                                TopCustomerRankRow(
+                                    rank = ranked.first(),
+                                    index = 0,
+                                    onOpenCustomer = onOpenCustomer,
+                                ) {
+                                    IconButton(
+                                        onClick = { topExpanded = !topExpanded },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .size(40.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.KeyboardArrowDown,
+                                            contentDescription = topToggleLabel,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .graphicsLayer { rotationZ = chevronRotation },
+                                        )
+                                    }
+                                }
+                                AnimatedVisibility(
+                                    visible = topExpanded,
+                                    enter = expandVertically(animationSpec = tween(240)) +
+                                        fadeIn(animationSpec = tween(220)),
+                                    exit = shrinkVertically(animationSpec = tween(200)) +
+                                        fadeOut(animationSpec = tween(160)),
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        ranked.drop(1).forEachIndexed { dropIndex, rank ->
+                                            TopCustomerRankRow(
+                                                rank = rank,
+                                                index = dropIndex + 1,
+                                                onOpenCustomer = onOpenCustomer,
                                             )
                                         }
                                     }

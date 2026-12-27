@@ -124,4 +124,6 @@
     <string name="salary_expense_food">Makan</string>
     <string name="salary_expense_parking">Parkir</string>
     <string name="salary_expense_other">Lainnya</string>
+    <string name="salary_chart_cd">Grafik penghasilan per hari. Ketuk titik untuk melihat detail hari.</string>
+    <string name="salary_chart_delivered">%1$d terkirim</string>
 </resources>

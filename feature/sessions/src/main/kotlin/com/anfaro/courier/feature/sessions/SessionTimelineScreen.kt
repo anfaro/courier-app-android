@@ -60,14 +60,29 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------------
 // Derivation (pure, unit-tested)
 // ---------------------------------------------------------------------------
 
-/** Legs at or under this distance plausibly happen within one minute
- *  (side-by-side houses, same building, split to same customer). */
-internal const val SIDE_BY_SIDE_MAX_KM = 0.1
+/** A recorded stop more than this many minutes after the previous
+ *  recorded stop is marked as a late record. */
+internal const val LATE_RECORD_THRESHOLD_MINUTES = 120L
+
+/**
+ * Distance label for a leg/total: whole meters under 1 km (so short
+ * hops read precisely), one-decimal km at or above it. Values that
+ * round up to 1000 m fall through to the km form.
+ */
+internal fun formatTimelineDistance(km: Double, locale: Locale): String {
+    val meters = (km * 1000).roundToInt()
+    return if (meters < 1000) {
+        "≈$meters m"
+    } else {
+        String.format(locale, "≈%.1f km", km)
+    }
+}
 
 /** Legs at or over this distance are marked as informational long jumps. */
 internal const val LONG_JUMP_MIN_KM = 5.0
@@ -187,7 +202,6 @@ internal fun buildSessionTimeline(detail: SessionDetailUiState): SessionTimeline
         val sameCustomer = prev != null &&
             prev.delivery.customerId == item.delivery.customerId &&
             !PlaceholderCustomer.isPlaceholder(item.delivery.customerId)
-        val sameMinuteAsPrev = prevStatusAt != null && curStatusAt / 60_000L == prevStatusAt / 60_000L
         TimelineStopData(
             item = item,
             incomingOrder = order,
@@ -197,10 +211,9 @@ internal fun buildSessionTimeline(detail: SessionDetailUiState): SessionTimeline
             legKm = legKm,
             isLongestPause = false,
             legSeconds = legSeconds,
-            // Same-minute stamps across a real distance mean the courier
-            // batch-marked after the fact; near-identical pins (next-door
-            // houses, same building) can legitimately happen that fast.
-            isLateRecord = sameMinuteAsPrev && legKm != null && legKm > SIDE_BY_SIDE_MAX_KM,
+            // Courier rule: a stop recorded more than 2h after the
+            // previous recorded stop counts as a late record.
+            isLateRecord = legMinutes != null && legMinutes > LATE_RECORD_THRESHOLD_MINUTES,
             isNoLocation = prev != null &&
                 !PlaceholderCustomer.isPlaceholder(item.delivery.customerId) &&
                 !PlaceholderCustomer.isPlaceholder(prev.delivery.customerId) &&
@@ -488,7 +501,7 @@ private fun TimelineSummaryCard(data: SessionTimelineData, locale: Locale) {
             )
             val parts = mutableListOf<String>()
             data.spanMinutes?.let { parts += formatDurationMinutes(it) }
-            data.totalKm?.let { parts += "≈${String.format(locale, "%.1f", it)} km" }
+            data.totalKm?.let { parts += formatTimelineDistance(it, locale) }
             data.longestPauseMinutes?.let {
                 parts += "${stringResource(R.string.timeline_longest_pause)} ${formatDurationMinutes(it)}"
             }
@@ -669,13 +682,14 @@ private fun TimelineStopRow(stop: TimelineStopData) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun TimelineLegLabel(stop: TimelineStopData) {
+    val locale = LocalConfiguration.current.locales[0]
+    val distanceText = stop.legKm?.let { formatTimelineDistance(it, locale) }
     val primaryText = when {
-        stop.legMinutes != null && stop.legKm != null ->
-            stringResource(R.string.timeline_leg_min_km, stop.legMinutes, stop.legKm)
+        stop.legMinutes != null && distanceText != null ->
+            "${stringResource(R.string.timeline_leg_min, stop.legMinutes)} · $distanceText"
         stop.legMinutes != null ->
             stringResource(R.string.timeline_leg_min, stop.legMinutes)
-        stop.legKm != null ->
-            stringResource(R.string.timeline_leg_km, stop.legKm)
+        distanceText != null -> distanceText
         else -> return
     }
     val scheme = MaterialTheme.colorScheme
@@ -711,7 +725,7 @@ private fun TimelineLegLabel(stop: TimelineStopData) {
             )
             if (rendered < 3 && stop.isLateRecord) {
                 TimelineMarkPill(
-                    text = stringResource(R.string.timeline_late_record, stop.legSeconds ?: 0L),
+                    text = stringResource(R.string.timeline_late_record),
                     containerColor = scheme.errorContainer,
                     contentColor = scheme.onErrorContainer,
                 )
@@ -725,7 +739,7 @@ private fun TimelineLegLabel(stop: TimelineStopData) {
                 )
                 rendered++
             }
-            if (rendered < 3 && stop.isLongestPause && stop.legMinutes != null) {
+            if (rendered < 3 && stop.isLongestPause && !stop.isLateRecord && stop.legMinutes != null) {
                 TimelineMarkPill(
                     text = stringResource(
                         R.string.timeline_longest_pause_time,

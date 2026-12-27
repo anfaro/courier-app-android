@@ -1,6 +1,22 @@
 package com.anfaro.courier.feature.home.salary
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.LaunchedEffect
+import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +85,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private fun formatRupiah(amount: Long, locale: Locale): String {
     val grouped = NumberFormat.getNumberInstance(locale).format(amount)
@@ -445,38 +462,13 @@ fun SalaryBreakdownRoute(
             item {
                 SectionHeader(title = stringResource(R.string.earnings_per_day))
             }
-            items(state.days, key = { "day-" + it.date }) { day ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = formatPeriodDate(day.date, locale),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(110.dp)
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                    ) {
-                        if (state.maxDayEarnings > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(day.earnings.toFloat() / state.maxDayEarnings.toFloat())
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(MaterialTheme.colorScheme.primary),
-                            )
-                        }
-                    }
-                    Text(
-                        text = formatRupiah(day.earnings, locale),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+            item {
+                val chartPoints = buildSalaryChartPoints(state.selectedPeriod, state.days)
+                CourierCard(modifier = Modifier.fillMaxWidth()) {
+                    SalaryPerDayChart(
+                        points = chartPoints,
+                        locale = locale,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
                     )
                 }
             }
@@ -1027,4 +1019,179 @@ private fun AddExpenseSheet(
             }
         }
     }
+}
+
+@Composable
+private fun SalaryPerDayChart(
+    points: List<SalaryChartPoint>,
+    locale: Locale,
+    modifier: Modifier = Modifier,
+) {
+    if (points.isEmpty()) return
+    val scheme = MaterialTheme.colorScheme
+    var selectedIndex by remember(points) { mutableStateOf<Int?>(null) }
+    var revealTarget by remember(points) { mutableStateOf(0f) }
+    val reveal by animateFloatAsState(
+        targetValue = revealTarget,
+        animationSpec = CourierMotion.snappy<Float>(),
+        label = "salary-chart-reveal",
+    )
+    LaunchedEffect(points) { revealTarget = 1f }
+    val maxEarnings = points.maxOfOrNull { it.earnings } ?: 0L
+    val axisFormatter = java.time.format.DateTimeFormatter.ofPattern("d MMM", locale)
+    val chartDescription = stringResource(R.string.salary_chart_cd)
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(170.dp),
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .semantics { contentDescription = chartDescription }
+                    .pointerInput(points) {
+                        detectTapGestures { offset ->
+                            if (points.size > 1) {
+                                val padL = 10.dp.toPx()
+                                val padR = 10.dp.toPx()
+                                val chartW = (size.width - padL - padR).coerceAtLeast(1f)
+                                val fraction = ((offset.x - padL) / chartW).coerceIn(0f, 1f)
+                                selectedIndex = (fraction * (points.size - 1)).roundToInt()
+                            } else {
+                                selectedIndex = 0
+                            }
+                        }
+                    },
+            ) {
+                val padL = 10.dp.toPx()
+                val padR = 10.dp.toPx()
+                val padT = 14.dp.toPx()
+                val padB = 10.dp.toPx()
+                val chartW = (size.width - padL - padR).coerceAtLeast(1f)
+                val chartH = (size.height - padT - padB).coerceAtLeast(1f)
+                val maxV = maxEarnings.toFloat().coerceAtLeast(1f)
+                val coords = points.mapIndexed { index, point ->
+                    Offset(
+                        x = if (points.size == 1) size.width / 2f
+                        else padL + chartW * index / (points.size - 1),
+                        y = padT + chartH * (1f - point.earnings.toFloat() / maxV),
+                    )
+                }
+                // Baseline
+                drawLine(
+                    color = scheme.outlineVariant,
+                    start = Offset(padL, padT + chartH),
+                    end = Offset(size.width - padR, padT + chartH),
+                    strokeWidth = 1.dp.toPx(),
+                )
+                if (coords.size >= 2) {
+                    val linePath = smoothLinePath(coords)
+                    clipRect(right = size.width * reveal.coerceIn(0f, 1f)) {
+                        val areaPath = Path().apply {
+                            addPath(linePath)
+                            lineTo(coords.last().x, padT + chartH)
+                            lineTo(coords.first().x, padT + chartH)
+                            close()
+                        }
+                        drawPath(
+                            path = areaPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    scheme.primary.copy(alpha = 0.28f),
+                                    scheme.primary.copy(alpha = 0.02f),
+                                ),
+                                startY = coords.minOf { it.y },
+                                endY = padT + chartH,
+                            ),
+                        )
+                        drawPath(
+                            path = linePath,
+                            color = scheme.primary,
+                            style = Stroke(
+                                width = 2.5.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round,
+                            ),
+                        )
+                    }
+                }
+                coords.forEachIndexed { index, coord ->
+                    if (index == selectedIndex) {
+                        drawCircle(
+                            color = scheme.primary,
+                            radius = 7.dp.toPx(),
+                            center = coord,
+                        )
+                        drawCircle(
+                            color = scheme.surface,
+                            radius = 3.dp.toPx(),
+                            center = coord,
+                        )
+                    } else if (coords.size == 1) {
+                        drawCircle(
+                            color = scheme.primary,
+                            radius = 5.dp.toPx(),
+                            center = coord,
+                        )
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = points.first().date.format(axisFormatter),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (points.size > 2) {
+                Text(
+                    text = points[points.size / 2].date.format(axisFormatter),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = points.last().date.format(axisFormatter),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        val selected = selectedIndex?.let { points.getOrNull(it) }
+        if (selected != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "${formatPeriodDate(selected.date.toString(), locale)} · " +
+                    "${formatRupiah(selected.earnings, locale)} · " +
+                    stringResource(R.string.salary_chart_delivered, selected.delivered),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+private fun smoothLinePath(points: List<Offset>): Path {
+    val path = Path()
+    if (points.isEmpty()) return path
+    path.moveTo(points.first().x, points.first().y)
+    if (points.size == 2) {
+        path.lineTo(points[1].x, points[1].y)
+        return path
+    }
+    for (i in 1 until points.lastIndex) {
+        val midX = (points[i].x + points[i + 1].x) / 2f
+        val midY = (points[i].y + points[i + 1].y) / 2f
+        path.quadraticBezierTo(points[i].x, points[i].y, midX, midY)
+    }
+    path.lineTo(points.last().x, points.last().y)
+    return path
 }

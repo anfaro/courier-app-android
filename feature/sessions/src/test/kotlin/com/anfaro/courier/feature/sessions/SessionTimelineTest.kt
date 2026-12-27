@@ -139,33 +139,45 @@ class SessionTimelineTest {
             .map { it.stop }.single { it.item.delivery.id == "DELV002" }
 
     @Test
-    fun sameMinuteFarStopsAreLateRecord() {
+    fun gapOverTwoHoursIsLateRecord() {
         val t0 = 1_800_000L
         val stop = secondStop(
             twoStopDetail(
-                t0, t0 + 30_000L,
+                t0, t0 + 121L * 60_000L,
                 customers = listOf(customer("CUST001", "0.0", "0.0"), customer("CUST002", "0.0", "0.01")),
             ),
         )
         assertTrue(stop.isLateRecord)
-        assertEquals(30L, stop.legSeconds)
+        assertEquals(121L, stop.legMinutes)
     }
 
     @Test
-    fun sameMinuteSideBySideStopsAreNotLateRecord() {
+    fun gapOfExactlyTwoHoursIsNotLateRecord() {
         val t0 = 1_800_000L
         val stop = secondStop(
             twoStopDetail(
-                t0, t0 + 30_000L,
-                // ~55m away: next-door houses can legitimately be marked within a minute.
-                customers = listOf(customer("CUST001", "0.0", "0.0"), customer("CUST002", "0.0", "0.0005")),
+                t0, t0 + 120L * 60_000L,
+                customers = listOf(customer("CUST001", "0.0", "0.0"), customer("CUST002", "0.0", "0.01")),
             ),
         )
         assertTrue(!stop.isLateRecord)
     }
 
     @Test
-    fun missingPinSameMinuteIsNoLocationNotLateRecord() {
+    fun longGapIsLateRecordRegardlessOfDistance() {
+        val t0 = 1_800_000L
+        val stop = secondStop(
+            twoStopDetail(
+                t0, t0 + 180L * 60_000L,
+                // ~55m away: distance no longer exempts the >2h rule.
+                customers = listOf(customer("CUST001", "0.0", "0.0"), customer("CUST002", "0.0", "0.0005")),
+            ),
+        )
+        assertTrue(stop.isLateRecord)
+    }
+
+    @Test
+    fun missingPinShortGapIsNoLocationNotLateRecord() {
         val t0 = 1_800_000L
         val stop = secondStop(
             twoStopDetail(
@@ -203,6 +215,16 @@ class SessionTimelineTest {
         )
         assertTrue(stop.isLongJump)
         assertTrue(!stop.isLateRecord)
+    }
+
+    @Test
+    fun distanceFormatsMetersBelowOneKm() {
+        val locale = java.util.Locale.US
+        assertEquals("≈350 m", formatTimelineDistance(0.35, locale))
+        assertEquals("≈999 m", formatTimelineDistance(0.9994, locale))
+        // Rounds up to 1000m -> falls through to km form.
+        assertEquals("≈1.0 km", formatTimelineDistance(0.9996, locale))
+        assertEquals("≈1.8 km", formatTimelineDistance(1.8, locale))
     }
 
     @Test

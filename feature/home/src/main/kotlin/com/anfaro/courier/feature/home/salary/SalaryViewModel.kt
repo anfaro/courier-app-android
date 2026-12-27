@@ -31,6 +31,35 @@ data class SalaryDayRow(
     val earnings: Long,
 )
 
+internal data class SalaryChartPoint(
+    val date: LocalDate,
+    val earnings: Long,
+    val delivered: Int,
+)
+
+/**
+ * Chronological points for every date in [period], zero-filled where
+ * no session happened, so the line graph shows the full window.
+ */
+internal fun buildSalaryChartPoints(
+    period: SalaryPeriod,
+    days: List<SalaryDayRow>,
+): List<SalaryChartPoint> {
+    val start = runCatching { LocalDate.parse(period.start) }.getOrNull() ?: return emptyList()
+    val end = runCatching { LocalDate.parse(period.end) }.getOrNull() ?: return emptyList()
+    val byDate = days.mapNotNull { row ->
+        runCatching { LocalDate.parse(row.date) }.getOrNull()?.let { it to row }
+    }.toMap()
+    val points = mutableListOf<SalaryChartPoint>()
+    var date = start
+    while (!date.isAfter(end)) {
+        val row = byDate[date]
+        points += SalaryChartPoint(date, row?.earnings ?: 0L, row?.delivered ?: 0)
+        date = date.plusDays(1)
+    }
+    return points
+}
+
 data class SalarySessionRow(
     val sessionId: String,
     val date: String,

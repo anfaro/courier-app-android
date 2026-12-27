@@ -133,10 +133,8 @@
     <string name="timeline_unassigned">Paket belum ditugaskan</string>
     <string name="timeline_unrecorded_header">Titik tanpa catatan waktu</string>
     <string name="timeline_leg_min">%1$d mnt</string>
-    <string name="timeline_leg_km">≈%1$.1f km</string>
-    <string name="timeline_leg_min_km">%1$d mnt · ≈%2$.1f km</string>
     <string name="timeline_empty">Tidak ada pengiriman di sesi ini.</string>
-    <string name="timeline_late_record">Terlambat dicatat · selisih %1$d dtk</string>
+    <string name="timeline_late_record">Terlambat dicatat</string>
     <string name="timeline_no_location">Lokasi tidak tersedia</string>
     <string name="timeline_longest_pause_time">Jeda terpanjang · %1$s</string>
     <string name="timeline_same_customer">Pelanggan sama</string>
@@ -144,4 +142,6 @@
     <string name="session_period_previous">Periode sebelumnya</string>
     <string name="session_period_next">Periode berikutnya</string>
     <string name="session_period_toggle_all">Tampilkan semua sesi</string>
+    <string name="session_top_customers_expand">Lihat semua pelanggan teratas</string>
+    <string name="session_top_customers_collapse">Ciutkan daftar pelanggan teratas</string>
 </resources>
