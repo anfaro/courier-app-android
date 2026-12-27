@@ -766,7 +766,6 @@ private fun SessionCard(
 }
 
 @Composable
-@Composable
 private fun TopCustomerRankRow(
     rank: SessionCustomerRank,
     index: Int,
@@ -827,6 +826,7 @@ private fun TopCustomerRankRow(
     }
 }
 
+@Composable
 private fun SessionDetailScreen(
     session: SessionEntity,
     incomings: List<IncomingSummary>,
