@@ -1655,11 +1655,7 @@ private fun IncomingDetailScreen(
                 } else {
                     val visibleDeliveries = realDeliveries
                         .filter { statusFilter == null || it.delivery.status == statusFilter }
-                        .sortedWith(
-                            compareBy<DeliveryItem>({ it.delivery.customerId })
-                                .thenBy { deliveryStatusRank(it.delivery.status) },
-                        )
-                    val groupedDeliveries = visibleDeliveries.groupBy { it.delivery.customerId }
+                    val groupedDeliveries = groupDeliveriesForStack(visibleDeliveries)
                     if (groupedDeliveries.isEmpty()) {
                         item {
                             CourierCard(modifier = Modifier.fillMaxWidth()) {
@@ -1670,12 +1666,14 @@ private fun IncomingDetailScreen(
                             }
                         }
                     } else {
-                        for ((_, group) in groupedDeliveries) {
+                        for (group in groupedDeliveries) {
                             item(key = "group-" + group.first().delivery.customerId) {
-                                CustomerDeliveryGroupHeader(
-                                    item = group.first(),
-                                    totalPackages = group.sumOf { it.delivery.packages.toIntOrNull() ?: 0 },
-                                )
+                                Box(modifier = Modifier.fillMaxWidth().animateItem()) {
+                                    CustomerDeliveryGroupHeader(
+                                        item = group.first(),
+                                        totalPackages = group.sumOf { it.delivery.packages.toIntOrNull() ?: 0 },
+                                    )
+                                }
                             }
                             items(group, key = { it.delivery.id }) { item ->
                               Box(modifier = Modifier.fillMaxWidth().animateItem()) {
@@ -1888,14 +1886,6 @@ private fun IncomingDetailScreen(
             message = null
         }
     }
-}
-
-private fun deliveryStatusRank(status: String): Int = when (status) {
-    SessionRepository.STATUS_PENDING -> 0
-    SessionRepository.STATUS_RESCHEDULED -> 1
-    SessionRepository.STATUS_DELIVERED -> 2
-    SessionRepository.STATUS_RETURNED -> 3
-    else -> 4
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -100,6 +100,33 @@ data class DeliveryItem(
     val customerAddress: String,
 )
 
+/**
+ * Delivery stack order for the incoming screen: deliveries grouped by
+ * customer, groups ordered by their newest assignment ([createdAt]
+ * max) descending so the most recently assigned customer sits on top,
+ * rows within a group newest-first. Assignment time only — a status
+ * change never reorders. Null [createdAt] sorts last; final tie-breaks
+ * are by customer/delivery id so legacy same-timestamp batches stay
+ * deterministic.
+ */
+internal fun groupDeliveriesForStack(
+    deliveries: List<DeliveryItem>,
+): List<List<DeliveryItem>> =
+    deliveries
+        .groupBy { it.delivery.customerId }
+        .values
+        .map { group ->
+            group.sortedWith(
+                compareByDescending<DeliveryItem> { it.delivery.createdAt ?: Long.MIN_VALUE }
+                    .thenBy { it.delivery.id },
+            )
+        }
+        .sortedWith(
+            compareByDescending<List<DeliveryItem>> {
+                it.first().delivery.createdAt ?: Long.MIN_VALUE
+            }.thenBy { it.first().delivery.customerId },
+        )
+
 data class SessionDetailUiState(
     val session: SessionEntity? = null,
     val incomings: List<IncomingSummary> = emptyList(),

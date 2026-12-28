@@ -1,5 +1,6 @@
 package com.anfaro.courier.feature.sessions
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,12 +37,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -444,21 +449,38 @@ internal fun SessionTimelineScreen(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             item(key = "summary") {
-                TimelineSummaryCard(data = data, locale = locale)
+                Box(modifier = Modifier.padding(bottom = 8.dp)) {
+                    TimelineSummaryCard(data = data, locale = locale)
+                }
             }
-            items(visibleRows, key = { row ->
+            itemsIndexed(visibleRows, key = { _, row ->
                 when (row) {
                     is TimelineRow.IncomingNode -> "incoming-${row.incoming.incoming.id}"
                     is TimelineRow.Stop -> "stop-${row.stop.item.delivery.id}"
                     TimelineRow.UnrecordedHeader -> "unrecorded-header"
                 }
-            }) { row ->
+            }) { index, row ->
                 when (row) {
-                    is TimelineRow.IncomingNode -> IncomingTimelineNode(row = row)
-                    is TimelineRow.Stop -> TimelineStopRow(stop = row.stop)
+                    is TimelineRow.IncomingNode -> Box(modifier = Modifier.padding(bottom = 8.dp)) {
+                        IncomingTimelineNode(row = row)
+                    }
+                    is TimelineRow.Stop -> {
+                        // Backbone connects only between adjacent recorded
+                        // stops: incoming nodes, the unrecorded header and
+                        // filtered-out stops all break the line.
+                        fun TimelineRow.recordedStopOrNull(): TimelineStopData? =
+                            (this as? TimelineRow.Stop)?.stop?.takeIf { it.stopIndex > 0 }
+                        val connectsAbove = visibleRows.getOrNull(index - 1)?.recordedStopOrNull() != null
+                        val connectsBelow = visibleRows.getOrNull(index + 1)?.recordedStopOrNull() != null
+                        TimelineStopRow(
+                            stop = row.stop,
+                            connectsAbove = connectsAbove && row.stop.stopIndex > 0,
+                            connectsBelow = connectsBelow && row.stop.stopIndex > 0,
+                        )
+                    }
                     TimelineRow.UnrecordedHeader -> Text(
                         text = stringResource(R.string.timeline_unrecorded_header),
                         style = MaterialTheme.typography.labelLarge,
@@ -567,7 +589,11 @@ private fun IncomingTimelineNode(row: TimelineRow.IncomingNode) {
 }
 
 @Composable
-private fun TimelineStopRow(stop: TimelineStopData) {
+private fun TimelineStopRow(
+    stop: TimelineStopData,
+    connectsAbove: Boolean = false,
+    connectsBelow: Boolean = false,
+) {
     val delivery = stop.item.delivery
     val statusAt = delivery.statusAt
     val scheme = MaterialTheme.colorScheme
@@ -577,9 +603,24 @@ private fun TimelineStopRow(stop: TimelineStopData) {
         SessionRepository.STATUS_RESCHEDULED -> scheme.secondary
         else -> scheme.outline
     }
+    var legHeightPx by remember(stop) { mutableIntStateOf(0) }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        if (connectsAbove || connectsBelow) {
+            val spineColor = scheme.outlineVariant
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val x = 54.dp.toPx() // 44dp time column + half of the 20dp dot gutter
+                val dotCenterY = legHeightPx + 16.dp.toPx() // leg label + dot top padding/radius
+                drawLine(
+                    color = spineColor,
+                    start = Offset(x, if (connectsAbove) 0f else dotCenterY),
+                    end = Offset(x, if (connectsBelow) size.height else dotCenterY),
+                    strokeWidth = 2.dp.toPx(),
+                )
+            }
+        }
     Column(modifier = Modifier.fillMaxWidth()) {
         if (stop.legMinutes != null || stop.legKm != null) {
-            TimelineLegLabel(stop = stop)
+            TimelineLegLabel(stop = stop) { legHeightPx = it }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -676,12 +717,17 @@ private fun TimelineStopRow(stop: TimelineStopData) {
                 }
             }
         }
+        Spacer(modifier = Modifier.height(8.dp))
+    }
     }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun TimelineLegLabel(stop: TimelineStopData) {
+private fun TimelineLegLabel(
+    stop: TimelineStopData,
+    onHeightChanged: ((Int) -> Unit)? = null,
+) {
     val locale = LocalConfiguration.current.locales[0]
     val distanceText = stop.legKm?.let { formatTimelineDistance(it, locale) }
     val primaryText = when {
@@ -696,6 +742,7 @@ private fun TimelineLegLabel(stop: TimelineStopData) {
     var rendered = 0
     Row(
         modifier = Modifier
+            .onSizeChanged { onHeightChanged?.invoke(it.height) }
             .fillMaxWidth()
             .padding(bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,

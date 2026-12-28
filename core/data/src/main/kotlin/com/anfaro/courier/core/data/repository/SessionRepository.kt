@@ -260,7 +260,9 @@ class SessionRepository @Inject constructor(
                 payload = MutationPayloads.incoming(incoming),
                 baseVersion = null,
             )
-            val deliveries = assignments.map { assignment ->
+            // Index-offset timestamps: the whole batch shares one `now`
+            // otherwise, making stack order within the batch arbitrary.
+            val deliveries = assignments.mapIndexed { index, assignment ->
                 SessionDeliveryEntity(
                     id = IdGenerator.newId(),
                     sessionId = sessionId,
@@ -268,7 +270,7 @@ class SessionRepository @Inject constructor(
                     customerId = assignment.customerId,
                     packages = assignment.packages.toString(),
                     status = STATUS_PENDING,
-                    createdAt = now,
+                    createdAt = now + index,
                     serverVersion = 0,
                 )
             }
@@ -280,7 +282,7 @@ class SessionRepository @Inject constructor(
                     customerId = PlaceholderCustomer.ID,
                     packages = placeholderCount.toString(),
                     status = STATUS_PENDING,
-                    createdAt = now,
+                    createdAt = now + assignments.size,
                     serverVersion = 0,
                 )
             } else {
@@ -374,7 +376,7 @@ class SessionRepository @Inject constructor(
         }
         return try {
             val now = System.currentTimeMillis()
-            val deliveries = assignments.map { assignment ->
+            val deliveries = assignments.mapIndexed { index, assignment ->
                 SessionDeliveryEntity(
                     id = IdGenerator.newId(),
                     sessionId = incoming.sessionId,
@@ -382,7 +384,7 @@ class SessionRepository @Inject constructor(
                     customerId = assignment.customerId,
                     packages = assignment.packages.toString(),
                     status = STATUS_PENDING,
-                    createdAt = now,
+                    createdAt = now + index,
                     serverVersion = 0,
                 )
             }
@@ -568,6 +570,7 @@ class SessionRepository @Inject constructor(
                     customerId = customerId,
                     status = targetStatus,
                     statusAt = resolveStatusAt(existing.status, targetStatus, existing.statusAt, now),
+                    createdAt = now,
                 )
                 sessionDao.upsertDelivery(converted)
                 outboxDao.deletePendingForEntity(existing.id)
@@ -577,6 +580,7 @@ class SessionRepository @Inject constructor(
                     payload = MutationPayloads.sessionDeliverySplit(
                         entity = existing,
                         splitCount = currentPackages,
+                        createdAtMillis = now,
                         targetStatus = targetStatus,
                         targetCustomerId = customerId,
                         statusAtMillis = resolveStatusAt(existing.status, targetStatus, existing.statusAt, now),
@@ -599,6 +603,7 @@ class SessionRepository @Inject constructor(
                     payload = MutationPayloads.sessionDeliverySplit(
                         entity = existing,
                         splitCount = count,
+                        createdAtMillis = now,
                         targetStatus = targetStatus,
                         targetCustomerId = customerId,
                         statusAtMillis = resolveStatusAt(existing.status, targetStatus, existing.statusAt, now),
