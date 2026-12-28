@@ -585,7 +585,12 @@ private fun MainScaffold(
                         MainTab.Earnings -> EarningsRoute(modifier = Modifier.fillMaxSize())
                         AdminTab.Overview, AdminTab.Users, AdminTab.Database,
                         AdminTab.Logs, AdminTab.Data -> AdminRoute(
-                            tab = selectedAdminTab,
+                            // Use the AnimatedContent-captured tab, not live
+                            // state: the outgoing page must keep rendering its
+                            // own tab until its exit animation finishes,
+                            // otherwise both pages show the new tab and the
+                            // transition reads as a double animation.
+                            tab = current as AdminTab,
                             onSelectTab = { selectedAdminTab = it },
                             modifier = Modifier.fillMaxSize(),
                         )
