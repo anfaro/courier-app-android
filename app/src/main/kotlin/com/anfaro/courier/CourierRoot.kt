@@ -89,6 +89,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -756,7 +757,7 @@ private fun CustomersSegmentControl(
 /** Rounded-rect outline with a progress-driven corner radius (sheet scale-down). */
 private class RoundedRectShape(private val radiusPx: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Rounded(RoundRect(Offset.Zero, size, CornerRadius(radiusPx, radiusPx)))
+        Outline.Rounded(RoundRect(Rect(Offset.Zero, size), CornerRadius(radiusPx, radiusPx)))
 }
 
 @Composable
