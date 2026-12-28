@@ -7,11 +7,18 @@ import com.anfaro.courier.core.data.repository.RestorePreview
 import com.anfaro.courier.core.data.repository.SyncRepository
 import com.anfaro.courier.core.data.repository.customersCsvToRows
 import com.anfaro.courier.core.data.repository.parseCsv
+import com.anfaro.courier.core.data.repository.ClusterRepository
+import com.anfaro.courier.core.data.repository.CustomerRepository
+import com.anfaro.courier.core.database.dao.ClusterWithCount
+import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.network.model.AdminLogEntryDto
 import com.anfaro.courier.core.network.model.AdminUserDto
 import com.anfaro.courier.core.network.model.DatabaseTableStatDto
 import com.anfaro.courier.core.network.model.HealthStatDto
 import com.anfaro.courier.core.network.model.LogStatsResponse
+import com.anfaro.courier.core.network.model.SyncInspectorResponse
+import com.anfaro.courier.core.network.model.SyncRecentEntryDto
+import kotlinx.serialization.json.JsonObject
 import com.anfaro.courier.core.network.model.UserPerformanceResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,14 +62,47 @@ data class AdminUiState(
     val restorePreview: RestorePreview? = null,
     val isRestoring: Boolean = false,
     val isWiping: Boolean = false,
+    val isPruningLogs: Boolean = false,
+    val isGeocoding: Boolean = false,
+    val userActionLoading: Boolean = false,
+    val browserTable: String? = null,
+    val browserColumns: List<String> = emptyList(),
+    val browserRows: List<JsonObject> = emptyList(),
+    val browserTotal: Long = 0,
+    val browserHasMore: Boolean = false,
+    val browserLoading: Boolean = false,
+    val browserLoadingMore: Boolean = false,
+    val browserQuery: String = "",
+    val syncInspector: SyncInspectorResponse? = null,
+    val syncRecentRows: List<SyncRecentEntryDto> = emptyList(),
+    val syncLoading: Boolean = false,
+    val syncLoadingMore: Boolean = false,
+    val syncHasMore: Boolean = false,
     val message: String? = null,
 )
+
+/** True when [targetId] (role superadmin) is the only superadmin in [users]. */
+internal fun isSoleSuperAdmin(users: List<AdminUserDto>, targetId: String): Boolean {
+    val target = users.firstOrNull { it.id == targetId } ?: return false
+    if (target.role != "superadmin") return false
+    return users.count { it.role == "superadmin" } <= 1
+}
 
 @HiltViewModel
 class AdminViewModel @Inject constructor(
     private val adminRepository: AdminRepository,
     private val syncRepository: SyncRepository,
+    customerRepository: CustomerRepository,
+    clusterRepository: ClusterRepository,
 ) : ViewModel() {
+
+    /** Local (Room) lists feeding the bulk-tools pickers. */
+    val bulkCustomers: StateFlow<List<CustomerEntity>> =
+        customerRepository.observeCustomers("", null)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val bulkClusters: StateFlow<List<ClusterWithCount>> =
+        clusterRepository.observeClusters()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _state = MutableStateFlow(AdminUiState())
     val state: StateFlow<AdminUiState> = _state.asStateFlow()
@@ -95,6 +135,279 @@ class AdminViewModel @Inject constructor(
         loadDatabase()
         loadLogStats()
         loadLogs(reset = true)
+        loadSyncInspector(reset = true)
+    }
+
+    fun createUser(name: String, email: String, password: String, role: String) {
+        if (_state.value.userActionLoading) return
+        _state.update { it.copy(userActionLoading = true) }
+        viewModelScope.launch {
+            adminRepository.createUser(name.trim(), email.trim(), password, role)
+                .onSuccess { message ->
+                    _state.update { it.copy(userActionLoading = false, message = message) }
+                    loadUsers()
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(userActionLoading = false, message = error.message ?: "Create user failed")
+                    }
+                }
+        }
+    }
+
+    fun updateUserRole(userId: String, role: String) {
+        if (_state.value.userActionLoading) return
+        _state.update { it.copy(userActionLoading = true) }
+        viewModelScope.launch {
+            adminRepository.updateUserRole(userId, role)
+                .onSuccess { message ->
+                    _state.update { it.copy(userActionLoading = false, message = message) }
+                    loadUsers()
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(userActionLoading = false, message = error.message ?: "Update failed")
+                    }
+                }
+        }
+    }
+
+    fun resetUserPassword(userId: String, password: String) {
+        if (_state.value.userActionLoading) return
+        _state.update { it.copy(userActionLoading = true) }
+        viewModelScope.launch {
+            adminRepository.resetUserPassword(userId, password)
+                .onSuccess { message ->
+                    _state.update { it.copy(userActionLoading = false, message = message) }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(userActionLoading = false, message = error.message ?: "Password reset failed")
+                    }
+                }
+        }
+    }
+
+    fun deleteManagedUser(userId: String) {
+        if (_state.value.userActionLoading) return
+        _state.update { it.copy(userActionLoading = true) }
+        viewModelScope.launch {
+            adminRepository.deleteUser(userId)
+                .onSuccess { message ->
+                    _state.update { current ->
+                        current.copy(
+                            userActionLoading = false,
+                            message = message,
+                            selectedUserId = if (current.selectedUserId == userId) null else current.selectedUserId,
+                            performance = if (current.selectedUserId == userId) null else current.performance,
+                        )
+                    }
+                    loadUsers()
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(userActionLoading = false, message = error.message ?: "Delete failed")
+                    }
+                }
+        }
+    }
+
+    fun pruneLogs(type: String, olderThanDays: Int) {
+        if (_state.value.isPruningLogs) return
+        _state.update { it.copy(isPruningLogs = true) }
+        viewModelScope.launch {
+            adminRepository.pruneLogs(type, olderThanDays)
+                .onSuccess { message ->
+                    _state.update { it.copy(isPruningLogs = false, message = message) }
+                    loadLogStats()
+                    loadLogs(reset = true)
+                    loadDatabase()
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(isPruningLogs = false, message = error.message ?: "Prune failed")
+                    }
+                }
+        }
+    }
+
+    fun exportTableCsv(table: String, onResult: (Result<String>) -> Unit) {
+        viewModelScope.launch { onResult(adminRepository.exportTableCsv(table)) }
+    }
+
+    // --- Table browser -------------------------------------------------
+
+    fun openTableBrowser(table: String) {
+        _state.update {
+            it.copy(
+                browserTable = table,
+                browserColumns = emptyList(),
+                browserRows = emptyList(),
+                browserTotal = 0,
+                browserHasMore = false,
+                browserQuery = "",
+            )
+        }
+        loadBrowser(reset = true)
+    }
+
+    fun closeTableBrowser() {
+        _state.update { it.copy(browserTable = null) }
+    }
+
+    fun setBrowserQuery(value: String) {
+        _state.update { it.copy(browserQuery = value) }
+    }
+
+    fun loadBrowser(reset: Boolean) {
+        val current = _state.value
+        val table = current.browserTable ?: return
+        if (current.browserLoading || current.browserLoadingMore) return
+        val page = if (reset) 0 else browserPage + 1
+        _state.update {
+            it.copy(
+                browserLoading = reset,
+                browserLoadingMore = !reset,
+                browserRows = if (reset) emptyList() else it.browserRows,
+            )
+        }
+        viewModelScope.launch {
+            adminRepository.tableBrowser(table, page, BROWSER_PAGE_SIZE, current.browserQuery.trim())
+                .onSuccess { response ->
+                    browserPage = response.page
+                    _state.update { state ->
+                        state.copy(
+                            browserLoading = false,
+                            browserLoadingMore = false,
+                            browserColumns = response.columns,
+                            browserRows = if (reset) response.rows else state.browserRows + response.rows,
+                            browserTotal = response.total,
+                            browserHasMore = response.hasMore,
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            browserLoading = false,
+                            browserLoadingMore = false,
+                            message = error.message ?: "Failed to load table rows",
+                        )
+                    }
+                }
+        }
+    }
+
+    // --- Sync inspector --------------------------------------------------
+
+    private var syncPage = 0
+
+    fun loadSyncInspector(reset: Boolean) {
+        val current = _state.value
+        if (current.syncLoading || current.syncLoadingMore) return
+        val page = if (reset) 0 else syncPage + 1
+        _state.update {
+            it.copy(
+                syncLoading = reset,
+                syncLoadingMore = !reset,
+                syncRecentRows = if (reset) emptyList() else it.syncRecentRows,
+            )
+        }
+        viewModelScope.launch {
+            adminRepository.syncInspector(page, SYNC_PAGE_SIZE)
+                .onSuccess { response ->
+                    syncPage = response.recent.page
+                    _state.update { state ->
+                        state.copy(
+                            syncLoading = false,
+                            syncLoadingMore = false,
+                            syncInspector = response,
+                            syncRecentRows = if (reset) response.recent.rows else state.syncRecentRows + response.recent.rows,
+                            syncHasMore = response.recent.hasMore,
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            syncLoading = false,
+                            syncLoadingMore = false,
+                            message = if (reset) error.message ?: "Failed to load sync inspector" else it.message,
+                        )
+                    }
+                }
+        }
+    }
+
+    // --- Bulk tools ------------------------------------------------------
+
+    fun runGeocodeBatch(limit: Int = 25) {
+        if (_state.value.isGeocoding) return
+        _state.update { it.copy(isGeocoding = true) }
+        viewModelScope.launch {
+            adminRepository.geocodeMissing(limit)
+                .onSuccess { message ->
+                    _state.update { it.copy(isGeocoding = false, message = message) }
+                    syncRepository.sync(fullPull = false, forceRepair = true)
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(isGeocoding = false, message = error.message ?: "Geocoding failed")
+                    }
+                }
+        }
+    }
+
+    fun bulkDeleteCustomers(ids: List<String>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            adminRepository.bulkDeleteCustomers(ids)
+                .onSuccess { message ->
+                    _state.update { it.copy(message = message) }
+                    syncRepository.sync(fullPull = false, forceRepair = true)
+                    loadDatabase()
+                }
+                .onFailure { error ->
+                    _state.update { it.copy(message = error.message ?: "Bulk delete failed") }
+                }
+        }
+    }
+
+    fun bulkDeleteClusters(ids: List<String>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            adminRepository.bulkDeleteClusters(ids)
+                .onSuccess { message ->
+                    _state.update { it.copy(message = message) }
+                    syncRepository.sync(fullPull = false, forceRepair = true)
+                    loadDatabase()
+                }
+                .onFailure { error ->
+                    _state.update { it.copy(message = error.message ?: "Bulk delete failed") }
+                }
+    }
+    }
+
+    fun bulkAssignCluster(customerIds: List<String>, clusterId: String, add: Boolean) {
+        if (customerIds.isEmpty()) return
+        viewModelScope.launch {
+            adminRepository.bulkAssignCluster(customerIds, clusterId, add)
+                .onSuccess { message ->
+                    _state.update { it.copy(message = message) }
+                    syncRepository.sync(fullPull = false, forceRepair = true)
+                }
+                .onFailure { error ->
+                    _state.update { it.copy(message = error.message ?: "Bulk cluster update failed") }
+                }
+        }
+    }
+
+    /** Predictive-back dismissal for stacked Admin sub-screens. */
+    fun closeTopAdminScreen() {
+        when {
+            _state.value.browserTable != null -> closeTableBrowser()
+            _state.value.selectedUserId != null -> closeUser()
+        }
     }
 
     fun dismissMessage() {
@@ -424,7 +737,11 @@ class AdminViewModel @Inject constructor(
         }
     }
 
+    private var browserPage = 0
+
     private companion object {
         const val LOG_PAGE_SIZE = 50
+        const val BROWSER_PAGE_SIZE = 50
+        const val SYNC_PAGE_SIZE = 50
     }
 }

@@ -34,10 +34,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Upload
@@ -45,6 +47,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,7 +74,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.RadioButton
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonNull
+import com.anfaro.courier.core.database.entity.CustomerEntity
+import com.anfaro.courier.core.database.dao.ClusterWithCount
+import com.anfaro.courier.core.network.model.AdminUserDtoimport androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -92,6 +106,8 @@ import java.util.Locale
 
 @Composable
 fun AdminRoute(
+    tab: AdminTab,
+    onSelectTab: (AdminTab) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AdminViewModel = hiltViewModel(),
 ) {
@@ -180,17 +196,17 @@ fun AdminRoute(
 
     val predictiveBack = remember { androidx.compose.animation.core.Animatable(0f) }
     var predictiveCompleted by remember { mutableStateOf(false) }
-    PredictiveBackHandler(enabled = state.selectedUserId != null) { progress ->
+    PredictiveBackHandler(enabled = state.selectedUserId != null || state.browserTable != null) { progress ->
         try {
             progress.collect { event -> predictiveBack.snapTo(event.progress) }
             predictiveCompleted = true
-            viewModel.closeUser()
+            viewModel.closeTopAdminScreen()
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             predictiveBack.animateTo(0f, androidx.compose.animation.core.tween(180))
             throw e
         }
     }
-    LaunchedEffect(state.selectedUserId) {
+    LaunchedEffect(state.selectedUserId, state.browserTable) {
         if (predictiveCompleted) {
             predictiveCompleted = false
             predictiveBack.animateTo(0f, androidx.compose.animation.core.tween(220))
@@ -198,7 +214,24 @@ fun AdminRoute(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (state.selectedUserId != null) {
+        if (state.browserTable != null && state.selectedUserId == null) {
+            Box(
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    val pr = predictiveBack.value
+                    alpha = 1f - 0.15f * pr
+                    scaleX = 1f - 0.06f * pr
+                    scaleY = 1f - 0.06f * pr
+                },
+            ) {
+                TableBrowserScreen(
+                    state = state,
+                    onBack = viewModel::closeTableBrowser,
+                    onQueryChange = viewModel::setBrowserQuery,
+                    onSearch = { viewModel.loadBrowser(reset = true) },
+                    onLoadMore = { viewModel.loadBrowser(reset = false) },
+                )
+            }
+        } else if (state.selectedUserId != null) {
             Box(
                 modifier = Modifier.fillMaxSize().graphicsLayer {
                     val pr = predictiveBack.value
@@ -215,8 +248,27 @@ fun AdminRoute(
         } else {
             AdminHubScreen(
                 state = state,
+                tab = tab,
+                onSelectTab = onSelectTab,
                 onRefresh = viewModel::refreshAll,
+                onCreateUser = viewModel::createUser,
+                onUpdateUserRole = viewModel::updateUserRole,
+                onResetUserPassword = viewModel::resetUserPassword,
+                onDeleteUser = viewModel::deleteManagedUser,
                 onOpenUser = viewModel::openUser,
+                onOpenTableBrowser = viewModel::openTableBrowser,
+                onPruneLogs = viewModel::pruneLogs,
+                onLoadSyncMore = { viewModel.loadSyncInspector(reset = false) },
+                onOpenSyncUser = { userId ->
+                    onSelectTab(AdminTab.Users)
+                    viewModel.openUser(userId)
+                },
+                onRunGeocode = { viewModel.runGeocodeBatch(25) },
+                onBulkDeleteCustomers = viewModel::bulkDeleteCustomers,
+                onBulkDeleteClusters = viewModel::bulkDeleteClusters,
+                onBulkAssignCluster = viewModel::bulkAssignCluster,
+                bulkCustomers = viewModel.bulkCustomers,
+                bulkClusters = viewModel.bulkClusters,
                 onRunMaintenance = viewModel::runMaintenance,
                 onLoadDatabase = viewModel::loadDatabase,
                 onLogTypeChange = viewModel::setLogType,
@@ -252,31 +304,16 @@ fun AdminRoute(
                     }
                 },
                 onExportTable = { table ->
-                    if (table == "customers") {
-                        viewModel.exportCustomersCsv { result ->
-                            result.onSuccess { csv ->
-                                if (csv.isBlank()) {
-                                    viewModel.showMessage(noDataText)
-                                } else {
-                                    pendingCsvText = csv
-                                    csvExportLauncher.launch("customers-${LocalDate.now()}.csv")
-                                }
-                            }.onFailure { error ->
-                                viewModel.showMessage(error.message ?: exportFailedText)
+                    viewModel.exportTableCsv(table) { result ->
+                        result.onSuccess { csv ->
+                            if (csv.isBlank()) {
+                                viewModel.showMessage(noDataText)
+                            } else {
+                                pendingCsvText = csv
+                                csvExportLauncher.launch("$table-${LocalDate.now()}.csv")
                             }
-                        }
-                    } else {
-                        viewModel.exportClustersCsv { result ->
-                            result.onSuccess { csv ->
-                                if (csv.isBlank()) {
-                                    viewModel.showMessage(noDataText)
-                                } else {
-                                    pendingCsvText = csv
-                                    csvExportLauncher.launch("clusters-${LocalDate.now()}.csv")
-                                }
-                            }.onFailure { error ->
-                                viewModel.showMessage(error.message ?: exportFailedText)
-                            }
+                        }.onFailure { error ->
+                            viewModel.showMessage(error.message ?: exportFailedText)
                         }
                     }
                 },
@@ -369,8 +406,24 @@ fun AdminRoute(
 @Composable
 private fun AdminHubScreen(
     state: AdminUiState,
+    tab: AdminTab,
+    onSelectTab: (AdminTab) -> Unit,
     onRefresh: () -> Unit,
+    onCreateUser: (String, String, String, String) -> Unit,
+    onUpdateUserRole: (String, String) -> Unit,
+    onResetUserPassword: (String, String) -> Unit,
+    onDeleteUser: (String) -> Unit,
     onOpenUser: (String) -> Unit,
+    onOpenTableBrowser: (String) -> Unit,
+    onPruneLogs: (String, Int) -> Unit,
+    onLoadSyncMore: () -> Unit,
+    onOpenSyncUser: (String) -> Unit,
+    onRunGeocode: () -> Unit,
+    onBulkDeleteCustomers: (List<String>) -> Unit,
+    onBulkDeleteClusters: (List<String>) -> Unit,
+    onBulkAssignCluster: (List<String>, String, Boolean) -> Unit,
+    bulkCustomers: kotlinx.coroutines.flow.StateFlow<List<com.anfaro.courier.core.database.entity.CustomerEntity>>,
+    bulkClusters: kotlinx.coroutines.flow.StateFlow<List<com.anfaro.courier.core.database.dao.ClusterWithCount>>,
     onRunMaintenance: (String, String?) -> Unit,
     onLoadDatabase: () -> Unit,
     onLogTypeChange: (String) -> Unit,
@@ -432,60 +485,88 @@ private fun AdminHubScreen(
             }
         }
 
-        item {
-            HealthCard(state = state)
-        }
-
-        item {
-            FleetCard(
-                state = state,
-                onOpenUser = onOpenUser,
-                onRefresh = onRefresh,
-            )
-        }
-
-        item {
-            LogsCard(
-                state = state,
-                onTypeChange = onLogTypeChange,
-                onQueryChange = onLogQueryChange,
-                onSearch = onLogSearch,
-                onLoadMore = onLoadMoreLogs,
-            )
-        }
-
-        item {
-            MaintenanceCard(
-                state = state,
-                onRunMaintenance = { action, table -> pendingMaintenance = action to table },
-                onExportTable = onExportTable,
-                onRefresh = onLoadDatabase,
-            )
-        }
-
-        item {
-            DataManagementCard(
-                state = state,
-                onPickImportCsv = onPickImportCsv,
-                onImportCustomers = onImportCustomers,
-                onExportCustomers = onExportCustomers,
-                onExportClusters = onExportClusters,
-            )
-        }
-
-        item {
-            BackupRestoreCard(
-                state = state,
-                onDownloadBackup = onDownloadBackup,
-                onPickRestoreFile = onPickRestoreFile,
-            )
-        }
-
-        item {
-            DangerZoneCard(
-                isWiping = state.isWiping,
-                onWipeClick = { wipeStep = 1 },
-            )
+        when (tab) {
+            AdminTab.Overview -> {
+                item { HealthCard(state = state) }
+                item {
+                    OverviewStatsCard(
+                        state = state,
+                        onSelectTab = onSelectTab,
+                    )
+                }
+                item {
+                    SyncInspectorCard(
+                        state = state,
+                        onLoadMore = onLoadSyncMore,
+                        onOpenUser = onOpenSyncUser,
+                    )
+                }
+            }
+            AdminTab.Users -> item {
+                FleetCard(
+                    state = state,
+                    onOpenUser = onOpenUser,
+                    onRefresh = onRefresh,
+                    onCreateUser = onCreateUser,
+                    onUpdateUserRole = onUpdateUserRole,
+                    onResetUserPassword = onResetUserPassword,
+                    onDeleteUser = onDeleteUser,
+                )
+            }
+            AdminTab.Database -> item {
+                MaintenanceCard(
+                    state = state,
+                    onRunMaintenance = { action, table -> pendingMaintenance = action to table },
+                    onExportTable = onExportTable,
+                    onBrowseTable = onOpenTableBrowser,
+                    onRefresh = onLoadDatabase,
+                )
+            }
+            AdminTab.Logs -> item {
+                LogsCard(
+                    state = state,
+                    onTypeChange = onLogTypeChange,
+                    onQueryChange = onLogQueryChange,
+                    onSearch = onLogSearch,
+                    onLoadMore = onLoadMoreLogs,
+                    onPruneLogs = onPruneLogs,
+                )
+            }
+            AdminTab.Data -> {
+                item {
+                    BulkToolsCard(
+                        state = state,
+                        customers = bulkCustomers,
+                        clusters = bulkClusters,
+                        onRunGeocode = onRunGeocode,
+                        onBulkDeleteCustomers = onBulkDeleteCustomers,
+                        onBulkDeleteClusters = onBulkDeleteClusters,
+                        onBulkAssignCluster = onBulkAssignCluster,
+                    )
+                }
+                item {
+                    DataManagementCard(
+                        state = state,
+                        onPickImportCsv = onPickImportCsv,
+                        onImportCustomers = onImportCustomers,
+                        onExportCustomers = onExportCustomers,
+                        onExportClusters = onExportClusters,
+                    )
+                }
+                item {
+                    BackupRestoreCard(
+                        state = state,
+                        onDownloadBackup = onDownloadBackup,
+                        onPickRestoreFile = onPickRestoreFile,
+                    )
+                }
+                item {
+                    DangerZoneCard(
+                        isWiping = state.isWiping,
+                        onWipeClick = { wipeStep = 1 },
+                    )
+                }
+            }
         }
     }
 
@@ -705,7 +786,16 @@ private fun FleetCard(
     state: AdminUiState,
     onOpenUser: (String) -> Unit,
     onRefresh: () -> Unit,
+    onCreateUser: (String, String, String, String) -> Unit,
+    onUpdateUserRole: (String, String) -> Unit,
+    onResetUserPassword: (String, String) -> Unit,
+    onDeleteUser: (String) -> Unit,
 ) {
+    var showCreate by remember { mutableStateOf(false) }
+    var roleTarget by remember { mutableStateOf<com.anfaro.courier.core.network.model.AdminUserDto?>(null) }
+    var resetTarget by remember { mutableStateOf<com.anfaro.courier.core.network.model.AdminUserDto?>(null) }
+    var deleteTarget by remember { mutableStateOf<com.anfaro.courier.core.network.model.AdminUserDto?>(null) }
+    var menuUserId by remember { mutableStateOf<String?>(null) }
     CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -719,11 +809,26 @@ private fun FleetCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SectionHeader(title = stringResource(R.string.admin_fleet_title))
-                Text(
-                    text = stringResource(R.string.admin_fleet_users, state.users.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.admin_fleet_users, state.users.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    IconButton(
+                        onClick = { showCreate = true },
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = stringResource(R.string.admin_user_create),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
             }
             when {
                 state.usersLoading -> Box(
@@ -800,6 +905,47 @@ private fun FleetCard(
                             )
                         }
                         RolePill(role = user.role)
+                        Box {
+                            IconButton(
+                                onClick = { menuUserId = user.id },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.MoreVert,
+                                    contentDescription = stringResource(R.string.admin_user_actions),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            val soleSuperadmin = isSoleSuperAdmin(state.users, user.id)
+                            DropdownMenu(
+                                expanded = menuUserId == user.id,
+                                onDismissRequest = { menuUserId = null },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.admin_user_change_role)) },
+                                    enabled = !soleSuperadmin,
+                                    onClick = {
+                                        menuUserId = null
+                                        roleTarget = user
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.admin_user_reset_password)) },
+                                    onClick = {
+                                        menuUserId = null
+                                        resetTarget = user
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.admin_user_delete)) },
+                                    enabled = !soleSuperadmin,
+                                    onClick = {
+                                        menuUserId = null
+                                        deleteTarget = user
+                                    },
+                                )
+                            }
+                        }
                         Icon(
                             imageVector = Icons.Outlined.ChevronRight,
                             contentDescription = stringResource(R.string.cd_admin_open_user),
@@ -821,6 +967,51 @@ private fun FleetCard(
                 }
             }
         }
+    }
+}
+
+    if (showCreate) {
+        CreateUserDialog(
+            busy = state.userActionLoading,
+            onDismiss = { showCreate = false },
+            onConfirm = { name, email, password, role ->
+                showCreate = false
+                onCreateUser(name, email, password, role)
+            },
+        )
+    }
+    roleTarget?.let { target ->
+        RoleChangeDialog(
+            user = target,
+            busy = state.userActionLoading,
+            onDismiss = { roleTarget = null },
+            onConfirm = { role ->
+                roleTarget = null
+                onUpdateUserRole(target.id, role)
+            },
+        )
+    }
+    resetTarget?.let { target ->
+        ResetPasswordDialog(
+            user = target,
+            busy = state.userActionLoading,
+            onDismiss = { resetTarget = null },
+            onConfirm = { password ->
+                resetTarget = null
+                onResetUserPassword(target.id, password)
+            },
+        )
+    }
+    deleteTarget?.let { target ->
+        DeleteUserDialog(
+            user = target,
+            busy = state.userActionLoading,
+            onDismiss = { deleteTarget = null },
+            onConfirm = {
+                deleteTarget = null
+                onDeleteUser(target.id)
+            },
+        )
     }
 }
 
@@ -846,8 +1037,10 @@ private fun LogsCard(
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onLoadMore: () -> Unit,
+    onPruneLogs: (String, Int) -> Unit,
 ) {
     var selectedLog by remember { mutableStateOf<com.anfaro.courier.core.network.model.AdminLogEntryDto?>(null) }
+    var showPrune by remember { mutableStateOf(false) }
     CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -899,6 +1092,18 @@ private fun LogsCard(
                     onClick = { onTypeChange("access") },
                     label = { Text(stringResource(R.string.admin_logs_access)) },
                 )
+            }
+
+            OutlinedButton(
+                onClick = { showPrune = true },
+                enabled = !state.isPruningLogs,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (state.isPruningLogs) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.admin_logs_prune))
+                }
             }
 
             OutlinedTextField(
@@ -962,6 +1167,18 @@ private fun LogsCard(
                 }
             }
         }
+    }
+
+    if (showPrune) {
+        PruneLogsDialog(
+            currentType = state.logType,
+            busy = state.isPruningLogs,
+            onDismiss = { showPrune = false },
+            onConfirm = { days ->
+                showPrune = false
+                onPruneLogs(state.logType, days)
+            },
+        )
     }
 
     selectedLog?.let { entry ->
@@ -1181,6 +1398,7 @@ private fun MaintenanceCard(
     state: AdminUiState,
     onRunMaintenance: (String, String?) -> Unit,
     onExportTable: (String) -> Unit,
+    onBrowseTable: (String) -> Unit,
     onRefresh: () -> Unit,
 ) {
     CourierCard(modifier = Modifier.fillMaxWidth()) {
@@ -1243,7 +1461,9 @@ private fun MaintenanceCard(
                             text = table.table_name,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onBrowseTable(table.table_name) },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1262,10 +1482,8 @@ private fun MaintenanceCard(
                                 Text(stringResource(R.string.admin_maintenance_vacuum))
                             }
                         }
-                        if (table.table_name == "customers" || table.table_name == "clusters") {
-                            TextButton(onClick = { onExportTable(table.table_name) }) {
-                                Text(stringResource(R.string.admin_maintenance_csv))
-                            }
+                        TextButton(onClick = { onExportTable(table.table_name) }) {
+                            Text(stringResource(R.string.admin_maintenance_csv))
                         }
                     }
                 }
@@ -1987,3 +2205,940 @@ private fun formatVisitTimestamp(timestamp: String?): String {
 }
 
 private fun formatLogTimestamp(timestamp: String?): String = formatVisitTimestamp(timestamp)
+
+// ---------------------------------------------------------------------------
+// Admin mode: overview, sync inspector, table browser, bulk tools, dialogs
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun OverviewStatsCard(
+    state: AdminUiState,
+    onSelectTab: (AdminTab) -> Unit,
+) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SectionHeader(title = stringResource(R.string.admin_overview_title))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                StatSummaryCard(
+                    value = formatCount(state.users.size.toLong()),
+                    label = stringResource(R.string.admin_tab_users),
+                    modifier = Modifier.weight(1f),
+                )
+                StatSummaryCard(
+                    value = formatCount(state.dbTotalRows),
+                    label = stringResource(R.string.admin_maintenance_total_rows),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                StatSummaryCard(
+                    value = formatCount(state.syncInspector?.totalChanges ?: 0),
+                    label = stringResource(R.string.admin_sync_total_changes),
+                    modifier = Modifier.weight(1f),
+                )
+                StatSummaryCard(
+                    value = formatCount(state.logStats?.let { it.activity.total + it.errors.total + it.access.total } ?: 0),
+                    label = stringResource(R.string.admin_tab_logs),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(AdminTab.Users, AdminTab.Database, AdminTab.Logs, AdminTab.Data).forEach { tab ->
+                    OutlinedButton(
+                        onClick = { onSelectTab(tab) },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                    ) {
+                        Text(stringResource(tab.labelRes), maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncInspectorCard(
+    state: AdminUiState,
+    onLoadMore: () -> Unit,
+    onOpenUser: (String) -> Unit,
+) {
+    val inspector = state.syncInspector
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SectionHeader(title = stringResource(R.string.admin_sync_title))
+            if (inspector == null) {
+                if (state.syncLoading) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                } else {
+                    Text(
+                        text = stringResource(R.string.admin_sync_unavailable),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Text(
+                    text = stringResource(
+                        R.string.admin_sync_summary,
+                        formatCount(inspector.last24h),
+                        formatCount(inspector.totalChanges),
+                        inspector.maxSeq?.toString() ?: "—",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (inspector.byEntity.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.admin_sync_by_entity),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    inspector.byEntity.take(6).forEach { entry ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = entry.entity,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = formatCount(entry.count),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+                if (inspector.perUser.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.admin_sync_per_user),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    inspector.perUser.take(8).forEach { user ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenUser(user.userId) }
+                                .padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = user.userName ?: user.userId,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = user.lastAt ?: "—",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Text(
+                                text = formatCount(user.changes),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+                if (state.syncRecentRows.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.admin_sync_recent),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    state.syncRecentRows.take(15).forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "#${row.seq}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${row.entity} · ${row.op}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = listOfNotNull(row.entityId, row.userName ?: row.userId).joinToString(" · "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Text(
+                                text = row.timestamp ?: "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (state.syncHasMore) {
+                        OutlinedButton(
+                            onClick = onLoadMore,
+                            enabled = !state.syncLoadingMore,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            if (state.syncLoadingMore) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            } else {
+                                Text(stringResource(R.string.admin_logs_load_more))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun jsonValueText(value: kotlinx.serialization.json.JsonElement?): String = when (value) {
+    null, JsonNull -> "—"
+    is JsonPrimitive -> value.content
+    else -> value.toString().take(300)
+}
+
+@Composable
+private fun TableBrowserScreen(
+    state: AdminUiState,
+    onBack: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    val table = state.browserTable.orEmpty()
+    var selectedRow by remember(table) { mutableStateOf<JsonObject?>(null) }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = stringResource(R.string.admin_browser_back),
+                )
+            }
+            Text(
+                text = table,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            StatusPill(text = formatCount(state.browserTotal))
+        }
+        OutlinedTextField(
+            value = state.browserQuery,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            singleLine = true,
+            shape = MaterialTheme.shapes.medium,
+            placeholder = { Text(stringResource(R.string.admin_browser_search_hint)) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = stringResource(R.string.cd_admin_search),
+                )
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = onSearch),
+        )
+        when {
+            state.browserLoading -> Box(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
+            state.browserRows.isEmpty() -> Text(
+                text = stringResource(R.string.admin_browser_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
+            )
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                itemsIndexed(state.browserRows, key = { index, row -> index.toString() + "-" + row.hashCode() }) { _, row ->
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth().clickable { selectedRow = row },
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            state.browserColumns.take(4).forEach { col ->
+                                Text(
+                                    text = "$col: ${jsonValueText(row[col])}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (state.browserHasMore) {
+                    item {
+                        OutlinedButton(
+                            onClick = onLoadMore,
+                            enabled = !state.browserLoadingMore,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            if (state.browserLoadingMore) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            } else {
+                                Text(stringResource(R.string.admin_logs_load_more))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    selectedRow?.let { row ->
+        AlertDialog(
+            onDismissRequest = { selectedRow = null },
+            title = { Text(table, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    state.browserColumns.forEach { col ->
+                        Column {
+                            Text(
+                                text = col,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = jsonValueText(row[col]),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedRow = null }) {
+                    Text(stringResource(R.string.admin_browser_close))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun BulkToolsCard(
+    state: AdminUiState,
+    customers: StateFlow<List<CustomerEntity>>,
+    clusters: StateFlow<List<ClusterWithCount>>,
+    onRunGeocode: () -> Unit,
+    onBulkDeleteCustomers: (List<String>) -> Unit,
+    onBulkDeleteClusters: (List<String>) -> Unit,
+    onBulkAssignCluster: (List<String>, String, Boolean) -> Unit,
+) {
+    val customerList by customers.collectAsStateWithLifecycle()
+    val clusterList by clusters.collectAsStateWithLifecycle()
+    var customerQuery by remember { mutableStateOf("") }
+    var selectedCustomerIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedClusterIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var confirmDeleteCustomers by remember { mutableStateOf(false) }
+    var confirmDeleteClusters by remember { mutableStateOf(false) }
+    var showClusterPicker by remember { mutableStateOf(false) }
+
+    val visibleCustomers = remember(customerList, customerQuery) {
+        val q = customerQuery.trim().lowercase()
+        customerList.filter {
+            q.isEmpty() || it.name.lowercase().contains(q) || it.id.lowercase().contains(q)
+        }.take(50)
+    }
+
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SectionHeader(title = stringResource(R.string.admin_bulk_title))
+
+            Text(
+                text = stringResource(R.string.admin_bulk_geocode_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(
+                onClick = onRunGeocode,
+                enabled = !state.isGeocoding,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (state.isGeocoding) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.admin_bulk_geocode))
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.admin_bulk_customers),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            OutlinedTextField(
+                value = customerQuery,
+                onValueChange = { customerQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                placeholder = { Text(stringResource(R.string.admin_bulk_search_customers)) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = stringResource(R.string.cd_admin_search),
+                    )
+                },
+            )
+            visibleCustomers.forEach { customer ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Checkbox(
+                        checked = customer.id in selectedCustomerIds,
+                        onCheckedChange = { checked ->
+                            selectedCustomerIds = if (checked) {
+                                selectedCustomerIds + customer.id
+                            } else {
+                                selectedCustomerIds - customer.id
+                            }
+                        },
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = customer.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = customer.address,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            if (selectedCustomerIds.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.admin_bulk_selected, selectedCustomerIds.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { showClusterPicker = true },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(stringResource(R.string.admin_bulk_assign_cluster)) }
+                    OutlinedButton(
+                        onClick = { confirmDeleteCustomers = true },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.admin_bulk_delete),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.admin_bulk_clusters),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            clusterList.forEach { entry ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Checkbox(
+                        checked = entry.cluster.id in selectedClusterIds,
+                        onCheckedChange = { checked ->
+                            selectedClusterIds = if (checked) {
+                                selectedClusterIds + entry.cluster.id
+                            } else {
+                                selectedClusterIds - entry.cluster.id
+                            }
+                        },
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = entry.cluster.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = entry.customerCount.toString(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (selectedClusterIds.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { confirmDeleteClusters = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.admin_bulk_delete_clusters, selectedClusterIds.size),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+    }
+
+    if (confirmDeleteCustomers) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteCustomers = false },
+            title = { Text(stringResource(R.string.admin_bulk_delete)) },
+            text = { Text(stringResource(R.string.admin_bulk_delete_customers_msg, selectedCustomerIds.size)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val ids = selectedCustomerIds.toList()
+                        confirmDeleteCustomers = false
+                        selectedCustomerIds = emptySet()
+                        onBulkDeleteCustomers(ids)
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.admin_bulk_delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteCustomers = false }) {
+                    Text(stringResource(R.string.admin_cancel))
+                }
+            },
+        )
+    }
+    if (confirmDeleteClusters) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteClusters = false },
+            title = { Text(stringResource(R.string.admin_bulk_delete)) },
+            text = { Text(stringResource(R.string.admin_bulk_delete_clusters_msg, selectedClusterIds.size)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val ids = selectedClusterIds.toList()
+                        confirmDeleteClusters = false
+                        selectedClusterIds = emptySet()
+                        onBulkDeleteClusters(ids)
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.admin_bulk_delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteClusters = false }) {
+                    Text(stringResource(R.string.admin_cancel))
+                }
+            },
+        )
+    }
+    if (showClusterPicker) {
+        var pickedClusterId by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showClusterPicker = false },
+            title = { Text(stringResource(R.string.admin_bulk_assign_cluster)) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (clusterList.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.admin_bulk_no_clusters),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    clusterList.forEach { entry ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { pickedClusterId = entry.cluster.id },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            RadioButton(
+                                selected = pickedClusterId == entry.cluster.id,
+                                onClick = { pickedClusterId = entry.cluster.id },
+                            )
+                            Text(
+                                text = entry.cluster.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        enabled = pickedClusterId != null,
+                        onClick = {
+                            val clusterId = pickedClusterId ?: return@TextButton
+                            val ids = selectedCustomerIds.toList()
+                            showClusterPicker = false
+                            selectedCustomerIds = emptySet()
+                            onBulkAssignCluster(ids, clusterId, add = true)
+                        },
+                    ) { Text(stringResource(R.string.admin_bulk_add)) }
+                    TextButton(
+                        enabled = pickedClusterId != null,
+                        onClick = {
+                            val clusterId = pickedClusterId ?: return@TextButton
+                            val ids = selectedCustomerIds.toList()
+                            showClusterPicker = false
+                            selectedCustomerIds = emptySet()
+                            onBulkAssignCluster(ids, clusterId, add = false)
+                        },
+                    ) { Text(stringResource(R.string.admin_bulk_remove)) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClusterPicker = false }) {
+                    Text(stringResource(R.string.admin_cancel))
+                }
+            },
+        )
+    }
+}
+
+private val ADMIN_USER_ROLES = listOf("courier", "dispatcher", "hubmanager", "superadmin")
+
+@Composable
+private fun CreateUserDialog(
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (name: String, email: String, password: String, role: String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var role by remember { mutableStateOf("courier") }
+    val valid = name.isNotBlank() && email.contains("@") && password.length >= 8
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.admin_user_create)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.admin_user_name)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                )
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text(stringResource(R.string.admin_user_email)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(R.string.admin_user_password)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ADMIN_USER_ROLES.forEach { candidate ->
+                        FilterChip(
+                            selected = role == candidate,
+                            onClick = { role = candidate },
+                            label = { Text(candidate.uppercase(), style = MaterialTheme.typography.labelSmall) },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = valid && !busy,
+                onClick = { onConfirm(name, email, password, role) },
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.admin_user_create))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onDismiss) {
+                Text(stringResource(R.string.admin_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun RoleChangeDialog(
+    user: AdminUserDto,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (role: String) -> Unit,
+) {
+    var role by remember(user.id) { mutableStateOf(user.role) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.admin_user_change_role)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = user.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                ADMIN_USER_ROLES.forEach { candidate ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { role = candidate },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        RadioButton(selected = role == candidate, onClick = { role = candidate })
+                        Text(candidate.uppercase(), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && role != user.role,
+                onClick = { onConfirm(role) },
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.admin_confirm))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onDismiss) {
+                Text(stringResource(R.string.admin_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ResetPasswordDialog(
+    user: AdminUserDto,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (password: String) -> Unit,
+) {
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.admin_user_reset_password)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.admin_user_reset_hint, user.name),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(R.string.admin_user_new_password)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = password.length >= 8 && !busy,
+                onClick = { onConfirm(password) },
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.admin_confirm))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onDismiss) {
+                Text(stringResource(R.string.admin_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun DeleteUserDialog(
+    user: AdminUserDto,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    var typed by remember { mutableStateOf("") }
+    val matches = typed.trim() == user.name
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.admin_user_delete)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.admin_user_delete_msg, user.name),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { typed = it },
+                    label = { Text(user.name) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = matches && !busy, onClick = onConfirm) {
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(
+                        text = stringResource(R.string.admin_user_delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onDismiss) {
+                Text(stringResource(R.string.admin_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun PruneLogsDialog(
+    currentType: String,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (olderThanDays: Int) -> Unit,
+) {
+    var days by remember { mutableIntStateOf(90) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.admin_logs_prune)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.admin_logs_prune_msg, currentType),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(30, 90, 365).forEach { candidate ->
+                        FilterChip(
+                            selected = days == candidate,
+                            onClick = { days = candidate },
+                            label = { Text(stringResource(R.string.admin_logs_prune_days, candidate)) },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = { onConfirm(days) }) {
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(
+                        text = stringResource(R.string.admin_logs_prune),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onDismiss) {
+                Text(stringResource(R.string.admin_cancel))
+            }
+        },
+    )
+}

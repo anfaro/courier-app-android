@@ -108,6 +108,7 @@ import com.anfaro.courier.core.designsystem.theme.AppMode
 import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.feature.admin.AdminRoute
+import com.anfaro.courier.feature.admin.AdminTab
 import com.anfaro.courier.feature.auth.LoginRoute
 import com.anfaro.courier.feature.clusters.ClustersRoute
 import com.anfaro.courier.feature.customers.CustomersRoute
@@ -144,7 +145,7 @@ private enum class EarningsTab(
 }
 
 private enum class ShellOverlay {
-    GALLERY, ADMIN, SETTINGS, MAP, SEARCH,
+    GALLERY, SETTINGS, MAP, SEARCH,
 }
 
 @Composable
@@ -189,6 +190,7 @@ private fun MainScaffold(
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.Today) }
     var selectedEarningsTab by rememberSaveable { mutableStateOf(EarningsTab.Overview) }
+    var selectedAdminTab by rememberSaveable { mutableStateOf(AdminTab.Overview) }
     val themeState = LocalCourierThemeState.current
     val appMode = themeState.appMode
     val salaryViewModel: SalaryViewModel = hiltViewModel()
@@ -205,6 +207,13 @@ private fun MainScaffold(
     val snackbarHostState = remember { SnackbarHostState() }
     val updateViewModel: com.anfaro.courier.feature.settings.UpdateViewModel = hiltViewModel()
     val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
+    // Admin mode is superadmin-only: never leave a non-superadmin
+    // (e.g. after a role change) sitting in a persisted ADMIN mode.
+    LaunchedEffect(appMode, isSuperAdmin) {
+        if (appMode == AppMode.ADMIN && !isSuperAdmin) {
+            themeState.updateAppMode(AppMode.DELIVERY)
+        }
+    }
     val updateScope = rememberCoroutineScope()
     val updateSnackbarText = stringResource(
         R.string.update_available_snackbar,
@@ -225,7 +234,7 @@ private fun MainScaffold(
     // A collapsed bar must never carry over to a new destination: arriving
     // on a short, non-scrollable screen (e.g. Earnings via the Today card)
     // would leave it hidden with no scroll gesture to bring it back.
-    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, appMode, selectedEarningsTab) {
+    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, appMode, selectedEarningsTab, selectedAdminTab) {
         if (!sessionDetailOpen) {
             runCatching { floatingToolbarScrollBehavior.state.offset = 0f }
         }
@@ -304,6 +313,7 @@ private fun MainScaffold(
                 if (!(sessionDetailOpen && overlay == null)) {
                 GlassHeader(
                     appMode = appMode,
+                    isSuperAdmin = isSuperAdmin,
                     onAppModeChange = { themeState.updateAppMode(it) },
                     overlay = overlay,
                     userName = userName,
@@ -318,14 +328,20 @@ private fun MainScaffold(
           Row(modifier = Modifier.padding(innerPadding)) {
             if (useRail && overlay == null) {
                 com.anfaro.courier.core.designsystem.components.CourierNavigationRail(
-                    items = if (appMode == AppMode.EARNINGS) {
-                        EarningsTab.entries.map { tab ->
+                    items = when (appMode) {
+                        AppMode.EARNINGS -> EarningsTab.entries.map { tab ->
                             CourierBottomNavItem(
                                 label = stringResource(tab.labelRes),
                                 icon = tab.icon,
                             )
                         }
-                    } else {
+                        AppMode.ADMIN -> AdminTab.entries.map { tab ->
+                            CourierBottomNavItem(
+                                label = stringResource(tab.labelRes),
+                                icon = tab.icon,
+                            )
+                        }
+                        AppMode.DELIVERY -> {
                         MainTab.entries.map { tab ->
                             CourierBottomNavItem(
                                 label = stringResource(tab.labelRes),
@@ -334,12 +350,16 @@ private fun MainScaffold(
                             )
                         }
                     },
-                    selectedIndex = if (appMode == AppMode.EARNINGS) selectedEarningsTab.ordinal else selectedTab.ordinal,
+                    selectedIndex = when (appMode) {
+                        AppMode.EARNINGS -> selectedEarningsTab.ordinal
+                        AppMode.ADMIN -> selectedAdminTab.ordinal
+                        AppMode.DELIVERY -> selectedTab.ordinal
+                    },
                     onSelect = { index ->
-                        if (appMode == AppMode.EARNINGS) {
-                            selectedEarningsTab = EarningsTab.entries[index]
-                        } else {
-                            selectedTab = MainTab.entries[index]
+                        when (appMode) {
+                            AppMode.EARNINGS -> selectedEarningsTab = EarningsTab.entries[index]
+                            AppMode.ADMIN -> selectedAdminTab = AdminTab.entries[index]
+                            AppMode.DELIVERY -> selectedTab = MainTab.entries[index]
                         }
                     },
                     header = {
@@ -355,7 +375,11 @@ private fun MainScaffold(
                 contentAlignment = Alignment.TopCenter,
             ) {
               Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxSize()) {
-            val destination: Any = overlay ?: if (appMode == AppMode.EARNINGS) selectedEarningsTab else selectedTab
+            val destination: Any = overlay ?: when (appMode) {
+                AppMode.EARNINGS -> selectedEarningsTab
+                AppMode.ADMIN -> selectedAdminTab
+                AppMode.DELIVERY -> selectedTab
+            }
             AnimatedContent(
                 targetState = destination,
                 modifier = Modifier
@@ -372,6 +396,16 @@ private fun MainScaffold(
                     val from = initialState
                     val to = targetState
                     if (from is MainTab && to is MainTab) {
+                        val direction = if (to.ordinal > from.ordinal) 1 else -1
+                        (fadeIn(animationSpec = tween(CourierMotion.DurationMedium, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(animationSpec = tween(340, easing = FastOutSlowInEasing)) { offset ->
+                                offset / 5 * direction
+                            }) togetherWith
+                            (fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
+                                slideOutHorizontally(animationSpec = tween(CourierMotion.DurationMedium, easing = FastOutSlowInEasing)) { offset ->
+                                    -offset / 5 * direction
+                                })
+                    } else if (from is AdminTab && to is AdminTab) {
                         val direction = if (to.ordinal > from.ordinal) 1 else -1
                         (fadeIn(animationSpec = tween(CourierMotion.DurationMedium, easing = FastOutSlowInEasing)) +
                             slideInHorizontally(animationSpec = tween(340, easing = FastOutSlowInEasing)) { offset ->
@@ -407,7 +441,6 @@ private fun MainScaffold(
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
-                        ShellOverlay.ADMIN -> AdminRoute(modifier = Modifier.fillMaxSize())
                         ShellOverlay.SETTINGS -> SettingsRoute(modifier = Modifier.fillMaxSize())
                         ShellOverlay.MAP -> MapRoute(
                             preselectedCustomerIds = pendingMapCustomerIds,
@@ -443,7 +476,8 @@ private fun MainScaffold(
                                 selectedTab = MainTab.Deliveries
                             },
                             onOpenStaff = {
-                                overlay = ShellOverlay.ADMIN
+                                overlay = null
+                                themeState.updateAppMode(AppMode.ADMIN)
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -550,6 +584,12 @@ private fun MainScaffold(
                             },
                         )
                         MainTab.Earnings -> EarningsRoute(modifier = Modifier.fillMaxSize())
+                        AdminTab.Overview, AdminTab.Users, AdminTab.Database,
+                        AdminTab.Logs, AdminTab.Data -> AdminRoute(
+                            tab = selectedAdminTab,
+                            onSelectTab = { selectedAdminTab = it },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                         else -> HomeRoute()
                     }
                 }
@@ -568,14 +608,20 @@ private fun MainScaffold(
                 contentAlignment = Alignment.Center,
             ) {
                 CourierBottomNav(
-                    items = if (appMode == AppMode.EARNINGS) {
-                        EarningsTab.entries.map { tab ->
+                    items = when (appMode) {
+                        AppMode.EARNINGS -> EarningsTab.entries.map { tab ->
                             CourierBottomNavItem(
                                 label = stringResource(tab.labelRes),
                                 icon = tab.icon,
                             )
                         }
-                    } else {
+                        AppMode.ADMIN -> AdminTab.entries.map { tab ->
+                            CourierBottomNavItem(
+                                label = stringResource(tab.labelRes),
+                                icon = tab.icon,
+                            )
+                        }
+                        AppMode.DELIVERY -> {
                         MainTab.entries.map { tab ->
                             CourierBottomNavItem(
                                 label = stringResource(tab.labelRes),
@@ -584,12 +630,16 @@ private fun MainScaffold(
                             )
                         }
                     },
-                    selectedIndex = if (appMode == AppMode.EARNINGS) selectedEarningsTab.ordinal else selectedTab.ordinal,
+                    selectedIndex = when (appMode) {
+                        AppMode.EARNINGS -> selectedEarningsTab.ordinal
+                        AppMode.ADMIN -> selectedAdminTab.ordinal
+                        AppMode.DELIVERY -> selectedTab.ordinal
+                    },
                     onSelect = { index ->
-                        if (appMode == AppMode.EARNINGS) {
-                            selectedEarningsTab = EarningsTab.entries[index]
-                        } else {
-                            selectedTab = MainTab.entries[index]
+                        when (appMode) {
+                            AppMode.EARNINGS -> selectedEarningsTab = EarningsTab.entries[index]
+                            AppMode.ADMIN -> selectedAdminTab = AdminTab.entries[index]
+                            AppMode.DELIVERY -> selectedTab = MainTab.entries[index]
                         }
                     },
                     scrollBehavior = floatingToolbarScrollBehavior,
@@ -606,15 +656,10 @@ private fun MainScaffold(
             visible = showAvatarMenu,
             userName = userName,
             userEmail = userEmail,
-            isSuperAdmin = isSuperAdmin,
             onDismiss = { showAvatarMenu = false },
             onGallery = {
                 showAvatarMenu = false
                 overlay = ShellOverlay.GALLERY
-            },
-            onAdmin = {
-                showAvatarMenu = false
-                overlay = ShellOverlay.ADMIN
             },
             onSettings = {
                 showAvatarMenu = false
@@ -689,6 +734,7 @@ private fun CustomersSegmentControl(
 @Composable
 private fun GlassHeader(
     appMode: AppMode = AppMode.DELIVERY,
+    isSuperAdmin: Boolean = false,
     onAppModeChange: (AppMode) -> Unit = {},
     overlay: ShellOverlay?,
     userName: String,
@@ -768,18 +814,21 @@ private fun GlassHeader(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Icon(
-                                    imageVector = if (appMode == AppMode.EARNINGS) {
-                                        Icons.Outlined.Wallet
-                                    } else {
-                                        Icons.Outlined.LocalShipping
+                                    imageVector = when (appMode) {
+                                        AppMode.EARNINGS -> Icons.Outlined.Wallet
+                                        AppMode.ADMIN -> Icons.Outlined.AdminPanelSettings
+                                        AppMode.DELIVERY -> Icons.Outlined.LocalShipping
                                     },
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Text(
                                     text = stringResource(
-                                        if (appMode == AppMode.EARNINGS) R.string.mode_earnings
-                                        else R.string.mode_delivery,
+                                        when (appMode) {
+                                            AppMode.EARNINGS -> R.string.mode_earnings
+                                            AppMode.ADMIN -> R.string.mode_admin
+                                            AppMode.DELIVERY -> R.string.mode_delivery
+                                        },
                                     ),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
@@ -816,6 +865,18 @@ private fun GlassHeader(
                                     onAppModeChange(AppMode.EARNINGS)
                                 },
                             )
+                            if (isSuperAdmin) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.mode_admin)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.AdminPanelSettings, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        modeMenuExpanded = false
+                                        onAppModeChange(AppMode.ADMIN)
+                                    },
+                                )
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.weight(1f))
@@ -871,7 +932,6 @@ private fun GlassHeader(
 
 private fun ShellOverlay.titleRes(): Int = when (this) {
     ShellOverlay.GALLERY -> R.string.nav_gallery
-    ShellOverlay.ADMIN -> R.string.nav_admin
     ShellOverlay.SETTINGS -> R.string.nav_settings
     ShellOverlay.MAP -> R.string.nav_map
     ShellOverlay.SEARCH -> com.anfaro.courier.feature.home.R.string.search_title
@@ -882,10 +942,8 @@ private fun AvatarMenuOverlay(
     visible: Boolean,
     userName: String,
     userEmail: String,
-    isSuperAdmin: Boolean,
     onDismiss: () -> Unit,
     onGallery: () -> Unit,
-    onAdmin: () -> Unit,
     onSettings: () -> Unit,
     onLogout: () -> Unit,
 ) {
@@ -960,15 +1018,6 @@ private fun AvatarMenuOverlay(
                         iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = onGallery,
                     )
-                    if (isSuperAdmin) {
-                        AvatarMenuItem(
-                            label = stringResource(R.string.nav_admin),
-                            icon = Icons.Outlined.AdminPanelSettings,
-                            iconBg = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-                            iconTint = MaterialTheme.colorScheme.secondary,
-                            onClick = onAdmin,
-                        )
-                    }
                     AvatarMenuItem(
                         label = stringResource(R.string.nav_settings),
                         icon = Icons.Outlined.Settings,

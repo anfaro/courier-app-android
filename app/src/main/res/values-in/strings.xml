@@ -24,4 +24,5 @@
     <string name="update_available_snackbar">Pembaruan %1$s tersedia — buka Pengaturan untuk memasang</string>
     <string name="mode_delivery">Pengiriman</string>
     <string name="mode_earnings">Penghasilan</string>
+    <string name="mode_admin">Admin</string>
 </resources>

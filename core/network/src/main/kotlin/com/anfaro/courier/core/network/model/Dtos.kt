@@ -324,6 +324,114 @@ data class RestoreRequest(
 )
 
 @Serializable
+data class CreateUserRequest(
+    val name: String,
+    val email: String,
+    val password: String,
+    val role: String,
+)
+
+@Serializable
+data class UpdateUserRequest(
+    val role: String? = null,
+    val password: String? = null,
+)
+
+@Serializable
+data class PruneLogsRequest(
+    val type: String = "all",
+    val olderThanDays: Int = 90,
+)
+
+@Serializable
+data class PruneLogsResponse(
+    val deleted: Int = 0,
+    val message: String? = null,
+)
+
+@Serializable
+data class GeocodeRequest(
+    val limit: Int? = null,
+)
+
+@Serializable
+data class GeocodeResponse(
+    val message: String? = null,
+    val processed: Int = 0,
+    val total: Int = 0,
+    val attempted: Int = 0,
+    val remaining: Int = 0,
+)
+
+@Serializable
+data class BulkIdsRequest(
+    val ids: List<String>,
+)
+
+@Serializable
+data class BulkClusterRequest(
+    val customerIds: List<String>,
+    val clusterId: String,
+    val action: String,
+)
+
+@Serializable
+data class TableBrowserResponse(
+    val table: String = "",
+    val columns: List<String> = emptyList(),
+    val rows: List<JsonObject> = emptyList(),
+    val page: Int = 0,
+    val pageSize: Int = 50,
+    val total: Long = 0,
+    val hasMore: Boolean = false,
+)
+
+@Serializable
+data class SyncEntityCountDto(
+    val entity: String = "",
+    val count: Long = 0,
+)
+
+@Serializable
+data class SyncRecentEntryDto(
+    val seq: Long = 0,
+    val entity: String = "",
+    val entityId: String = "",
+    val scope: String = "",
+    val userId: String? = null,
+    val userName: String? = null,
+    val op: String = "",
+    val timestamp: String? = null,
+)
+
+@Serializable
+data class SyncRecentPageDto(
+    val rows: List<SyncRecentEntryDto> = emptyList(),
+    val page: Int = 0,
+    val pageSize: Int = 50,
+    val hasMore: Boolean = false,
+)
+
+@Serializable
+data class SyncUserActivityDto(
+    val userId: String = "",
+    val userName: String? = null,
+    val lastAt: String? = null,
+    val lastSeq: Long? = null,
+    val changes: Long = 0,
+)
+
+@Serializable
+data class SyncInspectorResponse(
+    val totalChanges: Long = 0,
+    val maxSeq: Long? = null,
+    val last24h: Long = 0,
+    val byEntity: List<SyncEntityCountDto> = emptyList(),
+    val recent: SyncRecentPageDto = SyncRecentPageDto(),
+    val perUser: List<SyncUserActivityDto> = emptyList(),
+)
+
+@Serializable
 data class WipeRequest(
     val confirmCode: String,
 )

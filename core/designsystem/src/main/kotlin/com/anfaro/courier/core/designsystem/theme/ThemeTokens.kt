@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
 /** Top-level app mode switched from the header dropdown. */
-enum class AppMode { DELIVERY, EARNINGS }
+enum class AppMode { DELIVERY, EARNINGS, ADMIN }
 
 /** In-app language override; SYSTEM follows the device locale. */
 enum class AppLanguage { SYSTEM, ENGLISH, INDONESIAN }

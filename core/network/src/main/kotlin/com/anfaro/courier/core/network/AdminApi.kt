@@ -11,12 +11,24 @@ import com.anfaro.courier.core.network.model.LogStatsResponse
 import com.anfaro.courier.core.network.model.MaintenanceRequest
 import com.anfaro.courier.core.network.model.RestoreRequest
 import com.anfaro.courier.core.network.model.UserPerformanceResponse
+import com.anfaro.courier.core.network.model.BulkClusterRequest
+import com.anfaro.courier.core.network.model.BulkIdsRequest
+import com.anfaro.courier.core.network.model.CreateUserRequest
+import com.anfaro.courier.core.network.model.GeocodeRequest
+import com.anfaro.courier.core.network.model.GeocodeResponse
+import com.anfaro.courier.core.network.model.PruneLogsRequest
+import com.anfaro.courier.core.network.model.PruneLogsResponse
+import com.anfaro.courier.core.network.model.SyncInspectorResponse
+import com.anfaro.courier.core.network.model.TableBrowserResponse
+import com.anfaro.courier.core.network.model.UpdateUserRequest
 import com.anfaro.courier.core.network.model.WipeRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.delete
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -177,6 +189,143 @@ class AdminApi @Inject constructor(
             bearerAuth(token)
             contentType(ContentType.Application.Json)
             setBody(WipeRequest(confirmCode = confirmCode))
+        }
+        return response.requireBody()
+    }
+
+    suspend fun createUser(
+        token: String,
+        request: CreateUserRequest,
+        baseUrl: String? = null,
+    ): AdminMessageResponse {
+        val response = client.post("${resolveBaseUrl(baseUrl)}api/admin/users") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        return response.requireBody()
+    }
+
+    suspend fun updateUser(
+        token: String,
+        userId: String,
+        request: UpdateUserRequest,
+        baseUrl: String? = null,
+    ): AdminMessageResponse {
+        val response = client.patch("${resolveBaseUrl(baseUrl)}api/admin/users/$userId") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        return response.requireBody()
+    }
+
+    suspend fun deleteUser(
+        token: String,
+        userId: String,
+        baseUrl: String? = null,
+    ): AdminMessageResponse {
+        val response = client.delete("${resolveBaseUrl(baseUrl)}api/admin/users/$userId") {
+            bearerAuth(token)
+        }
+        return response.requireBody()
+    }
+
+    suspend fun pruneLogs(
+        token: String,
+        request: PruneLogsRequest,
+        baseUrl: String? = null,
+    ): PruneLogsResponse {
+        val response = client.post("${resolveBaseUrl(baseUrl)}api/admin/system/logs/prune") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        return response.requireBody()
+    }
+
+    suspend fun tableBrowser(
+        token: String,
+        table: String,
+        page: Int = 0,
+        pageSize: Int = 50,
+        q: String = "",
+        baseUrl: String? = null,
+    ): TableBrowserResponse {
+        val response = client.get("${resolveBaseUrl(baseUrl)}api/admin/system/database/table") {
+            bearerAuth(token)
+            parameter("table", table)
+            parameter("page", page)
+            parameter("pageSize", pageSize)
+            if (q.isNotBlank()) parameter("q", q)
+        }
+        return response.requireBody()
+    }
+
+    suspend fun syncInspector(
+        token: String,
+        page: Int = 0,
+        pageSize: Int = 50,
+        baseUrl: String? = null,
+    ): SyncInspectorResponse {
+        val response = client.get("${resolveBaseUrl(baseUrl)}api/admin/system/sync-inspector") {
+            bearerAuth(token)
+            parameter("page", page)
+            parameter("pageSize", pageSize)
+        }
+        return response.requireBody()
+    }
+
+    suspend fun geocodeMissing(
+        token: String,
+        limit: Int,
+        baseUrl: String? = null,
+    ): GeocodeResponse {
+        val response = client.post("${resolveBaseUrl(baseUrl)}api/admin/geocode") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(GeocodeRequest(limit = limit))
+        }
+        return response.requireBody()
+    }
+
+    suspend fun bulkDeleteCustomers(
+        token: String,
+        ids: List<String>,
+        baseUrl: String? = null,
+    ): AdminMessageResponse {
+        val response = client.delete("${resolveBaseUrl(baseUrl)}api/admin/customers/bulk-delete") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(BulkIdsRequest(ids))
+        }
+        return response.requireBody()
+    }
+
+    suspend fun bulkDeleteClusters(
+        token: String,
+        ids: List<String>,
+        baseUrl: String? = null,
+    ): AdminMessageResponse {
+        val response = client.delete("${resolveBaseUrl(baseUrl)}api/admin/clusters/bulk-delete") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(BulkIdsRequest(ids))
+        }
+        return response.requireBody()
+    }
+
+    suspend fun bulkAssignCluster(
+        token: String,
+        customerIds: List<String>,
+        clusterId: String,
+        add: Boolean,
+        baseUrl: String? = null,
+    ): AdminMessageResponse {
+        val response = client.patch("${resolveBaseUrl(baseUrl)}api/admin/customers/bulk-cluster") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(BulkClusterRequest(customerIds, clusterId, if (add) "add" else "remove"))
         }
         return response.requireBody()
     }

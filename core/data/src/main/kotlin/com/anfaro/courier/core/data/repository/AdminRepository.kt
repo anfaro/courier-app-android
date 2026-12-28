@@ -24,6 +24,16 @@ data class RestorePreview(
     val totalRows: Int get() = tableCounts.values.sum()
 }
 
+/**
+ * Extracts one table's rows (as flat objects) from a backup `.data`
+ * payload. Returns null when the table is absent. Rows that are not
+ * JSON objects are skipped.
+ */
+fun backupTableRows(data: JsonObject, table: String): List<JsonObject>? {
+    val element = data[table] as? JsonArray ?: return null
+    return element.mapNotNull { it as? JsonObject }
+}
+
 /** Parses CSV text with quoted-field support; returns rows of fields. */
 fun parseCsv(text: String): List<List<String>> {
     val rows = mutableListOf<List<String>>()
@@ -225,6 +235,101 @@ class AdminRepository @Inject constructor(
             )
             response.message ?: "Restore completed"
         }
+
+    suspend fun createUser(
+        name: String,
+        email: String,
+        password: String,
+        role: String,
+    ): Result<String> = withAuth { session ->
+        adminApi.createUser(
+            session.token,
+            com.anfaro.courier.core.network.model.CreateUserRequest(name, email, password, role),
+            session.baseUrl,
+        ).message ?: "User created"
+    }
+
+    suspend fun updateUserRole(userId: String, role: String): Result<String> =
+        withAuth { session ->
+            adminApi.updateUser(
+                session.token,
+                userId,
+                com.anfaro.courier.core.network.model.UpdateUserRequest(role = role),
+                session.baseUrl,
+            ).message ?: "User updated"
+        }
+
+    suspend fun resetUserPassword(userId: String, password: String): Result<String> =
+        withAuth { session ->
+            adminApi.updateUser(
+                session.token,
+                userId,
+                com.anfaro.courier.core.network.model.UpdateUserRequest(password = password),
+                session.baseUrl,
+            ).message ?: "Password reset"
+        }
+
+    suspend fun deleteUser(userId: String): Result<String> = withAuth { session ->
+        adminApi.deleteUser(session.token, userId, session.baseUrl).message ?: "User deleted"
+    }
+
+    suspend fun pruneLogs(type: String, olderThanDays: Int): Result<String> =
+        withAuth { session ->
+            val response = adminApi.pruneLogs(
+                session.token,
+                com.anfaro.courier.core.network.model.PruneLogsRequest(type, olderThanDays),
+                session.baseUrl,
+            )
+            response.message ?: "Pruned ${response.deleted} entries"
+        }
+
+    suspend fun tableBrowser(
+        table: String,
+        page: Int = 0,
+        pageSize: Int = 50,
+        q: String = "",
+    ): Result<com.anfaro.courier.core.network.model.TableBrowserResponse> =
+        withAuth { session -> adminApi.tableBrowser(session.token, table, page, pageSize, q, session.baseUrl) }
+
+    suspend fun syncInspector(
+        page: Int = 0,
+        pageSize: Int = 50,
+    ): Result<com.anfaro.courier.core.network.model.SyncInspectorResponse> =
+        withAuth { session -> adminApi.syncInspector(session.token, page, pageSize, session.baseUrl) }
+
+    suspend fun geocodeMissing(limit: Int): Result<String> = withAuth { session ->
+        val response = adminApi.geocodeMissing(session.token, limit, session.baseUrl)
+        val base = response.message ?: "Geocoding done"
+        if (response.remaining > 0) "$base · ${response.remaining} remaining" else base
+    }
+
+    suspend fun bulkDeleteCustomers(ids: List<String>): Result<String> =
+        withAuth { session ->
+            adminApi.bulkDeleteCustomers(session.token, ids, session.baseUrl).message ?: "Deleted"
+        }
+
+    suspend fun bulkDeleteClusters(ids: List<String>): Result<String> =
+        withAuth { session ->
+            adminApi.bulkDeleteClusters(session.token, ids, session.baseUrl).message ?: "Deleted"
+        }
+
+    suspend fun bulkAssignCluster(
+        customerIds: List<String>,
+        clusterId: String,
+        add: Boolean,
+    ): Result<String> = withAuth { session ->
+        adminApi.bulkAssignCluster(session.token, customerIds, clusterId, add, session.baseUrl).message
+            ?: "Cluster assignments updated"
+    }
+
+    /** Exports one table as CSV by filtering the full backup payload. */
+    suspend fun exportTableCsv(table: String): Result<String> {
+        val bytes = downloadBackup().getOrElse { return Result.failure(it) }
+        val preview = inspectBackupBytes(bytes).getOrElse { return Result.failure(it) }
+        val rows = backupTableRows(preview.data, table)
+            ?: return Result.failure(IllegalArgumentException("Table not in backup: $table"))
+        return Result.success(rowsToCsv(rows))
+    }
 
     suspend fun wipeData(): Result<String> =
         withAuth { session ->
