@@ -89,7 +89,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.GenericShape
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -402,16 +406,7 @@ private fun MainScaffold(
                         scaleX = (1f - 0.06f * p) * (1f - 0.06f * sheetP)
                         scaleY = (1f - 0.06f * p) * (1f - 0.06f * sheetP)
                         if (sheetP > 0.001f) {
-                            val radiusPx = 28.dp.toPx() * sheetP
-                            shape = GenericShape { size, _ ->
-                                addRoundRect(
-                                    RoundRect(
-                                        Offset.Zero,
-                                        size,
-                                        CornerRadius(radiusPx, radiusPx),
-                                    ),
-                                )
-                            }
+                            shape = RoundedRectShape(28.dp.toPx() * sheetP)
                             clip = true
                         }
                     },
@@ -756,6 +751,12 @@ private fun CustomersSegmentControl(
             }
         }
     }
+}
+
+/** Rounded-rect outline with a progress-driven corner radius (sheet scale-down). */
+private class RoundedRectShape(private val radiusPx: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.RoundedRect(RoundRect(Offset.Zero, size, CornerRadius(radiusPx, radiusPx)))
 }
 
 @Composable
