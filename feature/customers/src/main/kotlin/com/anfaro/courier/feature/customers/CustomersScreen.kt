@@ -1197,7 +1197,6 @@ private fun CustomerEditorDialog(
                     }
                 }
             }
-    }
 
     if (confirmDelete) {
         AlertDialog(
@@ -1301,6 +1300,7 @@ private fun CustomerEditorDialog(
                 }
             },
         )
+    }
     }
 }
 

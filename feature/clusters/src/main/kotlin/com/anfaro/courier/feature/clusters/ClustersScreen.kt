@@ -412,7 +412,6 @@ private fun ClusterEditorDialog(
                     }
                 }
             }
-        }
 
     if (confirmDelete) {
         val clusterId = state.clusterId
@@ -440,4 +439,5 @@ private fun ClusterEditorDialog(
             },
         )
     }
+        }
 }

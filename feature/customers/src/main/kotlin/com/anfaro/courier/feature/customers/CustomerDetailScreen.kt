@@ -619,7 +619,6 @@ private fun CustomerPhotos(photos: List<String>) {
                 )
             }
         }
-    }
 }
 
 @Composable
