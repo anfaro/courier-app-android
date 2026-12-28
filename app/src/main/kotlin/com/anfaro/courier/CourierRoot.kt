@@ -92,6 +92,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -409,6 +410,9 @@ private fun MainScaffold(
                         if (sheetP > 0.001f) {
                             shape = RoundedRectShape(28.dp.toPx() * sheetP)
                             clip = true
+                        } else {
+                            shape = RectangleShape
+                            clip = false
                         }
                     },
                 transitionSpec = {

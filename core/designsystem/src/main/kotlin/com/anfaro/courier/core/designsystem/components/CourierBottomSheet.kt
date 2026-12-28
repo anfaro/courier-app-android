@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
  */
 internal fun sheetProgressForOffset(offset: Float, expandedOffset: Float?, sheetHeightPx: Int): Float {
     val baseline = expandedOffset ?: return 1f
-    if (sheetHeightPx <= 0) return 1f
+    if (offset.isNaN() || sheetHeightPx <= 0) return 0f
     return (1f - (offset - baseline) / sheetHeightPx).coerceIn(0f, 1f)
 }
 
@@ -60,9 +60,19 @@ class SheetPresenceState(private val scope: CoroutineScope) {
 
     fun onSheetGone() {
         activeSheets = (activeSheets - 1).coerceAtLeast(0)
-        if (activeSheets > 0) {
-            fallbackJob?.cancel()
-            fallbackJob = scope.launch { progress.animateTo(1f, tween(220)) }
+        fallbackJob?.cancel()
+        fallbackJob = scope.launch {
+            if (activeSheets > 0) {
+                progress.animateTo(1f, tween(220))
+            } else if (progress.value.isNaN()) {
+                // A NaN progress (from a teardown offset) would freeze the
+                // background layer forever; snap back instead of animating.
+                progress.snapTo(0f)
+            } else {
+                // Safety net: the last sheet leaving always restores the
+                // background, whatever offset tracking managed to observe.
+                progress.animateTo(0f, tween(180))
+            }
         }
     }
 
@@ -128,7 +138,9 @@ fun CourierModalBottomSheet(
         val tracking = launch {
             snapshotFlow { runCatching { sheetState.requireOffset() }.getOrNull() }
                 .collect { offset ->
-                    if (offset == null) return@collect
+                    // NaN offsets during teardown must never reach the
+                    // Animatable; onSheetGone() guarantees the reset.
+                    if (offset == null || offset.isNaN()) return@collect
                     if (!sheetState.isAnimationRunning && sheetState.currentValue == SheetValue.Expanded) {
                         if (expandedOffset != offset) {
                             expandedOffset = offset
@@ -137,6 +149,7 @@ fun CourierModalBottomSheet(
                     }
                     val base = expandedOffset ?: return@collect
                     val totalHeight = sheetHeightPx + if (dragHandle != null) handleHeightPx.toInt() else 0
+                    if (totalHeight <= 0) return@collect
                     presence?.snapTo(sheetProgressForOffset(offset, base, totalHeight))
                 }
         }

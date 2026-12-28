@@ -27,8 +27,13 @@ class SheetProgressTest {
     }
 
     @Test
-    fun unknownBaselineOrHeightReadsFull() {
+    fun unknownBaselineReadsFullButTeardownGeometryReadsGone() {
         assertEquals(1f, sheetProgressForOffset(700f, null, 300), 0.001f)
-        assertEquals(1f, sheetProgressForOffset(700f, 500f, 0), 0.001f)
+        assertEquals(0f, sheetProgressForOffset(700f, 500f, 0), 0.001f)
+    }
+
+    @Test
+    fun nanOffsetReadsGoneNotNaN() {
+        assertEquals(0f, sheetProgressForOffset(Float.NaN, 500f, 300), 0.001f)
     }
 }
