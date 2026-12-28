@@ -84,7 +84,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonNull
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.dao.ClusterWithCount
-import com.anfaro.courier.core.network.model.AdminUserDtoimport androidx.compose.ui.text.style.TextOverflow
+import com.anfaro.courier.core.network.model.AdminUserDto
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -968,7 +969,6 @@ private fun FleetCard(
             }
         }
     }
-}
 
     if (showCreate) {
         CreateUserDialog(
