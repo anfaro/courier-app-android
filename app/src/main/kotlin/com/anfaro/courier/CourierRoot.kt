@@ -341,8 +341,7 @@ private fun MainScaffold(
                                 icon = tab.icon,
                             )
                         }
-                        AppMode.DELIVERY -> {
-                        MainTab.entries.map { tab ->
+                        AppMode.DELIVERY -> MainTab.entries.map { tab ->
                             CourierBottomNavItem(
                                 label = stringResource(tab.labelRes),
                                 icon = tab.icon,
@@ -621,8 +620,7 @@ private fun MainScaffold(
                                 icon = tab.icon,
                             )
                         }
-                        AppMode.DELIVERY -> {
-                        MainTab.entries.map { tab ->
+                        AppMode.DELIVERY -> MainTab.entries.map { tab ->
                             CourierBottomNavItem(
                                 label = stringResource(tab.labelRes),
                                 icon = tab.icon,
