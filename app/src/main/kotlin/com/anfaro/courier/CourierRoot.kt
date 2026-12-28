@@ -88,7 +88,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CornerRadius
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.GenericShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
