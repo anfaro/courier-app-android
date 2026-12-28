@@ -3045,7 +3045,6 @@ private fun DeliveryEditDialog(
                 }
             }
         }
-    }
 
     if (confirmDelete) {
         AlertDialog(
@@ -3080,6 +3079,7 @@ private fun DeliveryEditDialog(
                 }
             },
         )
+    }
     }
 }
 
@@ -3462,7 +3462,6 @@ private fun AddIncomingDialog(
                     }
                 }
             }
-        }
 
     if (showTimePicker) {
         SessionTimePickerDialog(
@@ -3476,6 +3475,7 @@ private fun AddIncomingDialog(
             error = null
             showTimePicker = false
         }
+    }
     }
 }
 
