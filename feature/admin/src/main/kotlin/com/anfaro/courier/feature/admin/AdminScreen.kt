@@ -2246,7 +2246,7 @@ private fun OverviewStatsCard(
                     modifier = Modifier.weight(1f),
                 )
                 StatSummaryCard(
-                    value = formatCount(state.logStats?.let { it.activity.total + it.errors.total + it.access.total } ?: 0),
+                    value = formatCount(state.logStats?.let { it.activity.total + it.errors.total + it.access.total } ?: 0L),
                     label = stringResource(R.string.admin_tab_logs),
                     modifier = Modifier.weight(1f),
                 )
@@ -2483,7 +2483,7 @@ private fun TableBrowserScreen(
                 )
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = onSearch),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
         )
         when {
             state.browserLoading -> Box(
@@ -2851,7 +2851,7 @@ private fun BulkToolsCard(
                             val ids = selectedCustomerIds.toList()
                             showClusterPicker = false
                             selectedCustomerIds = emptySet()
-                            onBulkAssignCluster(ids, clusterId, add = true)
+                            onBulkAssignCluster(ids, clusterId, true)
                         },
                     ) { Text(stringResource(R.string.admin_bulk_add)) }
                     TextButton(
@@ -2861,7 +2861,7 @@ private fun BulkToolsCard(
                             val ids = selectedCustomerIds.toList()
                             showClusterPicker = false
                             selectedCustomerIds = emptySet()
-                            onBulkAssignCluster(ids, clusterId, add = false)
+                            onBulkAssignCluster(ids, clusterId, false)
                         },
                     ) { Text(stringResource(R.string.admin_bulk_remove)) }
                 }
