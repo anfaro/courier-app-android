@@ -3292,7 +3292,7 @@ private fun AddIncomingDialog(
         val genericError = stringResource(R.string.session_error_generic)
         val invalidTime = stringResource(R.string.incoming_time_invalid)
         val needCustomer = stringResource(R.string.incoming_need_customer_or_placeholder)
-            Column(
+        Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 720.dp)
