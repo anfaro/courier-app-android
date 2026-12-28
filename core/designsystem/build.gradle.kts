@@ -37,4 +37,5 @@ dependencies {
     api(libs.coil.compose)
     api(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
+    testImplementation(libs.junit)
 }

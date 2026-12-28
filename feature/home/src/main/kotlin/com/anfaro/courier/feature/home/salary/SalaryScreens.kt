@@ -77,7 +77,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.data.salary.SalaryPeriod
 import com.anfaro.courier.core.designsystem.components.CourierCard
-import com.anfaro.courier.core.designsystem.components.SectionHeader
+import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
+import androidx.compose.material3.ModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.StatusPill
 import com.anfaro.courier.feature.home.R
 import java.text.NumberFormat
@@ -314,19 +315,18 @@ fun SalaryOverviewRoute(
         }
     }
 
-    if (showTransfer && latestSettled != null) {
-        RecordTransferSheet(
-            period = latestSettled.period,
+    RecordTransferSheet(
+            show = showTransfer && latestSettled != null,
+            period = latestSettled?.period ?: state.selectedPeriod,
             onDismiss = { showTransfer = false },
             onSave = { amount, bonus, date, method, note, onResult ->
-                viewModel.selectPeriod(latestSettled.period)
+                latestSettled?.period?.let { viewModel.selectPeriod(it) }
                 viewModel.recordTransfer(amount, bonus, date, method, note) { result ->
                     if (result.isSuccess) showTransfer = false
                     onResult(result)
                 }
             },
         )
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -612,8 +612,8 @@ fun SalaryBreakdownRoute(
         }
     }
 
-    if (showTransfer) {
-        RecordTransferSheet(
+    RecordTransferSheet(
+            show = showTransfer,
             period = state.selectedPeriod,
             onDismiss = { showTransfer = false },
             onSave = { amount, bonus, date, method, note, onResult ->
@@ -623,9 +623,8 @@ fun SalaryBreakdownRoute(
                 }
             },
         )
-    }
-    if (showExpense) {
-        AddExpenseSheet(
+    AddExpenseSheet(
+            show = showExpense,
             onDismiss = { showExpense = false },
             onSave = { date, category, amount, note, onResult ->
                 viewModel.addExpense(date, category, amount, note) { result ->
@@ -634,7 +633,6 @@ fun SalaryBreakdownRoute(
                 }
             },
         )
-    }
 }
 
 @Composable
@@ -802,22 +800,23 @@ private fun SalaryDateField(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RecordTransferSheet(
+    show: Boolean,
     period: SalaryPeriod,
     onDismiss: () -> Unit,
     onSave: (Int, Int, String, String?, String?, (Result<Unit>) -> Unit) -> Unit,
 ) {
-    var salaryText by remember { mutableStateOf("") }
-    var bonusText by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.now().toString()) }
-    var method by remember { mutableStateOf<String?>(null) }
-    var note by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
+    CourierModalBottomSheet(
+        show = show,
         onDismissRequest = { if (!busy) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        var salaryText by remember { mutableStateOf("") }
+        var bonusText by remember { mutableStateOf("") }
+        var date by remember { mutableStateOf(LocalDate.now().toString()) }
+        var method by remember { mutableStateOf<String?>(null) }
+        var note by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -917,21 +916,22 @@ private fun RecordTransferSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddExpenseSheet(
+    show: Boolean,
     onDismiss: () -> Unit,
     onSave: (String, String, Int, String?, (Result<Unit>) -> Unit) -> Unit,
 ) {
-    var date by remember { mutableStateOf(LocalDate.now().toString()) }
-    var category by remember { mutableStateOf("fuel") }
-    var amountText by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val categories = listOf("fuel", "food", "parking", "other")
 
-    ModalBottomSheet(
+    CourierModalBottomSheet(
+        show = show,
         onDismissRequest = { if (!busy) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        var date by remember { mutableStateOf(LocalDate.now().toString()) }
+        var category by remember { mutableStateOf("fuel") }
+        var amountText by remember { mutableStateOf("") }
+        var note by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
+        val categories = listOf("fuel", "food", "parking", "other")
         Column(
             modifier = Modifier
                 .fillMaxWidth()

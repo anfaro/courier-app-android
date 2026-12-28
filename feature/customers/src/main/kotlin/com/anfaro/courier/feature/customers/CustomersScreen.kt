@@ -68,6 +68,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
@@ -101,6 +102,7 @@ import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
 import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.designsystem.components.SkeletonRows
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.StatusPill
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
@@ -265,9 +267,8 @@ fun CustomersRoute(
         }
     }
 
-    editor?.let { editorState ->
-        CustomerEditorDialog(
-            state = editorState,
+    CustomerEditorDialog(
+            state = editor,
             clusters = state.clusters,
             visits = visits,
             activeVisit = activeVisit,
@@ -291,7 +292,6 @@ fun CustomersRoute(
             onAddEditorPhoto = viewModel::addEditorPhoto,
             onRemoveEditorPhoto = viewModel::removeEditorPhoto,
         )
-    }
 
     val notifyRoute = rememberCourierNotifier()
     LaunchedEffect(message) {
@@ -504,32 +504,29 @@ fun CustomersScreen(
         }
     }
 
-    if (showFilterSheet) {
-        CustomerFilterSheet(
+    CustomerFilterSheet(
+            show = showFilterSheet,
             state = state,
             onQuickFilterChange = onQuickFilterChange,
             onSortChange = onSortChange,
             onClusterFilterToggle = onClusterFilterToggle,
             onDismiss = { showFilterSheet = false },
         )
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun CustomerFilterSheet(
+    show: Boolean,
     state: CustomersUiState,
     onQuickFilterChange: (CustomerQuickFilter) -> Unit,
     onSortChange: (CustomerSort) -> Unit,
     onClusterFilterToggle: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-    )
-    androidx.compose.material3.ModalBottomSheet(
+    CourierModalBottomSheet(
+        show = show,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -782,7 +779,7 @@ private fun CustomerCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomerEditorDialog(
-    state: CustomerEditorState,
+    state: CustomerEditorState?,
     clusters: List<ClusterEntity>,
     visits: List<CustomerVisitEntity>,
     activeVisit: CustomerVisitEntity?,
@@ -806,6 +803,21 @@ private fun CustomerEditorDialog(
     onAddEditorPhoto: (ByteArray, String, String, (Result<String>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success("")) },
     onRemoveEditorPhoto: (String) -> Unit = {},
 ) {
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+    )
+    var shownState by remember { mutableStateOf(state) }
+    SideEffect { if (state != null) shownState = state }
+    val effectiveState = state ?: shownState
+
+    CourierModalBottomSheet(
+        show = state != null,
+        onDismissRequest = onDismiss,
+        dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        val state = effectiveState ?: return@CourierModalBottomSheet
     var confirmDelete by remember(state.customerId) { mutableStateOf(false) }
     var showCheckInDialog by remember(state.customerId) { mutableStateOf(false) }
     var checkInNotes by remember(state.customerId) { mutableStateOf("") }
@@ -861,16 +873,6 @@ private fun CustomerEditorDialog(
         }
     }
 
-    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-    )
-    androidx.compose.material3.ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

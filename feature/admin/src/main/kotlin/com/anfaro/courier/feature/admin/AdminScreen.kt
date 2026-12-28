@@ -61,6 +61,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -1181,9 +1182,7 @@ private fun LogsCard(
         )
     }
 
-    selectedLog?.let { entry ->
-        LogDetailSheet(entry = entry, onDismiss = { selectedLog = null })
-    }
+    LogDetailSheet(entry = selectedLog, onDismiss = { selectedLog = null })
 }
 
 @Composable
@@ -1224,13 +1223,18 @@ private fun LogStatMini(label: String, today: Int, total: Int, modifier: Modifie
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LogDetailSheet(
-    entry: com.anfaro.courier.core.network.model.AdminLogEntryDto,
+    entry: com.anfaro.courier.core.network.model.AdminLogEntryDto?,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(
+    var shownEntry by remember { mutableStateOf(entry) }
+    SideEffect { if (entry != null) shownEntry = entry }
+    val effectiveEntry = entry ?: shownEntry
+
+    CourierModalBottomSheet(
+        show = entry != null,
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        val entry = effectiveEntry ?: return@CourierModalBottomSheet
         Column(
             modifier = Modifier
                 .fillMaxWidth()

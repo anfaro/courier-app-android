@@ -92,6 +92,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -134,6 +135,7 @@ import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
 import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
 import com.anfaro.courier.core.designsystem.components.CourierSpacing
@@ -1245,8 +1247,8 @@ private fun SessionDetailScreen(
         )
     }
 
-    if (showAddIncoming) {
-        AddIncomingDialog(
+    AddIncomingDialog(
+            show = showAddIncoming,
             sessionDate = session.date,
             customers = customers,
             onDismiss = { showAddIncoming = false },
@@ -1257,7 +1259,6 @@ private fun SessionDetailScreen(
                 }
             },
         )
-    }
 
     if (showFinalizeConfirm) {
         AlertDialog(
@@ -1750,8 +1751,8 @@ private fun IncomingDetailScreen(
         )
     }
 
-    if (showAddDeliveries) {
-        AddDeliveriesDialog(
+    AddDeliveriesDialog(
+            show = showAddDeliveries,
             customers = customers,
             onDismiss = { showAddDeliveries = false },
             onConfirm = { assignments, onResult ->
@@ -1761,7 +1762,6 @@ private fun IncomingDetailScreen(
                 }
             },
         )
-    }
 
     if (showDeleteConfirm) {
         AlertDialog(
@@ -1794,89 +1794,110 @@ private fun IncomingDetailScreen(
         )
     }
 
-    editingDelivery?.let { item ->
-        DeliveryEditDialog(
-            item = item,
+    DeliveryEditDialog(
+            item = editingDelivery,
             onDismiss = { editingDelivery = null },
             onSave = { status, packages, onResult ->
-                onUpdateDelivery(item.delivery.id, status, packages) { result ->
-                    onResult(result)
-                    if (result.isSuccess) editingDelivery = null
+                val target = editingDelivery
+                if (target == null) {
+                    onResult(Result.failure(IllegalStateException("No delivery selected")))
+                } else {
+                    onUpdateDelivery(target.delivery.id, status, packages) { result ->
+                        onResult(result)
+                        if (result.isSuccess) editingDelivery = null
+                    }
                 }
             },
             onDelete = { onResult ->
-                onDeleteDelivery(item.delivery.id) { result ->
-                    onResult(result)
-                    if (result.isSuccess) editingDelivery = null
+                val target = editingDelivery
+                if (target == null) {
+                    onResult(Result.failure(IllegalStateException("No delivery selected")))
+                } else {
+                    onDeleteDelivery(target.delivery.id) { result ->
+                        onResult(result)
+                        if (result.isSuccess) editingDelivery = null
+                    }
                 }
             },
             onSplitStatusChange = { targetStatus ->
-                editingDelivery = null
-                splitRequest = SplitRequest(
-                    deliveryId = item.delivery.id,
-                    customerName = item.customerName,
-                    currentPackages = item.delivery.packages.toIntOrNull() ?: 1,
-                    currentStatus = item.delivery.status,
-                    targetStatus = targetStatus,
-                )
-            },
-        )
-    }
-
-    splitRequest?.let { request ->
-        SplitDeliveryDialog(
-            request = request,
-            onDismiss = { splitRequest = null },
-            onConfirm = { splitCount, onResult ->
-                onSplitDelivery(request.deliveryId, request.targetStatus, splitCount) { result ->
-                    onResult(result)
-                    result.onFailure { error ->
-                        message = error.message ?: genericError
-                    }
-                    if (result.isSuccess) splitRequest = null
+                editingDelivery?.let { item ->
+                    editingDelivery = null
+                    splitRequest = SplitRequest(
+                        deliveryId = item.delivery.id,
+                        customerName = item.customerName,
+                        currentPackages = item.delivery.packages.toIntOrNull() ?: 1,
+                        currentStatus = item.delivery.status,
+                        targetStatus = targetStatus,
+                    )
                 }
             },
         )
-    }
 
-    assignTargetStatus?.let { target ->
-        placeholderItem?.let { placeholder ->
-            AssignPlaceholderDialog(
-                placeholderItem = placeholder,
-                targetStatus = target,
+    SplitDeliveryDialog(
+            request = splitRequest,
+            onDismiss = { splitRequest = null },
+            onConfirm = { splitCount, onResult ->
+                val target = splitRequest
+                if (target == null) {
+                    onResult(Result.failure(IllegalStateException("No split selected")))
+                } else {
+                    onSplitDelivery(target.deliveryId, target.targetStatus, splitCount) { result ->
+                        onResult(result)
+                        result.onFailure { error ->
+                            message = error.message ?: genericError
+                        }
+                        if (result.isSuccess) splitRequest = null
+                    }
+                }
+            },
+        )
+
+    AssignPlaceholderDialog(
+                placeholderItem = placeholderItem,
+                targetStatus = assignTargetStatus,
                 customers = customers,
                 onDismiss = { assignTargetStatus = null },
                 onConfirm = { customerId, count, status, onResult ->
-                    onAssignPlaceholder(placeholder.delivery.id, customerId, count, status) { result ->
-                        onResult(result)
-                        if (result.isSuccess) assignTargetStatus = null
+                    val placeholder = placeholderItem
+                    if (placeholder == null) {
+                        onResult(Result.failure(IllegalStateException("No placeholder selected")))
+                    } else {
+                        onAssignPlaceholder(placeholder.delivery.id, customerId, count, status) { result ->
+                            onResult(result)
+                            if (result.isSuccess) assignTargetStatus = null
+                        }
                     }
                 },
                 onCreateCustomer = onCreateCustomer,
             )
-        }
-    }
 
-    if (showPlaceholderEdit) {
-        placeholderItem?.let { placeholder ->
-            PlaceholderEditDialog(
-                currentCount = placeholder.delivery.packages.toIntOrNull() ?: 0,
+    PlaceholderEditDialog(
+                show = showPlaceholderEdit,
+                currentCount = placeholderItem?.delivery?.packages?.toIntOrNull(),
                 onDismiss = { showPlaceholderEdit = false },
                 onSave = { count, onResult ->
-                    onUpdatePlaceholderCount(placeholder.delivery.id, count) { result ->
-                        onResult(result)
-                        if (result.isSuccess) showPlaceholderEdit = false
+                    val placeholder = placeholderItem
+                    if (placeholder == null) {
+                        onResult(Result.failure(IllegalStateException("No placeholder selected")))
+                    } else {
+                        onUpdatePlaceholderCount(placeholder.delivery.id, count) { result ->
+                            onResult(result)
+                            if (result.isSuccess) showPlaceholderEdit = false
+                        }
                     }
                 },
                 onDelete = { onResult ->
-                    onUpdatePlaceholderCount(placeholder.delivery.id, 0) { result ->
-                        onResult(result)
-                        if (result.isSuccess) showPlaceholderEdit = false
+                    val placeholder = placeholderItem
+                    if (placeholder == null) {
+                        onResult(Result.failure(IllegalStateException("No placeholder selected")))
+                    } else {
+                        onUpdatePlaceholderCount(placeholder.delivery.id, 0) { result ->
+                            onResult(result)
+                            if (result.isSuccess) showPlaceholderEdit = false
+                        }
                     }
                 },
             )
-        }
-    }
 
     val notifySession = rememberCourierNotifier()
     LaunchedEffect(message) {
@@ -1891,23 +1912,28 @@ private fun IncomingDetailScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlaceholderEditDialog(
-    currentCount: Int,
+    show: Boolean,
+    currentCount: Int?,
     onDismiss: () -> Unit,
     onSave: (Int, (Result<Unit>) -> Unit) -> Unit,
     onDelete: ((Result<Unit>) -> Unit) -> Unit,
 ) {
-    // Anchored once per opening: sync updates landing underneath while
-    // the sheet is open must not snap the in-progress edit back.
-    var count by remember { mutableIntStateOf(currentCount) }
+    var shownCount by remember { mutableStateOf(currentCount) }
+    SideEffect { if (currentCount != null) shownCount = currentCount }
+    val effectiveCount = currentCount ?: shownCount
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    val genericError = stringResource(R.string.session_error_generic)
 
-    ModalBottomSheet(
+    CourierModalBottomSheet(
+        show = show,
         onDismissRequest = { if (!busy) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        val currentCount = effectiveCount ?: return@CourierModalBottomSheet
+        // Anchored once per opening: sync updates landing underneath while
+        // the sheet is open must not snap the in-progress edit back.
+        var count by remember { mutableIntStateOf(currentCount) }
+        var error by remember { mutableStateOf<String?>(null) }
+        var confirmDelete by remember { mutableStateOf(false) }
+        val genericError = stringResource(R.string.session_error_generic)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2341,19 +2367,34 @@ internal fun DeliveryStatusPill(status: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AssignPlaceholderDialog(
-    placeholderItem: DeliveryItem,
-    targetStatus: String,
+    placeholderItem: DeliveryItem?,
+    targetStatus: String?,
     customers: List<CustomerEntity>,
     onDismiss: () -> Unit,
     onConfirm: (String, Int, String, (Result<Unit>) -> Unit) -> Unit,
     onCreateCustomer: (String, String, String, (Result<String>) -> Unit) -> Unit,
 ) {
+    var shownItem by remember { mutableStateOf(placeholderItem) }
+    var shownStatus by remember { mutableStateOf(targetStatus) }
+    SideEffect {
+        if (placeholderItem != null) shownItem = placeholderItem
+        if (targetStatus != null) shownStatus = targetStatus
+    }
+    val effectiveItem = placeholderItem ?: shownItem
+    val effectiveStatus = targetStatus ?: shownStatus
+    var busy by remember { mutableStateOf(false) }
+
+    CourierModalBottomSheet(
+        show = placeholderItem != null && targetStatus != null,
+        onDismissRequest = { if (!busy) onDismiss() },
+    ) {
+        val placeholderItem = effectiveItem ?: return@CourierModalBottomSheet
+        val targetStatus = effectiveStatus ?: return@CourierModalBottomSheet
     val remaining = placeholderItem.delivery.packages.toIntOrNull() ?: 1
     var query by rememberSaveable { mutableStateOf("") }
     var selectedId by remember(placeholderItem.delivery.id, targetStatus) { mutableStateOf<String?>(null) }
     var count by remember(placeholderItem.delivery.id, targetStatus) { mutableIntStateOf(1) }
     var showQuickAdd by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val genericError = stringResource(R.string.session_error_generic)
     val quickAddInvalid = stringResource(R.string.incoming_quick_add_invalid)
@@ -2371,10 +2412,6 @@ private fun AssignPlaceholderDialog(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = { if (!busy) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2728,22 +2765,26 @@ private data class SplitRequest(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SplitDeliveryDialog(
-    request: SplitRequest,
+    request: SplitRequest?,
     onDismiss: () -> Unit,
     onConfirm: (Int, (Result<Unit>) -> Unit) -> Unit,
 ) {
-    var splitCount by remember(request.deliveryId, request.targetStatus) {
-        mutableStateOf((request.currentPackages + 1) / 2)
-    }
-    var busy by remember(request.deliveryId, request.targetStatus) { mutableStateOf(false) }
-    val targetLabel = deliveryStatusText(request.targetStatus)
-    val currentLabel = deliveryStatusText(request.currentStatus)
+    var shownRequest by remember { mutableStateOf(request) }
+    SideEffect { if (request != null) shownRequest = request }
+    val effectiveRequest = request ?: shownRequest
+    var busy by remember { mutableStateOf(false) }
 
-    val haptic = LocalHapticFeedback.current
-    ModalBottomSheet(
+    CourierModalBottomSheet(
+        show = request != null,
         onDismissRequest = { if (!busy) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        val request = effectiveRequest ?: return@CourierModalBottomSheet
+        var splitCount by remember(request.deliveryId, request.targetStatus) {
+            mutableStateOf((request.currentPackages + 1) / 2)
+        }
+        val targetLabel = deliveryStatusText(request.targetStatus)
+        val currentLabel = deliveryStatusText(request.currentStatus)
+        val haptic = LocalHapticFeedback.current
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2848,26 +2889,30 @@ private fun SplitDeliveryDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DeliveryEditDialog(
-    item: DeliveryItem,
+    item: DeliveryItem?,
     onDismiss: () -> Unit,
     onSave: (String, Int, (Result<Unit>) -> Unit) -> Unit,
     onDelete: ((Result<Unit>) -> Unit) -> Unit,
     onSplitStatusChange: (String) -> Unit = {},
 ) {
-    var status by remember(item.delivery.id) { mutableStateOf(item.delivery.status) }
-    var packages by remember(item.delivery.id) {
-        mutableStateOf((item.delivery.packages.toIntOrNull() ?: 1).coerceAtLeast(1))
-    }
+    var shownItem by remember { mutableStateOf(item) }
+    SideEffect { if (item != null) shownItem = item }
+    val effectiveItem = item ?: shownItem
     var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    val genericError = stringResource(R.string.session_error_generic)
 
-    val haptic = LocalHapticFeedback.current
-    ModalBottomSheet(
+    CourierModalBottomSheet(
+        show = item != null,
         onDismissRequest = { if (!saving) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        val item = effectiveItem ?: return@CourierModalBottomSheet
+        var status by remember(item.delivery.id) { mutableStateOf(item.delivery.status) }
+        var packages by remember(item.delivery.id) {
+            mutableStateOf((item.delivery.packages.toIntOrNull() ?: 1).coerceAtLeast(1))
+        }
+        var error by remember { mutableStateOf<String?>(null) }
+        var confirmDelete by remember { mutableStateOf(false) }
+        val genericError = stringResource(R.string.session_error_generic)
+        val haptic = LocalHapticFeedback.current
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -3225,27 +3270,28 @@ private fun TimeEditDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddIncomingDialog(
+    show: Boolean,
     sessionDate: String,
     customers: List<CustomerEntity>,
     onDismiss: () -> Unit,
     onConfirm: (Long, List<PackageAssignment>, Int, (Result<String>) -> Unit) -> Unit,
 ) {
-    var timeText by rememberSaveable {
-        mutableStateOf(LocalTime.now().format(TIME_FORMATTER))
-    }
-    var placeholderCount by remember { mutableIntStateOf(0) }
-    var assignments by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var saving by remember { mutableStateOf(false) }
-    var showTimePicker by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val genericError = stringResource(R.string.session_error_generic)
-    val invalidTime = stringResource(R.string.incoming_time_invalid)
-    val needCustomer = stringResource(R.string.incoming_need_customer_or_placeholder)
 
-    ModalBottomSheet(
+    CourierModalBottomSheet(
+        show = show,
         onDismissRequest = { if (!saving) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        var timeText by rememberSaveable {
+            mutableStateOf(LocalTime.now().format(TIME_FORMATTER))
+        }
+        var placeholderCount by remember { mutableIntStateOf(0) }
+        var assignments by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+        var showTimePicker by remember { mutableStateOf(false) }
+        var error by remember { mutableStateOf<String?>(null) }
+        val genericError = stringResource(R.string.session_error_generic)
+        val invalidTime = stringResource(R.string.incoming_time_invalid)
+        val needCustomer = stringResource(R.string.incoming_need_customer_or_placeholder)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3436,20 +3482,21 @@ private fun AddIncomingDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddDeliveriesDialog(
+    show: Boolean,
     customers: List<CustomerEntity>,
     onDismiss: () -> Unit,
     onConfirm: (List<PackageAssignment>, (Result<List<String>>) -> Unit) -> Unit,
 ) {
-    var assignments by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val genericError = stringResource(R.string.session_error_generic)
-    val needCustomer = stringResource(R.string.session_assignment_need_one)
 
-    ModalBottomSheet(
+    CourierModalBottomSheet(
+        show = show,
         onDismissRequest = { if (!saving) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        var assignments by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+        var error by remember { mutableStateOf<String?>(null) }
+        val genericError = stringResource(R.string.session_error_generic)
+        val needCustomer = stringResource(R.string.session_assignment_need_one)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

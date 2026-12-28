@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.anfaro.courier.core.database.entity.CustomerVisitEntity
 import com.anfaro.courier.core.designsystem.components.StatusBarSegment
+import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.photoSourceOf
 import com.anfaro.courier.core.designsystem.components.PhotoSourceBadge
 import com.anfaro.courier.core.designsystem.components.CourierSpacing
@@ -566,11 +568,14 @@ private fun CustomerPhotos(photos: List<String>) {
         }
     }
 
-    fullPhotoUrl?.let { url ->
-        ModalBottomSheet(
-            onDismissRequest = { fullPhotoUrl = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
+    var shownPhotoUrl by remember { mutableStateOf(fullPhotoUrl) }
+    SideEffect { if (fullPhotoUrl != null) shownPhotoUrl = fullPhotoUrl }
+    val effectivePhotoUrl = fullPhotoUrl ?: shownPhotoUrl
+    CourierModalBottomSheet(
+        show = fullPhotoUrl != null,
+        onDismissRequest = { fullPhotoUrl = null },
+    ) {
+        val url = effectivePhotoUrl ?: return@CourierModalBottomSheet
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

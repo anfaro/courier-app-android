@@ -1,0 +1,183 @@
+package com.anfaro.courier.core.designsystem.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Maps a sheet offset to background-scale progress: 1 while fully
+ * expanded, 0 once the sheet has travelled its full height. Invalid
+ * geometry (unknown baseline / unmeasured sheet) reads as fully shown.
+ */
+internal fun sheetProgressForOffset(offset: Float, expandedOffset: Float?, sheetHeightPx: Int): Float {
+    val baseline = expandedOffset ?: return 1f
+    if (sheetHeightPx <= 0) return 1f
+    return (1f - (offset - baseline) / sheetHeightPx).coerceIn(0f, 1f)
+}
+
+/**
+ * Shared progress for the "background scales down behind a bottom
+ * sheet" effect. Provided at the shell root via [LocalSheetPresence];
+ * sheets drive it (tween on show, offset tracking while dragging /
+ * hiding), the shell reads it in its content `graphicsLayer`.
+ */
+class SheetPresenceState(private val scope: CoroutineScope) {
+    val progress: Animatable<Float, *> = Animatable(0f)
+
+    private var activeSheets = 0
+    private var fallbackJob: Job? = null
+
+    fun onSheetMounted() {
+        activeSheets++
+    }
+
+    fun onSheetGone() {
+        activeSheets = (activeSheets - 1).coerceAtLeast(0)
+        if (activeSheets > 0) {
+            fallbackJob?.cancel()
+            fallbackJob = scope.launch { progress.animateTo(1f, tween(220)) }
+        }
+    }
+
+    fun animateToShown() {
+        fallbackJob?.cancel()
+        fallbackJob = scope.launch { progress.animateTo(1f, tween(240)) }
+    }
+
+    fun cancelFallback() {
+        fallbackJob?.cancel()
+    }
+
+    suspend fun snapTo(value: Float) {
+        if (progress.value != value) progress.snapTo(value)
+    }
+}
+
+val LocalSheetPresence = compositionLocalOf<SheetPresenceState?> { null }
+
+/**
+ * Modal bottom sheet that scales the underlying screen down while
+ * shown (see [SheetPresenceState]). Unlike the raw [ModalBottomSheet],
+ * visibility is driven by [show]: the sheet stays composed through
+ * its exit animation and unmounts itself once hidden, so dismissal
+ * by scrim tap, drag, or programmatically setting [show] = false all
+ * animate. While dragging, the background progress follows the sheet
+ * offset via [SheetState.requireOffset]. Requires
+ * `skipPartiallyExpanded` semantics (binary anchors) for the mapping.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CourierModalBottomSheet(
+    show: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    dragHandle: (@Composable () -> Unit)? = { BottomSheetDefaults.DragHandle() },
+    containerColor: Color = BottomSheetDefaults.ContainerColor,
+    contentColor: Color = BottomSheetDefaults.ContentColor,
+    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    content: @Composable () -> Unit,
+) {
+    val presence = LocalSheetPresence.current
+    val handleHeightPx = with(LocalDensity.current) { 28.dp.toPx() }
+
+    var mounted by remember { mutableStateOf(show) }
+    var sheetHeightPx by remember { mutableIntStateOf(0) }
+    val showState by rememberUpdatedState(show)
+
+    LaunchedEffect(show) {
+        if (show) {
+            mounted = true
+        } else if (mounted) {
+            sheetState.hide()
+        }
+    }
+
+    LaunchedEffect(mounted) {
+        if (!mounted) return@LaunchedEffect
+        presence?.onSheetMounted()
+        presence?.animateToShown()
+
+        var expandedOffset: Float? = null
+        val tracking = launch {
+            snapshotFlow { runCatching { sheetState.requireOffset() }.getOrNull() }
+                .collect { offset ->
+                    if (offset == null) return@collect
+                    if (!sheetState.isAnimationRunning && sheetState.currentValue == SheetValue.Expanded) {
+                        if (expandedOffset != offset) {
+                            expandedOffset = offset
+                            presence?.cancelFallback()
+                        }
+                    }
+                    val base = expandedOffset ?: return@collect
+                    val totalHeight = sheetHeightPx + if (dragHandle != null) handleHeightPx.toInt() else 0
+                    presence?.snapTo(sheetProgressForOffset(offset, base, totalHeight))
+                }
+        }
+
+        val goneWatcher = launch {
+            snapshotFlow { sheetState.currentValue }.collect { value ->
+                if (value == SheetValue.Hidden && !showState) {
+                    mounted = false
+                    presence?.onSheetGone()
+                }
+            }
+        }
+
+        val fallbackUnmount = launch {
+            delay(700)
+            if (!showState && sheetState.currentValue == SheetValue.Hidden) {
+                mounted = false
+                presence?.onSheetGone()
+            }
+        }
+
+        try {
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            tracking.cancel()
+            goneWatcher.cancel()
+            fallbackUnmount.cancel()
+        }
+    }
+
+    if (mounted) {
+        ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            modifier = modifier,
+            sheetState = sheetState,
+            dragHandle = dragHandle,
+            containerColor = containerColor,
+            contentColor = contentColor,
+        ) {
+            Box(modifier = Modifier.onSizeChanged { sheetHeightPx = it.height }) {
+                content()
+            }
+        }
+    }
+}

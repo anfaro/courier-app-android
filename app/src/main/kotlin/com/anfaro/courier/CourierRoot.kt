@@ -88,6 +88,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CornerRadius
+import androidx.compose.ui.graphics.GenericShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
@@ -215,6 +219,7 @@ private fun MainScaffold(
         }
     }
     val updateScope = rememberCoroutineScope()
+    val sheetPresence = remember { com.anfaro.courier.core.designsystem.components.SheetPresenceState(updateScope) }
     val updateSnackbarText = stringResource(
         R.string.update_available_snackbar,
         updateUiState.available?.version.orEmpty(),
@@ -286,7 +291,10 @@ private fun MainScaffold(
         } else {
             WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         }
-        CompositionLocalProvider(LocalCourierSnackbarHostState provides snackbarHostState) {
+        CompositionLocalProvider(
+            LocalCourierSnackbarHostState provides snackbarHostState,
+            com.anfaro.courier.core.designsystem.components.LocalSheetPresence provides sheetPresence,
+        ) {
         Scaffold(
             containerColor = Color.Transparent,
             snackbarHost = {
@@ -386,10 +394,26 @@ private fun MainScaffold(
                     .graphicsLayer {
                         // Shared predictive-back language with the
                         // sessions route: scale down slightly + fade.
+                        // A shown bottom sheet additionally scales the
+                        // screen to 0.94 with growing rounded corners.
                         val p = predictiveBack.value
+                        val sheetP = sheetPresence.progress.value
                         alpha = 1f - 0.15f * p
-                        scaleX = 1f - 0.06f * p
-                        scaleY = 1f - 0.06f * p
+                        scaleX = (1f - 0.06f * p) * (1f - 0.06f * sheetP)
+                        scaleY = (1f - 0.06f * p) * (1f - 0.06f * sheetP)
+                        if (sheetP > 0.001f) {
+                            val radiusPx = 28.dp.toPx() * sheetP
+                            shape = GenericShape { size, _ ->
+                                addRoundRect(
+                                    RoundRect(
+                                        Offset.Zero,
+                                        size,
+                                        CornerRadius(radiusPx, radiusPx),
+                                    ),
+                                )
+                            }
+                            clip = true
+                        }
                     },
                 transitionSpec = {
                     val from = initialState

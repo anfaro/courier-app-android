@@ -102,6 +102,7 @@ import com.anfaro.courier.core.database.entity.SavedRouteEntity
 import com.anfaro.courier.core.data.util.CurrentLocationFetcher
 import kotlinx.coroutines.launch
 import com.anfaro.courier.core.designsystem.components.EmptyState
+import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.network.RouteCoordinate
@@ -983,24 +984,22 @@ private fun MapScreen(
     }
     }
 
-    if (state.showCustomerList) {
-        CustomerListSheet(
+    CustomerListSheet(
+            show = state.showCustomerList,
             state = state,
             onToggleCustomer = onToggleCustomer,
             onSelectAllFiltered = onSelectAllFiltered,
             onDeselectAll = onDeselectAll,
             onDismiss = { onShowCustomerList(false) },
         )
-    }
 
-    if (state.showSavedRoutes) {
-        SavedRoutesSheet(
+    SavedRoutesSheet(
+            show = state.showSavedRoutes,
             routes = state.savedRoutes,
             onLoad = onLoadRoute,
             onDelete = onDeleteSavedRoute,
             onDismiss = { onShowSavedRoutes(false) },
         )
-    }
 
     if (state.showSaveDialog) {
         SaveRouteDialog(
@@ -1035,18 +1034,16 @@ private fun RouteStatColumn(label: String, value: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomerListSheet(
+    show: Boolean,
     state: MapUiState,
     onToggleCustomer: (String) -> Unit,
     onSelectAllFiltered: () -> Unit,
     onDeselectAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-    )
-    androidx.compose.material3.ModalBottomSheet(
+    CourierModalBottomSheet(
+        show = show,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -1183,17 +1180,15 @@ private fun CustomerListSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SavedRoutesSheet(
+    show: Boolean,
     routes: List<SavedRouteEntity>,
     onLoad: (SavedRouteEntity) -> Unit,
     onDelete: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-    )
-    androidx.compose.material3.ModalBottomSheet(
+    CourierModalBottomSheet(
+        show = show,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,

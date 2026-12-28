@@ -48,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.database.dao.ClusterWithCount
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
 import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
 import com.anfaro.courier.core.designsystem.components.CourierSpacing
@@ -140,16 +142,14 @@ fun ClustersRoute(
         }
     }
 
-    editor?.let { editorState ->
-        ClusterEditorDialog(
-            state = editorState,
+    ClusterEditorDialog(
+            state = editor,
             onDismiss = viewModel::dismissEditor,
             onNameChange = viewModel::onNameChange,
             onNotesChange = viewModel::onNotesChange,
             onSave = viewModel::save,
             onDelete = viewModel::delete,
         )
-    }
 }
 
 @Composable
@@ -287,19 +287,23 @@ private fun ClusterCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ClusterEditorDialog(
-    state: ClusterEditorState,
+    state: ClusterEditorState?,
     onDismiss: () -> Unit,
     onNameChange: (String) -> Unit,
     onNotesChange: (String) -> Unit,
     onSave: () -> Unit,
     onDelete: (String) -> Unit,
 ) {
-    var confirmDelete by remember(state.clusterId) { mutableStateOf(false) }
+    var shownState by remember { mutableStateOf(state) }
+    SideEffect { if (state != null) shownState = state }
+    val effectiveState = state ?: shownState
 
-    ModalBottomSheet(
+    CourierModalBottomSheet(
+        show = state != null,
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        val state = effectiveState ?: return@CourierModalBottomSheet
+        var confirmDelete by remember(state.clusterId) { mutableStateOf(false) }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
