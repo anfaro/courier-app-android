@@ -78,6 +78,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.data.salary.SalaryPeriod
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
+import com.anfaro.courier.core.designsystem.components.SectionHeader
 import androidx.compose.material3.ModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.StatusPill
 import com.anfaro.courier.feature.home.R
