@@ -7,6 +7,7 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -99,7 +100,7 @@ fun CourierModalBottomSheet(
     modifier: Modifier = Modifier,
     dragHandle: (@Composable () -> Unit)? = { BottomSheetDefaults.DragHandle() },
     containerColor: Color = BottomSheetDefaults.ContainerColor,
-    contentColor: Color = BottomSheetDefaults.ContentColor,
+    contentColor: Color? = null,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     content: @Composable () -> Unit,
 ) {
@@ -166,6 +167,7 @@ fun CourierModalBottomSheet(
         }
     }
 
+    val resolvedContentColor = contentColor ?: contentColorFor(containerColor)
     if (mounted) {
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
@@ -173,7 +175,7 @@ fun CourierModalBottomSheet(
             sheetState = sheetState,
             dragHandle = dragHandle,
             containerColor = containerColor,
-            contentColor = contentColor,
+            contentColor = resolvedContentColor,
         ) {
             Box(modifier = Modifier.onSizeChanged { sheetHeightPx = it.height }) {
                 content()
