@@ -2246,7 +2246,7 @@ private fun OverviewStatsCard(
                     modifier = Modifier.weight(1f),
                 )
                 StatSummaryCard(
-                    value = formatCount(state.logStats?.let { it.activity.total + it.errors.total + it.access.total } ?: 0L),
+                    value = formatCount((state.logStats?.let { it.activity.total + it.errors.total + it.access.total } ?: 0).toLong()),
                     label = stringResource(R.string.admin_tab_logs),
                     modifier = Modifier.weight(1f),
                 )
