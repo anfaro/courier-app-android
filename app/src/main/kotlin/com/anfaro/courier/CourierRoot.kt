@@ -534,10 +534,15 @@ private fun MainScaffold(
                         MainTab.Customers -> Column(
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            CustomersSegmentControl(
-                                selectedIndex = customersSegment,
-                                onSelect = { customersSegment = it },
-                            )
+                            // Left behind while a customer detail is open
+                            // (single-pane): the detail's own
+                            // "<- Name / #id" bar is the only app bar.
+                            if (!(customerDetailOpen && maxWidth < 840.dp)) {
+                                CustomersSegmentControl(
+                                    selectedIndex = customersSegment,
+                                    onSelect = { customersSegment = it },
+                                )
+                            }
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 if (customersSegment == 0) {
                                     CustomersRoute(
