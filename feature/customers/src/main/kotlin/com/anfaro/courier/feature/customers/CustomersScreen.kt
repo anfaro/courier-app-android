@@ -20,6 +20,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -330,10 +331,11 @@ fun CustomersScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -373,7 +375,7 @@ fun CustomersScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
-                    Column {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(
                                 text = stringResource(R.string.customer_db_title),
@@ -449,7 +451,7 @@ fun CustomersScreen(
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = (-16).dp),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             item {
                                 CustomerClusterChip(
@@ -472,7 +474,7 @@ fun CustomersScreen(
                 }
                 if (state.customers.isEmpty()) {
                     item {
-                        CourierCard(modifier = Modifier.fillMaxWidth()) {
+                        CourierCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                             EmptyState(
                                 title = stringResource(R.string.customer_empty_title),
                                 body = stringResource(R.string.customer_empty_body),
@@ -490,7 +492,9 @@ fun CustomersScreen(
                     }
                     if (customersReveal.visibleCount < state.customers.size) {
                         item {
-                            PagedLoadMoreFooter(hasMore = true, onLoadMore = customersReveal::loadMore)
+                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                PagedLoadMoreFooter(hasMore = true, onLoadMore = customersReveal::loadMore)
+                            }
                         }
                     }
                 }
@@ -684,6 +688,7 @@ private fun CustomerCard(
             scheme.outlineVariant.copy(alpha = if (pressed) 0.6f else 0.35f),
         ),
         modifier = modifier
+            .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
     ) {
@@ -989,7 +994,7 @@ private fun CustomerClusterChip(
         ),
         shape = RoundedCornerShape(10.dp),
         contentPadding = PaddingValues(start = if (selected) 10.dp else 14.dp, end = 14.dp),
-        modifier = Modifier.height(36.dp),
+        modifier = Modifier.heightIn(min = 36.dp),
     )
 }
 
