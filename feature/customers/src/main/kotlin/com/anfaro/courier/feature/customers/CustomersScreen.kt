@@ -132,6 +132,8 @@ import java.util.Locale
 @Composable
 fun CustomersRoute(
     onCustomerDetailOpen: (Boolean) -> Unit = {},
+    detailOriginClusterId: String? = null,
+    onReturnToCluster: (String) -> Unit = {},
     openCustomerId: String? = null,
     onOpenCustomerConsumed: () -> Unit = {},
     openNewCustomer: Boolean = false,
@@ -152,6 +154,16 @@ fun CustomersRoute(
     var showDeliveryHistory by remember { mutableStateOf(false) }
     val predictiveBack = remember { androidx.compose.animation.core.Animatable(0f) }
     var predictiveCompleted by remember { mutableStateOf(false) }
+    // Back from a customer opened via a cluster detail returns to
+    // that cluster detail; otherwise it closes to the customers list.
+    val handleDetailBack: () -> Unit = {
+        val origin = detailOriginClusterId
+        if (origin != null) {
+            onReturnToCluster(origin)
+        } else {
+            viewModel.closeCustomerDetails()
+        }
+    }
     PredictiveBackHandler(enabled = detail != null) { progress ->
         try {
             progress.collect { event -> predictiveBack.snapTo(event.progress) }
@@ -159,7 +171,7 @@ fun CustomersRoute(
             if (showDeliveryHistory) {
                 showDeliveryHistory = false
             } else {
-                viewModel.closeCustomerDetails()
+                handleDetailBack()
             }
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             predictiveBack.animateTo(0f, androidx.compose.animation.core.tween(180))
@@ -242,7 +254,7 @@ fun CustomersRoute(
                     } else {
                     CustomerDetailScreen(
                         detail = detailState!!,
-                        onBack = viewModel::closeCustomerDetails,
+                        onBack = handleDetailBack,
                         onEdit = { viewModel.openCustomer(detailState.customer.id) },
                         onShare = { onResult ->
                             viewModel.shareCustomerLink(detailState.customer.id, onResult)
@@ -258,7 +270,7 @@ fun CustomersRoute(
         } else {
             val destination = when {
                 showDeliveryHistory -> "history"
-                detailState != null -> "detail"
+                detailState != null || openCustomerId != null -> "detail"
                 else -> "list"
             }
             AnimatedContent(
@@ -318,18 +330,42 @@ fun CustomersRoute(
                         onClearFilter = viewModel::clearHistoryFilter,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    "detail" -> CustomerDetailScreen(
-                        detail = effectiveDetail!!,
-                        onBack = viewModel::closeCustomerDetails,
-                        onEdit = { viewModel.openCustomer(effectiveDetail!!.customer.id) },
-                        onShare = { onResult ->
-                            viewModel.shareCustomerLink(effectiveDetail!!.customer.id, onResult)
-                        },
-                        onOpenCluster = onOpenCluster,
-                        onOpenSession = onOpenSession,
-                        onCheckOut = viewModel::checkOut,
-                        onOpenDeliveryHistory = { showDeliveryHistory = true },
-                    )
+                    "detail" -> {
+                        val detail = effectiveDetail
+                        if (detail != null) {
+                            CustomerDetailScreen(
+                                detail = detail,
+                                onBack = handleDetailBack,
+                                onEdit = { viewModel.openCustomer(detail.customer.id) },
+                                onShare = { onResult ->
+                                    viewModel.shareCustomerLink(detail.customer.id, onResult)
+                                },
+                                onOpenCluster = onOpenCluster,
+                                onOpenSession = onOpenSession,
+                                onCheckOut = viewModel::checkOut,
+                                onOpenDeliveryHistory = { showDeliveryHistory = true },
+                            )
+                        } else {
+                            // VM detail not resolved yet (opened via a
+                            // pending id): keep the list as placeholder
+                            // inside the entering destination so no
+                            // list flash precedes the detail.
+                            val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+                            CustomersScreen(
+                                state = state,
+                                onQueryChange = viewModel::onQueryChange,
+                                onClusterFilterToggle = viewModel::onClusterFilterToggle,
+                                onQuickFilterChange = viewModel::onQuickFilterChange,
+                                onSortChange = viewModel::onSortChange,
+                                onAddCustomer = viewModel::openNewCustomer,
+                                onEditCustomer = viewModel::openCustomer,
+                                onOpenCustomer = viewModel::openCustomerDetails,
+                                onOpenRoutePlanner = onOpenRoutePlanner,
+                                isRefreshing = isSyncing,
+                                onRefresh = viewModel::refreshSync,
+                            )
+                        }
+                    }
                     else -> {
                         val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
                         CustomersScreen(

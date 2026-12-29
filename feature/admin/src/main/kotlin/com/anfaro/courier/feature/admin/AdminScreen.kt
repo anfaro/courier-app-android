@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierDetailAppBar
 import androidx.compose.material3.HorizontalDivider
 import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
@@ -112,10 +113,19 @@ import java.util.Locale
 fun AdminRoute(
     tab: AdminTab,
     onSelectTab: (AdminTab) -> Unit,
+    onSubScreenOpen: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: AdminViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Performance / table-browser sub-screens take over the shell
+    // app bar (full-screen detail treatment).
+    LaunchedEffect(state.selectedUserId, state.browserTable) {
+        onSubScreenOpen(state.selectedUserId != null || state.browserTable != null)
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { onSubScreenOpen(false) }
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -1824,30 +1834,18 @@ private fun AdminUserPerformanceScreen(
     onBack: () -> Unit,
 ) {
     val performance = state.performance
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+    Column(modifier = Modifier.fillMaxSize()) {
+        CourierDetailAppBar(
+            title = performance?.user?.name ?: "",
+            subtitle = performance?.user?.email,
+            onBack = onBack,
+            backContentDescription = stringResource(R.string.cd_admin_back),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.cd_admin_back),
-                )
-            }
-            Text(
-                text = performance?.user?.name ?: "",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
 
         when {
             state.performanceLoading -> Box(
@@ -2147,7 +2145,8 @@ private fun AdminUserPerformanceScreen(
             }
         }
     }
-}
+        }
+    }}
 
 @Composable
 private fun PerfStatCard(value: String, label: String, modifier: Modifier = Modifier) {
@@ -2455,25 +2454,11 @@ private fun TableBrowserScreen(
     val table = state.browserTable.orEmpty()
     var selectedRow by remember(table) { mutableStateOf<JsonObject?>(null) }
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        CourierDetailAppBar(
+            title = table,
+            onBack = onBack,
+            backContentDescription = stringResource(R.string.admin_browser_back),
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.admin_browser_back),
-                )
-            }
-            Text(
-                text = table,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
             StatusPill(text = formatCount(state.browserTotal))
         }
         OutlinedTextField(

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import com.anfaro.courier.core.designsystem.components.HousePhotoField
+import com.anfaro.courier.core.designsystem.components.CourierDetailAppBar
 import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
 import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
 import com.anfaro.courier.core.designsystem.components.photoSourceOf
@@ -110,11 +111,19 @@ import kotlin.math.max
 
 @Composable
 fun GalleryRoute(
+    onGalleryEditorOpen: (Boolean) -> Unit = {},
     onOpenCustomerProfile: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: GalleryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // The shell hides its overlay header while the editor is open so
+    // the editor's own bar (CourierDetailAppBar) is the app bar.
+    LaunchedEffect(state.showEditor) { onGalleryEditorOpen(state.showEditor) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { onGalleryEditorOpen(false) }
+    }
 
     BackHandler(enabled = state.showEditor && state.editingCustomerId == null) {
         viewModel.closeEditorHome()
@@ -914,40 +923,20 @@ private fun GalleryEditorScreen(
     onQueryChange: (String) -> Unit,
     onOpenEditorFor: (String) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.cd_gallery_back),
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.gallery_editor_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = stringResource(R.string.gallery_editor_page_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    Column(modifier = Modifier.fillMaxSize()) {
+        CourierDetailAppBar(
+            title = stringResource(R.string.gallery_editor_title),
+            subtitle = stringResource(R.string.gallery_editor_page_subtitle),
+            onBack = onBack,
+            backContentDescription = stringResource(R.string.cd_gallery_back),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+            GallerySearchField(value = state.query, onValueChange = onQueryChange)
         }
 
-        GallerySearchField(value = state.query, onValueChange = onQueryChange)
-
         if (state.editorItems.isEmpty()) {
-            CourierCard(modifier = Modifier.fillMaxWidth()) {
+            CourierCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 EmptyState(
                     title = stringResource(R.string.gallery_no_matches),
                     body = "",
@@ -956,7 +945,7 @@ private fun GalleryEditorScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 itemsIndexed(state.editorItems, key = { _, item -> item.customer.id }) { index, item ->

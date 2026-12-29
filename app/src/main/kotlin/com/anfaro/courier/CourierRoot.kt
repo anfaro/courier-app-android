@@ -215,6 +215,12 @@ private fun MainScaffold(
     var sessionDetailOpen by remember { mutableStateOf(false) }
     var customerDetailOpen by remember { mutableStateOf(false) }
     var clusterDetailOpen by remember { mutableStateOf(false) }
+    var adminSubOpen by remember { mutableStateOf(false) }
+    var galleryEditorOpen by remember { mutableStateOf(false) }
+    // Set when a customer detail was opened from a cluster detail:
+    // back from the customer returns to that cluster detail instead
+    // of dropping on the customers list.
+    var customerDetailOriginClusterId by remember { mutableStateOf<String?>(null) }
     var showAvatarMenu by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val updateViewModel: com.anfaro.courier.feature.settings.UpdateViewModel = hiltViewModel()
@@ -247,8 +253,8 @@ private fun MainScaffold(
     // A collapsed bar must never carry over to a new destination: arriving
     // on a short, non-scrollable screen (e.g. Earnings via the Today card)
     // would leave it hidden with no scroll gesture to bring it back.
-    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, customerDetailOpen, clusterDetailOpen, appMode, selectedEarningsTab, selectedAdminTab) {
-        if (!sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen) {
+    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, customerDetailOpen, clusterDetailOpen, adminSubOpen, galleryEditorOpen, appMode, selectedEarningsTab, selectedAdminTab) {
+        if (!sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen && !adminSubOpen && !galleryEditorOpen) {
             runCatching { floatingToolbarScrollBehavior.state.offset = 0f }
         }
     }
@@ -292,6 +298,12 @@ private fun MainScaffold(
       BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
         val shellMaxWidth = maxWidth
+        // Full-screen detail surfaces render their own app bar, so the
+        // shell header is hidden for them (single-pane only, except
+        // admin/gallery sub-screens which are always full-screen).
+        val hideShellHeader = (sessionDetailOpen ||
+            ((customerDetailOpen || clusterDetailOpen) && shellMaxWidth < 840.dp) ||
+            adminSubOpen || galleryEditorOpen) && (overlay == null || galleryEditorOpen)
         val density = LocalDensity.current
         // Map is now an overlay (bottom bar hidden), so the planner only
         // needs clearance for the system navigation bar itself.
@@ -321,13 +333,13 @@ private fun MainScaffold(
             // own status-bar padding inside its (borderless) surface, so
             // zero the Scaffold insets to avoid counting them twice and
             // let the bar color extend behind the status bar seamlessly.
-            contentWindowInsets = if ((sessionDetailOpen || ((customerDetailOpen || clusterDetailOpen) && maxWidth < 840.dp)) && overlay == null) {
+            contentWindowInsets = if (hideShellHeader) {
                 WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)
             } else {
                 ScaffoldDefaults.contentWindowInsets
             },
             topBar = {
-                if (!((sessionDetailOpen || ((customerDetailOpen || clusterDetailOpen) && maxWidth < 840.dp)) && overlay == null)) {
+                if (!hideShellHeader) {
                 GlassHeader(
                     appMode = appMode,
                     isSuperAdmin = isSuperAdmin,
@@ -460,6 +472,7 @@ private fun MainScaffold(
                 Box(modifier = Modifier.fillMaxSize()) {
                     when (current) {
                         ShellOverlay.GALLERY -> GalleryRoute(
+                            onGalleryEditorOpen = { galleryEditorOpen = it },
                             onOpenCustomerProfile = { customerId ->
                                 pendingOpenCustomerId = customerId
                                 overlay = null
@@ -542,13 +555,22 @@ private fun MainScaffold(
                             if (!((customerDetailOpen || clusterDetailOpen) && shellMaxWidth < 840.dp)) {
                                 CustomersSegmentControl(
                                     selectedIndex = customersSegment,
-                                    onSelect = { customersSegment = it },
+                                    onSelect = {
+                                        customersSegment = it
+                                        customerDetailOriginClusterId = null
+                                    },
                                 )
                             }
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 if (customersSegment == 0) {
                                     CustomersRoute(
                                         onCustomerDetailOpen = { customerDetailOpen = it },
+                                        detailOriginClusterId = customerDetailOriginClusterId,
+                                        onReturnToCluster = { clusterId ->
+                                            customerDetailOriginClusterId = null
+                                            pendingOpenClusterId = clusterId
+                                            customersSegment = 1
+                                        },
                                         openCustomerId = pendingOpenCustomerId,
                                         onOpenCustomerConsumed = { pendingOpenCustomerId = null },
                                         openNewCustomer = pendingOpenNewCustomer,
@@ -575,7 +597,8 @@ private fun MainScaffold(
                                         onClusterDetailOpen = { clusterDetailOpen = it },
                                         openClusterId = pendingOpenClusterId,
                                         onOpenClusterConsumed = { pendingOpenClusterId = null },
-                                        onOpenCustomer = { customerId ->
+                                        onOpenCustomer = { customerId, originClusterId ->
+                                            customerDetailOriginClusterId = originClusterId
                                             pendingOpenCustomerId = customerId
                                             customersSegment = 0
                                         },
@@ -619,6 +642,7 @@ private fun MainScaffold(
                         MainTab.Earnings -> EarningsRoute(modifier = Modifier.fillMaxSize())
                         AdminTab.Overview, AdminTab.Users, AdminTab.Database,
                         AdminTab.Logs, AdminTab.Data -> AdminRoute(
+                            onSubScreenOpen = { adminSubOpen = it },
                             // Use the AnimatedContent-captured tab, not live
                             // state: the outgoing page must keep rendering its
                             // own tab until its exit animation finishes,
@@ -636,7 +660,7 @@ private fun MainScaffold(
           }
         }
         }
-        if (overlay == null && !useRail && !sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen) {
+        if (overlay == null && !useRail && !sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen && !adminSubOpen && !galleryEditorOpen) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

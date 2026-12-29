@@ -89,7 +89,9 @@ fun ClustersRoute(
     onClusterDetailOpen: (Boolean) -> Unit = {},
     openClusterId: String? = null,
     onOpenClusterConsumed: () -> Unit = {},
-    onOpenCustomer: (String) -> Unit = {},
+    // (customerId, originClusterId) — origin set when opened from a
+    // cluster detail so customer-detail back can return there.
+    onOpenCustomer: (String, String?) -> Unit = { _, _ -> },
     viewModel: ClustersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -146,6 +148,7 @@ fun ClustersRoute(
                         onAddCluster = viewModel::openNewCluster,
                         onEditCluster = viewModel::openEditor,
                         onOpenCluster = viewModel::openClusterDetails,
+                        onOpenCustomer = { customerId -> onOpenCustomer(customerId, null) },
                         isRefreshing = isSyncingList,
                         onRefresh = viewModel::refreshSync,
                     )
@@ -161,12 +164,14 @@ fun ClustersRoute(
                         detail = detailState!!,
                         onBack = viewModel::closeClusterDetails,
                         onEdit = { viewModel.openEditor(detailState.cluster.cluster) },
-                        onOpenCustomer = onOpenCustomer,
+                        onOpenCustomer = { customerId ->
+                            onOpenCustomer(customerId, detailState.cluster.cluster.id)
+                        },
                     )
                 }
             }
         } else {
-            val destination = if (detailState != null) "detail" else "list"
+            val destination = if (detailState != null || openClusterId != null) "detail" else "list"
             AnimatedContent(
                 targetState = destination,
                 modifier = Modifier
@@ -203,12 +208,14 @@ fun ClustersRoute(
                 },
                 label = "clusters-route",
             ) { current ->
-                if (current == "detail") {
+                if (current == "detail" && effectiveDetail != null) {
                     ClusterDetailScreen(
                         detail = effectiveDetail!!,
                         onBack = viewModel::closeClusterDetails,
                         onEdit = { viewModel.openEditor(effectiveDetail!!.cluster.cluster) },
-                        onOpenCustomer = onOpenCustomer,
+                        onOpenCustomer = { customerId ->
+                            onOpenCustomer(customerId, effectiveDetail!!.cluster.cluster.id)
+                        },
                     )
                 } else {
                     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
@@ -217,6 +224,7 @@ fun ClustersRoute(
                         onAddCluster = viewModel::openNewCluster,
                         onEditCluster = viewModel::openEditor,
                         onOpenCluster = viewModel::openClusterDetails,
+                        onOpenCustomer = { customerId -> onOpenCustomer(customerId, null) },
                         isRefreshing = isSyncing,
                         onRefresh = viewModel::refreshSync,
                     )
