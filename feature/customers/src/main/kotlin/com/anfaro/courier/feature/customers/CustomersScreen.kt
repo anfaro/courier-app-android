@@ -67,6 +67,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -123,6 +131,7 @@ import java.util.Locale
 
 @Composable
 fun CustomersRoute(
+    onCustomerDetailOpen: (Boolean) -> Unit = {},
     openCustomerId: String? = null,
     onOpenCustomerConsumed: () -> Unit = {},
     openNewCustomer: Boolean = false,
@@ -143,17 +152,21 @@ fun CustomersRoute(
     var showDeliveryHistory by remember { mutableStateOf(false) }
     val predictiveBack = remember { androidx.compose.animation.core.Animatable(0f) }
     var predictiveCompleted by remember { mutableStateOf(false) }
-    PredictiveBackHandler(enabled = showDeliveryHistory) { progress ->
+    PredictiveBackHandler(enabled = detail != null) { progress ->
         try {
             progress.collect { event -> predictiveBack.snapTo(event.progress) }
             predictiveCompleted = true
-            showDeliveryHistory = false
+            if (showDeliveryHistory) {
+                showDeliveryHistory = false
+            } else {
+                viewModel.closeCustomerDetails()
+            }
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             predictiveBack.animateTo(0f, androidx.compose.animation.core.tween(180))
             throw e
         }
     }
-    LaunchedEffect(showDeliveryHistory) {
+    LaunchedEffect(detail?.customer?.id, showDeliveryHistory) {
         if (predictiveCompleted) {
             predictiveCompleted = false
             predictiveBack.animateTo(0f, androidx.compose.animation.core.tween(220))
@@ -178,8 +191,19 @@ fun CustomersRoute(
     }
 
     val detailState = detail
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { onCustomerDetailOpen(false) }
+    }
+    // Retained snapshot so the outgoing detail keeps rendering its
+    // customer during the exit transition after detailState clears.
+    var shownDetail by remember { mutableStateOf(detail) }
+    SideEffect { if (detail != null) shownDetail = detail }
+    val effectiveDetail = detail ?: shownDetail
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val expandedTwoPane = maxWidth >= 840.dp && detailState != null
+        LaunchedEffect(detailState?.customer?.id, expandedTwoPane) {
+            onCustomerDetailOpen(detailState != null && !expandedTwoPane)
+        }
         if (expandedTwoPane) {
             Row(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(0.42f)) {
@@ -231,46 +255,99 @@ fun CustomersRoute(
                     }
                 }
             }
-        } else if (detailState != null) {
-            if (showDeliveryHistory) {
-                CustomerDeliveryHistoryScreen(
-                    state = deliveryHistory,
-                    onBack = { showDeliveryHistory = false },
-                    onOpenSession = onOpenSession,
-                    onPresetChange = viewModel::setHistoryPreset,
-                    onCustomRange = viewModel::setHistoryCustomRange,
-                    onClearFilter = viewModel::clearHistoryFilter,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-            CustomerDetailScreen(
-                detail = detailState,
-                onBack = viewModel::closeCustomerDetails,
-                onEdit = { viewModel.openCustomer(detailState.customer.id) },
-                onShare = { onResult ->
-                    viewModel.shareCustomerLink(detailState.customer.id, onResult)
-                },
-                onOpenCluster = onOpenCluster,
-                onOpenSession = onOpenSession,
-                onCheckOut = viewModel::checkOut,
-                onOpenDeliveryHistory = { showDeliveryHistory = true },
-            )
-            }
         } else {
-        val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
-        CustomersScreen(
-            state = state,
-            onQueryChange = viewModel::onQueryChange,
-            onClusterFilterToggle = viewModel::onClusterFilterToggle,
-            onQuickFilterChange = viewModel::onQuickFilterChange,
-            onSortChange = viewModel::onSortChange,
-            onAddCustomer = viewModel::openNewCustomer,
-            onEditCustomer = viewModel::openCustomer,
-            onOpenCustomer = viewModel::openCustomerDetails,
-            onOpenRoutePlanner = onOpenRoutePlanner,
-            isRefreshing = isSyncing,
-            onRefresh = viewModel::refreshSync,
-        )
+            val destination = when {
+                showDeliveryHistory -> "history"
+                detailState != null -> "detail"
+                else -> "list"
+            }
+            AnimatedContent(
+                targetState = destination,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        // Match the session-detail predictive-back language:
+                        // the whole detail incl. its custom app bar scales
+                        // down slightly instead of sliding down.
+                        val prog = predictiveBack.value
+                        alpha = 1f - 0.15f * prog
+                        scaleX = 1f - 0.06f * prog
+                        scaleY = 1f - 0.06f * prog
+                    },
+                transitionSpec = {
+                    val emphasized = CourierMotion.emphasized<androidx.compose.ui.unit.IntOffset>()
+                    when {
+                        predictiveCompleted ->
+                            fadeIn(animationSpec = tween(200)) togetherWith
+                                fadeOut(animationSpec = tween(200))
+
+                        targetState == "detail" && initialState == "list" ->
+                            (slideInVertically(emphasized) { it } +
+                                fadeIn(animationSpec = tween(220))) togetherWith
+                                fadeOut(animationSpec = tween(180))
+
+                        targetState == "history" && initialState == "detail" ->
+                            (slideInVertically(emphasized) { it } +
+                                fadeIn(animationSpec = tween(220))) togetherWith
+                                fadeOut(animationSpec = tween(180))
+
+                        targetState == "list" && initialState == "detail" ->
+                            fadeIn(animationSpec = tween(180)) togetherWith
+                                (slideOutVertically(emphasized) { it } +
+                                    fadeOut(animationSpec = tween(220)))
+
+                        targetState == "detail" && initialState == "history" ->
+                            fadeIn(animationSpec = tween(180)) togetherWith
+                                (slideOutVertically(emphasized) { it } +
+                                    fadeOut(animationSpec = tween(220)))
+
+                        else ->
+                            fadeIn(animationSpec = tween(180)) togetherWith
+                                fadeOut(animationSpec = tween(180))
+                    }
+                },
+                label = "customers-route",
+            ) { current ->
+                when (current) {
+                    "history" -> CustomerDeliveryHistoryScreen(
+                        state = deliveryHistory,
+                        onBack = { showDeliveryHistory = false },
+                        onOpenSession = onOpenSession,
+                        onPresetChange = viewModel::setHistoryPreset,
+                        onCustomRange = viewModel::setHistoryCustomRange,
+                        onClearFilter = viewModel::clearHistoryFilter,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    "detail" -> CustomerDetailScreen(
+                        detail = effectiveDetail!!,
+                        onBack = viewModel::closeCustomerDetails,
+                        onEdit = { viewModel.openCustomer(effectiveDetail!!.customer.id) },
+                        onShare = { onResult ->
+                            viewModel.shareCustomerLink(effectiveDetail!!.customer.id, onResult)
+                        },
+                        onOpenCluster = onOpenCluster,
+                        onOpenSession = onOpenSession,
+                        onCheckOut = viewModel::checkOut,
+                        onOpenDeliveryHistory = { showDeliveryHistory = true },
+                    )
+                    else -> {
+                        val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+                        CustomersScreen(
+                            state = state,
+                            onQueryChange = viewModel::onQueryChange,
+                            onClusterFilterToggle = viewModel::onClusterFilterToggle,
+                            onQuickFilterChange = viewModel::onQuickFilterChange,
+                            onSortChange = viewModel::onSortChange,
+                            onAddCustomer = viewModel::openNewCustomer,
+                            onEditCustomer = viewModel::openCustomer,
+                            onOpenCustomer = viewModel::openCustomerDetails,
+                            onOpenRoutePlanner = onOpenRoutePlanner,
+                            isRefreshing = isSyncing,
+                            onRefresh = viewModel::refreshSync,
+                        )
+                    }
+                }
+            }
         }
     }
 

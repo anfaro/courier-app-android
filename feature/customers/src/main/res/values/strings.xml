@@ -48,6 +48,7 @@
     <string name="cd_customer_search">Search customers</string>
     <string name="cd_customer_clear_search">Clear search</string>
     <string name="cd_customer_edit">Edit customer</string>
+    <string name="cd_customer_back">Back</string>
     <string name="cd_customer_close">Close</string>
 
     <string name="customer_visit_history">Visit History</string>

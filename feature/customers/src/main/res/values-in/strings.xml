@@ -48,6 +48,7 @@
     <string name="cd_customer_search">Cari pelanggan</string>
     <string name="cd_customer_clear_search">Hapus pencarian</string>
     <string name="cd_customer_edit">Ubah pelanggan</string>
+    <string name="cd_customer_back">Kembali</string>
     <string name="cd_customer_close">Tutup</string>
 
     <string name="customer_visit_history">Riwayat Kunjungan</string>

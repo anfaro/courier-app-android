@@ -213,6 +213,7 @@ private fun MainScaffold(
     var pendingOpenSessionId by remember { mutableStateOf<String?>(null) }
     var locationPickActive by rememberSaveable { mutableStateOf(false) }
     var sessionDetailOpen by remember { mutableStateOf(false) }
+    var customerDetailOpen by remember { mutableStateOf(false) }
     var showAvatarMenu by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val updateViewModel: com.anfaro.courier.feature.settings.UpdateViewModel = hiltViewModel()
@@ -245,8 +246,8 @@ private fun MainScaffold(
     // A collapsed bar must never carry over to a new destination: arriving
     // on a short, non-scrollable screen (e.g. Earnings via the Today card)
     // would leave it hidden with no scroll gesture to bring it back.
-    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, appMode, selectedEarningsTab, selectedAdminTab) {
-        if (!sessionDetailOpen) {
+    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, customerDetailOpen, appMode, selectedEarningsTab, selectedAdminTab) {
+        if (!sessionDetailOpen && !customerDetailOpen) {
             runCatching { floatingToolbarScrollBehavior.state.offset = 0f }
         }
     }
@@ -318,13 +319,13 @@ private fun MainScaffold(
             // own status-bar padding inside its (borderless) surface, so
             // zero the Scaffold insets to avoid counting them twice and
             // let the bar color extend behind the status bar seamlessly.
-            contentWindowInsets = if (sessionDetailOpen && overlay == null) {
+            contentWindowInsets = if ((sessionDetailOpen || (customerDetailOpen && maxWidth < 840.dp)) && overlay == null) {
                 WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)
             } else {
                 ScaffoldDefaults.contentWindowInsets
             },
             topBar = {
-                if (!(sessionDetailOpen && overlay == null)) {
+                if (!((sessionDetailOpen || (customerDetailOpen && maxWidth < 840.dp)) && overlay == null)) {
                 GlassHeader(
                     appMode = appMode,
                     isSuperAdmin = isSuperAdmin,
@@ -540,6 +541,7 @@ private fun MainScaffold(
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 if (customersSegment == 0) {
                                     CustomersRoute(
+                                        onCustomerDetailOpen = { customerDetailOpen = it },
                                         openCustomerId = pendingOpenCustomerId,
                                         onOpenCustomerConsumed = { pendingOpenCustomerId = null },
                                         openNewCustomer = pendingOpenNewCustomer,
@@ -626,7 +628,7 @@ private fun MainScaffold(
           }
         }
         }
-        if (overlay == null && !useRail && !sessionDetailOpen) {
+        if (overlay == null && !useRail && !sessionDetailOpen && !customerDetailOpen) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

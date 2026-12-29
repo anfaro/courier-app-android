@@ -2,7 +2,6 @@ package com.anfaro.courier.feature.customers
 
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +25,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.ImageNotSupported
 import androidx.compose.material.icons.outlined.Analytics
@@ -104,13 +105,112 @@ fun CustomerDetailScreen(
     val checkOutFailedText = stringResource(R.string.customer_check_out_failed)
     val phoneDigits = customer.phoneNumber?.filter { it.isDigit() }.orEmpty()
 
-    BackHandler { onBack() }
+    val shareAction: () -> Unit = {
+        onShare { url ->
+            if (url != null) {
+                val clipboard = context.getSystemService(
+                    android.content.Context.CLIPBOARD_SERVICE,
+                ) as? android.content.ClipboardManager
+                clipboard?.setPrimaryClip(
+                    android.content.ClipData.newPlainText("share", url),
+                )
+                notify(linkCopiedText)
+            }
+        }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
-        CourierPageHeader(
-            title = "${customer.name} (${customer.id})",
-            onBack = onBack,
-        )
+        // Custom full-bleed app bar, mirroring the session-detail bar:
+        // the shell hides its own header while this screen is open
+        // (single-pane) and this bar applies the status-bar inset.
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shadowElevation = 1.dp,
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_customer_back),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = customer.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "#${customer.id}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                    Surface(
+                        modifier = Modifier.size(40.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        IconButton(
+                            onClick = shareAction,
+                            modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = stringResource(R.string.customer_detail_share),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        modifier = Modifier.size(40.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        IconButton(
+                            onClick = onEdit,
+                            modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = stringResource(R.string.cd_customer_edit),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+            }
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
@@ -134,50 +234,6 @@ fun CustomerDetailScreen(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Surface(
-                        shape = CircleShape,
-                        color = tokens.cardBg,
-                        contentColor = tokens.textPrimary,
-                        border = BorderStroke(1.dp, tokens.cardBorder),
-                        shadowElevation = 0.dp,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        IconButton(
-                            onClick = {
-                                onShare { url ->
-                                    if (url != null) {
-                                        val clipboard = context.getSystemService(
-                                            android.content.Context.CLIPBOARD_SERVICE,
-                                        ) as? android.content.ClipboardManager
-                                        clipboard?.setPrimaryClip(
-                                            android.content.ClipData.newPlainText("share", url),
-                                        )
-                                        notify(linkCopiedText)
-                                    }
-                                }
-                            },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Share,
-                                contentDescription = stringResource(R.string.customer_detail_share),
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = tokens.cardBg,
-                        contentColor = tokens.textPrimary,
-                        border = BorderStroke(1.dp, tokens.cardBorder),
-                        shadowElevation = 0.dp,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        IconButton(onClick = onEdit) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = stringResource(R.string.cd_customer_edit),
-                            )
-                        }
-                    }
                     if (phoneDigits.isNotEmpty()) {
                         Surface(
                             shape = CircleShape,
