@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.FlowRow
+import java.text.NumberFormat
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -70,6 +73,8 @@ import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.FilledButton
+import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -363,102 +368,104 @@ fun CustomersScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .pullToRefresh(isRefreshing, pullRefreshState, onRefresh = onRefresh),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(
                                 text = stringResource(R.string.customer_db_title),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
-                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontSize = androidx.compose.ui.unit.TextUnit(24f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = androidx.compose.ui.unit.TextUnit(-0.2f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 text = stringResource(R.string.customer_db_subtitle),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = androidx.compose.ui.unit.TextUnit(13.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        Spacer(modifier = Modifier.height(16.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StatPill(
+                            CustomerStatCard(
                                 count = state.totalCount,
                                 label = stringResource(R.string.customer_stat_total),
-                                container = MaterialTheme.colorScheme.surface,
-                                countColor = MaterialTheme.colorScheme.onSurface,
+                                container = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
                                 labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
                             )
-                            StatPill(
+                            CustomerStatCard(
                                 count = state.pinnedCount,
                                 label = stringResource(R.string.customer_stat_pinned),
-                                container = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                                countColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                labelColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
-                                icon = { tint ->
-                                    Icon(
-                                        imageVector = Icons.Outlined.Place,
-                                        contentDescription = null,
-                                        tint = tint,
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                },
+                                container = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                labelColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                                icon = Icons.Outlined.Place,
+                                modifier = Modifier.weight(1f),
                             )
-                            StatPill(
+                            CustomerStatCard(
                                 count = state.visitedCount,
                                 label = stringResource(R.string.customer_stat_visited),
-                                container = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.10f),
-                                countColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                labelColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.75f),
-                                icon = { tint ->
-                                    Icon(
-                                        imageVector = Icons.Outlined.Check,
-                                        contentDescription = null,
-                                        tint = tint,
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                },
+                                container = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                labelColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.75f),
+                                icon = Icons.Outlined.Check,
+                                modifier = Modifier.weight(1f),
                             )
                         }
-                        FilledTonalButton(
+                        Spacer(modifier = Modifier.height(16.dp))
+                        FilledButton(
                             onClick = onOpenRoutePlanner,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
                             shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Map,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(20.dp),
                             )
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.customer_route_planner))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.customer_route_planner),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                            )
                         }
                     }
                 }
                 item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item {
-                            FilterChip(
-                                selected = state.selectedClusterId == null,
-                                onClick = { onClusterFilterToggle(null) },
-                                label = { Text(stringResource(R.string.customer_filter_all)) },
-                            )
-                        }
-                        items(state.clusters, key = { it.id }) { cluster ->
-                            FilterChip(
-                                selected = state.selectedClusterId == cluster.id,
-                                onClick = { onClusterFilterToggle(cluster.id) },
-                                label = {
-                                    Text(
-                                        stringResource(
-                                            R.string.customer_cluster_chip,
-                                            cluster.name,
-                                            state.clusterCounts[cluster.id] ?: 0,
-                                        ),
-                                    )
-                                },
-                            )
+                    Box(modifier = Modifier.padding(top = 10.dp, bottom = 6.dp)) {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = (-16).dp),
+                        ) {
+                            item {
+                                CustomerClusterChip(
+                                    label = stringResource(R.string.customer_filter_all),
+                                    count = null,
+                                    selected = state.selectedClusterId == null,
+                                    onClick = { onClusterFilterToggle(null) },
+                                )
+                            }
+                            items(state.clusters, key = { it.id }) { cluster ->
+                                CustomerClusterChip(
+                                    label = cluster.name,
+                                    count = state.clusterCounts[cluster.id] ?: 0,
+                                    selected = state.selectedClusterId == cluster.id,
+                                    onClick = { onClusterFilterToggle(cluster.id) },
+                                )
+                            }
                         }
                     }
                 }
@@ -652,6 +659,7 @@ private fun CustomerFilterSheet(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun CustomerCard(
     modifier: Modifier = Modifier,
@@ -663,16 +671,24 @@ private fun CustomerCard(
     val photoUrl = com.anfaro.courier.core.data.sync.housePhotoUrls(customer)
         .firstOrNull { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
     val pinned = hasPin(customer)
-    CourierCard(
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (pressed) scheme.surfaceContainer else scheme.surfaceContainerLow,
+        contentColor = scheme.onSurface,
+        border = BorderStroke(
+            1.dp,
+            scheme.outlineVariant.copy(alpha = if (pressed) 0.6f else 0.35f),
+        ),
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.Top,
+            modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (photoUrl != null) {
@@ -681,99 +697,299 @@ private fun CustomerCard(
                     contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer),
+                        .background(scheme.surfaceContainer),
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                        .background(scheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = customer.name.trim().firstOrNull()?.uppercase() ?: "?",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp),
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = scheme.onPrimaryContainer,
                     )
                 }
             }
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = customer.name,
-                        style = MaterialTheme.typography.titleMedium,
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = customer.name,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = androidx.compose.ui.unit.TextUnit(15.5f, androidx.compose.ui.unit.TextUnitType.Sp),
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = onEditClick) {
-                        Icon(
-                            imageVector = Icons.Outlined.Edit,
-                            contentDescription = stringResource(R.string.cd_customer_edit),
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                    ),
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (customer.address.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = customer.address,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        ),
+                        color = scheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 val phone = customer.phoneNumber
                 if (!phone.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = phone,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        ),
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (pinned || item.visited || item.clusterNames.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    Spacer(modifier = Modifier.height(9.dp))
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (pinned) {
-                            StatusPill(text = stringResource(R.string.customer_badge_pinned))
+                            CustomerTagChip(
+                                text = stringResource(R.string.customer_badge_pinned),
+                                container = scheme.primaryContainer.copy(alpha = 0.55f),
+                                content = scheme.onPrimaryContainer,
+                                icon = Icons.Outlined.Place,
+                            )
                         }
                         if (item.visited) {
-                            StatusPill(text = stringResource(R.string.customer_filter_visited))
+                            CustomerTagChip(
+                                text = stringResource(R.string.customer_filter_visited),
+                                container = scheme.tertiaryContainer,
+                                content = scheme.onTertiaryContainer,
+                                icon = Icons.Outlined.Check,
+                            )
                         }
                         item.clusterNames.forEach { name ->
-                            StatusPill(text = name)
+                            CustomerTagChip(
+                                text = name,
+                                container = scheme.surfaceVariant,
+                                content = scheme.onSurfaceVariant,
+                                icon = null,
+                            )
                         }
                     }
                 }
                 val landmark = customer.landmark
                 if (!landmark.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = landmark,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(
+                    onClick = onEditClick,
+                    modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = stringResource(R.string.cd_customer_edit),
+                        tint = scheme.onSurfaceVariant.copy(alpha = 0.85f),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun CustomerTagChip(
+    text: String,
+    container: androidx.compose.ui.graphics.Color,
+    content: androidx.compose.ui.graphics.Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector?,
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = container,
+        contentColor = content,
+        modifier = Modifier.height(24.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(11.dp),
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = androidx.compose.ui.unit.TextUnit(11.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CustomerStatCard(
+    count: Int,
+    label: String,
+    container: androidx.compose.ui.graphics.Color,
+    contentColor: androidx.compose.ui.graphics.Color,
+    labelColor: androidx.compose.ui.graphics.Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    modifier: Modifier = Modifier,
+) {
+    val grouped = NumberFormat.getNumberInstance(LocalConfiguration.current.locales[0]).format(count)
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = container,
+        contentColor = contentColor,
+        modifier = modifier,
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = labelColor,
+                        modifier = Modifier.size(11.dp),
+                    )
+                }
+                Text(
+                    text = label.uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = androidx.compose.ui.unit.TextUnit(10.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = androidx.compose.ui.unit.TextUnit(0.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    ),
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = grouped,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = androidx.compose.ui.unit.TextUnit(20f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = androidx.compose.ui.unit.TextUnit(-0.2f, androidx.compose.ui.unit.TextUnitType.Sp),
+                ),
+                color = contentColor,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomerClusterChip(
+    label: String,
+    count: Int?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = androidx.compose.ui.unit.TextUnit(13.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
+                    maxLines = 1,
+                )
+                if (count != null) {
+                    Text(
+                        text = NumberFormat.getNumberInstance(LocalConfiguration.current.locales[0]).format(count),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = androidx.compose.ui.unit.TextUnit(12.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        ),
+                        color = if (selected) {
+                            scheme.onSecondaryContainer.copy(alpha = 0.7f)
+                        } else {
+                            scheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                    )
+                }
+            }
+        },
+        leadingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = Icons.Outlined.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        } else {
+            null
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            labelColor = scheme.onSurface,
+            selectedContainerColor = scheme.secondaryContainer,
+            selectedLabelColor = scheme.onSecondaryContainer,
+            selectedLeadingIconColor = scheme.onSecondaryContainer,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = scheme.outlineVariant,
+            selectedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+            borderWidth = 1.dp,
+            selectedBorderWidth = 0.dp,
+        ),
+        shape = RoundedCornerShape(10.dp),
+        contentPadding = PaddingValues(start = if (selected) 10.dp else 14.dp, end = 14.dp),
+        modifier = Modifier.height(36.dp),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1575,46 +1791,6 @@ private fun formatVisitDuration(visitedAt: Long, checkedOutAt: Long): String {
 }
 
 
-@Composable
-private fun StatPill(
-    count: Int,
-    label: String,
-    container: androidx.compose.ui.graphics.Color,
-    countColor: androidx.compose.ui.graphics.Color,
-    labelColor: androidx.compose.ui.graphics.Color,
-    icon: (@Composable (androidx.compose.ui.graphics.Color) -> Unit)? = null,
-) {
-    val tokens = LocalCourierTokens.current
-    Surface(
-        shape = androidx.compose.foundation.shape.CircleShape,
-        color = container,
-        contentColor = countColor,
-        border = BorderStroke(1.dp, tokens.cardBorder),
-        shadowElevation = 1.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Black,
-                color = countColor,
-            )
-            if (icon != null) {
-                icon(labelColor)
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
-                color = labelColor,
-            )
-        }
-    }
-}
 
 @Composable
 private fun QuickFilterChip(
