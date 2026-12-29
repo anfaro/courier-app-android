@@ -64,14 +64,17 @@ class SheetPresenceState(private val scope: CoroutineScope) {
         fallbackJob = scope.launch {
             if (activeSheets > 0) {
                 progress.animateTo(1f, tween(220))
-            } else if (progress.value.isNaN()) {
+            } else if (progress.value.isNaN() || progress.value <= 0.45f) {
                 // A NaN progress (from a teardown offset) would freeze the
                 // background layer forever; snap back instead of animating.
+                // Near-zero (tracking already followed the sheet most of
+                // the way down) also snaps, so the restore never lags
+                // behind the sheet's own exit animation.
                 progress.snapTo(0f)
             } else {
                 // Safety net: the last sheet leaving always restores the
                 // background, whatever offset tracking managed to observe.
-                progress.animateTo(0f, tween(180))
+                progress.animateTo(0f, tween(140))
             }
         }
     }
@@ -176,7 +179,7 @@ fun CourierModalBottomSheet(
             // nor the scaled background can stick.
             snapshotFlow { showState }.collect { shown ->
                 if (!shown) {
-                    delay(650)
+                    delay(450)
                     if (!showState) {
                         // Force-unmount: ModalBottomSheet leaves the
                         // composition immediately, sheet window and all.

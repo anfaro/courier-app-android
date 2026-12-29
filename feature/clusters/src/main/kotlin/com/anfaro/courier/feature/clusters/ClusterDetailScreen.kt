@@ -41,6 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierDetailAppBar
+import com.anfaro.courier.core.designsystem.components.CourierDetailBarAction
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
@@ -57,78 +59,21 @@ fun ClusterDetailScreen(
     val cluster = detail.cluster.cluster
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Custom full-bleed app bar, mirroring the session/customer
-        // detail bars: the shell hides its own header while this
-        // screen is open (single-pane).
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            shadowElevation = 1.dp,
+        // Shared full-bleed detail app bar (see CourierDetailAppBar):
+        // the shell hides its own header while this screen is open
+        // (single-pane).
+        CourierDetailAppBar(
+            title = cluster.name,
+            subtitle = "#${cluster.id} · " +
+                stringResource(R.string.cluster_detail_members_count, detail.cluster.customerCount),
+            onBack = onBack,
+            backContentDescription = stringResource(R.string.cd_cluster_back),
         ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = stringResource(R.string.cd_cluster_back),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = cluster.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = "#${cluster.id} · " +
-                                stringResource(R.string.cluster_detail_members_count, detail.cluster.customerCount),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                    Surface(
-                        modifier = Modifier.size(40.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        IconButton(
-                            onClick = onEdit,
-                            modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = stringResource(R.string.cd_cluster_edit),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant),
-                )
-            }
+            CourierDetailBarAction(
+                onClick = onEdit,
+                icon = Icons.Outlined.Edit,
+                contentDescription = stringResource(R.string.cd_cluster_edit),
+            )
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),

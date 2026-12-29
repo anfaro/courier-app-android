@@ -64,6 +64,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.anfaro.courier.core.database.entity.CustomerVisitEntity
 import com.anfaro.courier.core.designsystem.components.StatusBarSegment
+import com.anfaro.courier.core.designsystem.components.CourierDetailAppBar
+import com.anfaro.courier.core.designsystem.components.CourierDetailBarAction
 import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.photoSourceOf
 import com.anfaro.courier.core.designsystem.components.PhotoSourceBadge
@@ -76,7 +78,6 @@ import androidx.compose.material3.ModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.designsystem.components.StatusLegendRow
 import com.anfaro.courier.core.designsystem.components.StatusStackedBar
-import com.anfaro.courier.core.designsystem.components.CourierPageHeader
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 import java.time.Instant
@@ -122,96 +123,26 @@ fun CustomerDetailScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Custom full-bleed app bar, mirroring the session-detail bar:
+        // Shared full-bleed detail app bar (see CourierDetailAppBar):
         // the shell hides its own header while this screen is open
         // (single-pane) and this bar applies the status-bar inset.
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            shadowElevation = 1.dp,
+        CourierDetailAppBar(
+            title = customer.name,
+            subtitle = "#${customer.id}",
+            onBack = onBack,
+            backContentDescription = stringResource(R.string.cd_customer_back),
         ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = stringResource(R.string.cd_customer_back),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = customer.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = "#${customer.id}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                    Surface(
-                        modifier = Modifier.size(40.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        IconButton(
-                            onClick = shareAction,
-                            modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Share,
-                                contentDescription = stringResource(R.string.customer_detail_share),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Surface(
-                        modifier = Modifier.size(40.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        IconButton(
-                            onClick = onEdit,
-                            modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = stringResource(R.string.cd_customer_edit),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant),
-                )
-            }
+            CourierDetailBarAction(
+                onClick = shareAction,
+                icon = Icons.Outlined.Share,
+                contentDescription = stringResource(R.string.customer_detail_share),
+            )
+            Spacer(Modifier.width(8.dp))
+            CourierDetailBarAction(
+                onClick = onEdit,
+                icon = Icons.Outlined.Edit,
+                contentDescription = stringResource(R.string.cd_customer_edit),
+            )
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),

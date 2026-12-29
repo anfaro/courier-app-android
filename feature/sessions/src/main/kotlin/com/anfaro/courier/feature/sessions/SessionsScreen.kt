@@ -135,6 +135,8 @@ import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierDetailAppBar
+import com.anfaro.courier.core.designsystem.components.CourierDetailBarAction
 import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
 import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
@@ -872,113 +874,60 @@ private fun SessionDetailScreen(
         Column(
             modifier = Modifier.fillMaxSize(),
         ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                shadowElevation = 1.dp,
+            CourierDetailAppBar(
+                title = formatSessionDate(session.date, locale),
+                subtitle = stringResource(R.string.session_deliveries_subtitle, total),
+                onBack = onBack,
+                backContentDescription = stringResource(R.string.cd_session_back),
             ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                if (canEdit) {
+                    IconButton(
+                        onClick = { showEditDate = true },
+                        modifier = Modifier.size(36.dp),
                     ) {
-                        IconButton(onClick = onBack, modifier = Modifier.minimumInteractiveComponentSize().size(40.dp)) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = stringResource(R.string.cd_session_back),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = formatSessionDate(session.date, locale),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                )
-                                if (canEdit) {
-                                    IconButton(
-                                        onClick = { showEditDate = true },
-                                        modifier = Modifier.size(36.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Edit,
-                                            contentDescription = stringResource(R.string.cd_session_edit_date),
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                text = stringResource(R.string.session_deliveries_subtitle, total),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Surface(
-                            modifier = Modifier.size(40.dp),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            IconButton(onClick = onOpenSearch, modifier = Modifier.minimumInteractiveComponentSize().size(40.dp)) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Search,
-                                    contentDescription = stringResource(R.string.cd_session_search),
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        if (!session.finalized) {
-                            Button(
-                                onClick = { showFinalizeConfirm = true },
-                                enabled = !actionInProgress,
-                                modifier = Modifier.height(36.dp),
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    stringResource(R.string.session_finalize),
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            }
-                        } else if (isSuperAdmin) {
-                            Button(
-                                onClick = { showUnfinalizeConfirm = true },
-                                enabled = !actionInProgress,
-                                modifier = Modifier.height(36.dp),
-                                shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                ),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    stringResource(R.string.session_unfinalize),
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            }
-                        }
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = stringResource(R.string.cd_session_edit_date),
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant),
-                    )
+                }
+                CourierDetailBarAction(
+                    onClick = onOpenSearch,
+                    icon = Icons.Outlined.Search,
+                    contentDescription = stringResource(R.string.cd_session_search),
+                )
+                Spacer(Modifier.width(8.dp))
+                if (!session.finalized) {
+                    Button(
+                        onClick = { showFinalizeConfirm = true },
+                        enabled = !actionInProgress,
+                        modifier = Modifier.height(36.dp),
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.session_finalize),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                } else if (isSuperAdmin) {
+                    Button(
+                        onClick = { showUnfinalizeConfirm = true },
+                        enabled = !actionInProgress,
+                        modifier = Modifier.height(36.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.session_unfinalize),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
                 }
             }
 
@@ -1470,40 +1419,13 @@ private fun IncomingDetailScreen(
         .sumOf { it.delivery.packages.toIntOrNull() ?: 0 }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding(),
-                verticalAlignment = Alignment.CenterVertically,
+        Column(modifier = Modifier.fillMaxSize()) {
+            CourierDetailAppBar(
+                title = formatTime(summary.incoming.time),
+                subtitle = session?.let { formatSessionDate(it.date, locale) },
+                onBack = onBack,
+                backContentDescription = stringResource(R.string.cd_session_back),
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.cd_session_back),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = formatTime(summary.incoming.time),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    if (session != null) {
-                        Text(
-                            text = formatSessionDate(session.date, locale),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
                 if (canEdit) {
                     IconButton(onClick = { showEditTime = true }) {
                         Icon(
@@ -1524,7 +1446,7 @@ private fun IncomingDetailScreen(
             }
 
             LazyColumn(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

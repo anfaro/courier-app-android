@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import androidx.compose.material3.HorizontalDivider
 import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -2545,37 +2546,74 @@ private fun TableBrowserScreen(
             }
         }
     }
-    selectedRow?.let { row ->
-        AlertDialog(
-            onDismissRequest = { selectedRow = null },
-            title = { Text(table, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    state.browserColumns.forEach { col ->
-                        Column {
-                            Text(
-                                text = col,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+    var shownRow by remember(table) { mutableStateOf(selectedRow) }
+    SideEffect { if (selectedRow != null) shownRow = selectedRow }
+    val effectiveRow = selectedRow ?: shownRow
+    CourierModalBottomSheet(
+        show = selectedRow != null,
+        onDismissRequest = { selectedRow = null },
+    ) {
+        val row = effectiveRow ?: return@CourierModalBottomSheet
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = table,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(R.string.admin_browser_details),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = { selectedRow = null }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.admin_browser_close),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Spacer(modifier = Modifier.height(12.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                state.browserColumns.forEach { col ->
+                    Column {
+                        Text(
+                            text = col.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = androidx.compose.ui.unit.TextUnit(0.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        SelectionContainer {
                             Text(
                                 text = jsonValueText(row[col]),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { selectedRow = null }) {
-                    Text(stringResource(R.string.admin_browser_close))
-                }
-            },
-        )
+            }
+        }
     }
 }
 

@@ -7,7 +7,6 @@ import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.data.repository.SettingsRepository
 import com.anfaro.courier.core.data.salary.SalaryPeriod
 import com.anfaro.courier.core.data.salary.SalaryPeriods
-import com.anfaro.courier.core.data.util.cutoffPeriod
 import com.anfaro.courier.core.database.entity.ExpenseEntity
 import com.anfaro.courier.core.database.entity.SalaryAdjustmentEntity
 import com.anfaro.courier.core.database.entity.SalaryPayoutEntity
@@ -221,7 +220,6 @@ class SalaryViewModel @Inject constructor(
         val unpaid = history.filter {
             it.status == SalaryPeriodStatus.AWAITING_TRANSFER
         }
-        val (curStart, curEnd) = cutoffPeriod(today)
         val todayStr = today.toString()
 
         SalaryUiState(
@@ -243,7 +241,9 @@ class SalaryViewModel @Inject constructor(
             adjustments = periodAdjustments,
             expenses = periodExpenses,
             history = history,
-            isCurrentPeriod = todayStr in curStart.toString()..curEnd.toString(),
+            // True only when the SELECTED period is the current one;
+            // drives the next-period arrow's enabled state.
+            isCurrentPeriod = period.start == SalaryPeriods.periodFor(today).start,
         )
     }.stateIn(
         scope = viewModelScope,
