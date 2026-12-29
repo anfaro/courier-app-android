@@ -148,7 +148,6 @@ fun ClustersRoute(
                         onAddCluster = viewModel::openNewCluster,
                         onEditCluster = viewModel::openEditor,
                         onOpenCluster = viewModel::openClusterDetails,
-                        onOpenCustomer = { customerId -> onOpenCustomer(customerId, null) },
                         isRefreshing = isSyncingList,
                         onRefresh = viewModel::refreshSync,
                     )
@@ -224,7 +223,6 @@ fun ClustersRoute(
                         onAddCluster = viewModel::openNewCluster,
                         onEditCluster = viewModel::openEditor,
                         onOpenCluster = viewModel::openClusterDetails,
-                        onOpenCustomer = { customerId -> onOpenCustomer(customerId, null) },
                         isRefreshing = isSyncing,
                         onRefresh = viewModel::refreshSync,
                     )

@@ -2144,9 +2144,8 @@ private fun AdminUserPerformanceScreen(
                 }
             }
         }
-    }
         }
-    }}
+    }
 
 @Composable
 private fun PerfStatCard(value: String, label: String, modifier: Modifier = Modifier) {
