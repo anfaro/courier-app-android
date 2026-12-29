@@ -290,6 +290,7 @@ private fun MainScaffold(
     Box(modifier = Modifier.fillMaxSize()) {
       BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
+        val shellMaxWidth = maxWidth
         val density = LocalDensity.current
         // Map is now an overlay (bottom bar hidden), so the planner only
         // needs clearance for the system navigation bar itself.
@@ -537,7 +538,7 @@ private fun MainScaffold(
                             // Left behind while a customer detail is open
                             // (single-pane): the detail's own
                             // "<- Name / #id" bar is the only app bar.
-                            if (!(customerDetailOpen && maxWidth < 840.dp)) {
+                            if (!(customerDetailOpen && shellMaxWidth < 840.dp)) {
                                 CustomersSegmentControl(
                                     selectedIndex = customersSegment,
                                     onSelect = { customersSegment = it },
