@@ -214,6 +214,7 @@ private fun MainScaffold(
     var locationPickActive by rememberSaveable { mutableStateOf(false) }
     var sessionDetailOpen by remember { mutableStateOf(false) }
     var customerDetailOpen by remember { mutableStateOf(false) }
+    var clusterDetailOpen by remember { mutableStateOf(false) }
     var showAvatarMenu by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val updateViewModel: com.anfaro.courier.feature.settings.UpdateViewModel = hiltViewModel()
@@ -246,8 +247,8 @@ private fun MainScaffold(
     // A collapsed bar must never carry over to a new destination: arriving
     // on a short, non-scrollable screen (e.g. Earnings via the Today card)
     // would leave it hidden with no scroll gesture to bring it back.
-    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, customerDetailOpen, appMode, selectedEarningsTab, selectedAdminTab) {
-        if (!sessionDetailOpen && !customerDetailOpen) {
+    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, customerDetailOpen, clusterDetailOpen, appMode, selectedEarningsTab, selectedAdminTab) {
+        if (!sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen) {
             runCatching { floatingToolbarScrollBehavior.state.offset = 0f }
         }
     }
@@ -320,13 +321,13 @@ private fun MainScaffold(
             // own status-bar padding inside its (borderless) surface, so
             // zero the Scaffold insets to avoid counting them twice and
             // let the bar color extend behind the status bar seamlessly.
-            contentWindowInsets = if ((sessionDetailOpen || (customerDetailOpen && maxWidth < 840.dp)) && overlay == null) {
+            contentWindowInsets = if ((sessionDetailOpen || ((customerDetailOpen || clusterDetailOpen) && maxWidth < 840.dp)) && overlay == null) {
                 WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)
             } else {
                 ScaffoldDefaults.contentWindowInsets
             },
             topBar = {
-                if (!((sessionDetailOpen || (customerDetailOpen && maxWidth < 840.dp)) && overlay == null)) {
+                if (!((sessionDetailOpen || ((customerDetailOpen || clusterDetailOpen) && maxWidth < 840.dp)) && overlay == null)) {
                 GlassHeader(
                     appMode = appMode,
                     isSuperAdmin = isSuperAdmin,
@@ -535,10 +536,10 @@ private fun MainScaffold(
                         MainTab.Customers -> Column(
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            // Left behind while a customer detail is open
-                            // (single-pane): the detail's own
+                            // Left behind while a customer/cluster detail
+                            // is open (single-pane): the detail's own
                             // "<- Name / #id" bar is the only app bar.
-                            if (!(customerDetailOpen && shellMaxWidth < 840.dp)) {
+                            if (!((customerDetailOpen || clusterDetailOpen) && shellMaxWidth < 840.dp)) {
                                 CustomersSegmentControl(
                                     selectedIndex = customersSegment,
                                     onSelect = { customersSegment = it },
@@ -571,6 +572,7 @@ private fun MainScaffold(
                                     )
                                 } else {
                                     ClustersRoute(
+                                        onClusterDetailOpen = { clusterDetailOpen = it },
                                         openClusterId = pendingOpenClusterId,
                                         onOpenClusterConsumed = { pendingOpenClusterId = null },
                                         onOpenCustomer = { customerId ->
@@ -634,7 +636,7 @@ private fun MainScaffold(
           }
         }
         }
-        if (overlay == null && !useRail && !sessionDetailOpen && !customerDetailOpen) {
+        if (overlay == null && !useRail && !sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

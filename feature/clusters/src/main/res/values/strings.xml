@@ -2,6 +2,7 @@
 <resources>
     <string name="cluster_add">Add cluster</string>
     <string name="cluster_title">Clusters</string>
+    <string name="cluster_detail_members_count">%1$d members</string>
     <string name="cluster_detail_edit">Edit Cluster</string>
     <string name="cluster_detail_customers">Customers</string>
     <string name="cluster_edit_title">Edit cluster</string>
@@ -21,4 +22,5 @@
     <string name="cd_cluster_add">Add cluster</string>
     <string name="cd_cluster_edit">Edit cluster</string>
     <string name="cd_cluster_close">Close</string>
+    <string name="cd_cluster_back">Back</string>
 </resources>

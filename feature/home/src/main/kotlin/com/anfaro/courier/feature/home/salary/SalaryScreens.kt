@@ -50,6 +50,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -358,7 +359,13 @@ fun SalaryBreakdownRoute(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = viewModel::previousPeriod) {
+                    IconButton(
+                        onClick = viewModel::previousPeriod,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                        ),
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
                             contentDescription = stringResource(R.string.earnings_period_prev),
@@ -384,7 +391,14 @@ fun SalaryBreakdownRoute(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = viewModel::nextPeriod, enabled = !state.isCurrentPeriod) {
+                    IconButton(
+                        onClick = viewModel::nextPeriod,
+                        enabled = !state.isCurrentPeriod,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                        ),
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                             contentDescription = stringResource(R.string.earnings_period_next),

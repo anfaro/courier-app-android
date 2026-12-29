@@ -2,6 +2,7 @@
 <resources>
     <string name="cluster_add">Tambah klaster</string>
     <string name="cluster_title">Klaster</string>
+    <string name="cluster_detail_members_count">%1$d anggota</string>
     <string name="cluster_detail_edit">Ubah Klaster</string>
     <string name="cluster_detail_customers">Pelanggan</string>
     <string name="cluster_edit_title">Ubah klaster</string>
@@ -21,4 +22,5 @@
     <string name="cd_cluster_add">Tambah klaster</string>
     <string name="cd_cluster_edit">Ubah klaster</string>
     <string name="cd_cluster_close">Tutup</string>
+    <string name="cd_cluster_back">Kembali</string>
 </resources>

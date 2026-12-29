@@ -124,7 +124,13 @@ fun CourierModalBottomSheet(
     LaunchedEffect(show) {
         if (show) {
             mounted = true
-        } else if (mounted) {
+        } else if (mounted && sheetState.targetValue != SheetValue.Hidden) {
+            // M3's own scrim/drag dismiss already calls hide() before
+            // notifying onDismissRequest; calling hide() again here would
+            // run two concurrent animateTo calls on the same sheet state
+            // and can leave the animation wedged mid-flight (sheet stuck
+            // invisible-but-present, background stuck scaled). Only hide
+            // when M3 isn't already heading to Hidden.
             sheetState.hide()
         }
     }
@@ -164,10 +170,19 @@ fun CourierModalBottomSheet(
         }
 
         val fallbackUnmount = launch {
-            delay(700)
-            if (!showState && sheetState.currentValue == SheetValue.Hidden) {
-                mounted = false
-                presence?.onSheetGone()
+            // Exit deadline: if the sheet still hasn't settled Hidden
+            // shortly after dismissal was requested (wedged animation),
+            // force it hidden and unmount so neither the sheet window
+            // nor the scaled background can stick.
+            snapshotFlow { showState }.collect { shown ->
+                if (!shown) {
+                    delay(650)
+                    if (!showState) {
+                        runCatching { sheetState.snapTo(SheetValue.Hidden) }
+                        mounted = false
+                        presence?.onSheetGone()
+                    }
+                }
             }
         }
 

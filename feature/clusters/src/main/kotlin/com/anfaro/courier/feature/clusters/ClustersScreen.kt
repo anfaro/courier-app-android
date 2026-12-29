@@ -1,6 +1,16 @@
 package com.anfaro.courier.feature.clusters
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.graphicsLayer
+import com.anfaro.courier.core.designsystem.theme.CourierMotion
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,6 +85,7 @@ import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 
 @Composable
 fun ClustersRoute(
+    onClusterDetailOpen: (Boolean) -> Unit = {},
     openClusterId: String? = null,
     onOpenClusterConsumed: () -> Unit = {},
     onOpenCustomer: (String) -> Unit = {},
@@ -92,8 +103,39 @@ fun ClustersRoute(
     }
 
     val detailState = detail
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { onClusterDetailOpen(false) }
+    }
+    // Retained snapshot so the outgoing detail keeps rendering its
+    // cluster during the exit transition after detailState clears.
+    var shownDetail by remember { mutableStateOf(detail) }
+    androidx.compose.runtime.SideEffect { if (detail != null) shownDetail = detail }
+    val effectiveDetail = detail ?: shownDetail
+
+    val predictiveBack = remember { androidx.compose.animation.core.Animatable(0f) }
+    var predictiveCompleted by remember { mutableStateOf(false) }
+    PredictiveBackHandler(enabled = detail != null) { progress ->
+        try {
+            progress.collect { event -> predictiveBack.snapTo(event.progress) }
+            predictiveCompleted = true
+            viewModel.closeClusterDetails()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            predictiveBack.animateTo(0f, tween(180))
+            throw e
+        }
+    }
+    LaunchedEffect(detail?.cluster?.cluster?.id) {
+        if (predictiveCompleted) {
+            predictiveCompleted = false
+            predictiveBack.animateTo(0f, tween(220))
+        }
+    }
+
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val expandedTwoPane = maxWidth >= 840.dp && detailState != null
+        LaunchedEffect(detailState?.cluster?.cluster?.id, expandedTwoPane) {
+            onClusterDetailOpen(detailState != null && !expandedTwoPane)
+        }
         if (expandedTwoPane) {
             Row(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(0.42f)) {
@@ -122,23 +164,63 @@ fun ClustersRoute(
                     )
                 }
             }
-        } else if (detailState != null) {
-            ClusterDetailScreen(
-                detail = detailState,
-                onBack = viewModel::closeClusterDetails,
-                onEdit = { viewModel.openEditor(detailState.cluster.cluster) },
-                onOpenCustomer = onOpenCustomer,
-            )
         } else {
-            val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
-            ClustersScreen(
-                state = state,
-                onAddCluster = viewModel::openNewCluster,
-                onEditCluster = viewModel::openEditor,
-                onOpenCluster = viewModel::openClusterDetails,
-                isRefreshing = isSyncing,
-                onRefresh = viewModel::refreshSync,
-            )
+            val destination = if (detailState != null) "detail" else "list"
+            AnimatedContent(
+                targetState = destination,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        // Match the customer/session detail predictive-back
+                        // language: scale down slightly with the gesture.
+                        val prog = predictiveBack.value
+                        alpha = 1f - 0.15f * prog
+                        scaleX = 1f - 0.06f * prog
+                        scaleY = 1f - 0.06f * prog
+                    },
+                transitionSpec = {
+                    val emphasized = CourierMotion.emphasized<androidx.compose.ui.unit.IntOffset>()
+                    when {
+                        predictiveCompleted ->
+                            fadeIn(animationSpec = tween(200)) togetherWith
+                                fadeOut(animationSpec = tween(200))
+
+                        targetState == "detail" && initialState == "list" ->
+                            (slideInVertically(emphasized) { it } +
+                                fadeIn(animationSpec = tween(220))) togetherWith
+                                fadeOut(animationSpec = tween(180))
+
+                        targetState == "list" && initialState == "detail" ->
+                            fadeIn(animationSpec = tween(180)) togetherWith
+                                (slideOutVertically(emphasized) { it } +
+                                    fadeOut(animationSpec = tween(220)))
+
+                        else ->
+                            fadeIn(animationSpec = tween(180)) togetherWith
+                                fadeOut(animationSpec = tween(180))
+                    }
+                },
+                label = "clusters-route",
+            ) { current ->
+                if (current == "detail") {
+                    ClusterDetailScreen(
+                        detail = effectiveDetail!!,
+                        onBack = viewModel::closeClusterDetails,
+                        onEdit = { viewModel.openEditor(effectiveDetail!!.cluster.cluster) },
+                        onOpenCustomer = onOpenCustomer,
+                    )
+                } else {
+                    val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+                    ClustersScreen(
+                        state = state,
+                        onAddCluster = viewModel::openNewCluster,
+                        onEditCluster = viewModel::openEditor,
+                        onOpenCluster = viewModel::openClusterDetails,
+                        isRefreshing = isSyncing,
+                        onRefresh = viewModel::refreshSync,
+                    )
+                }
+            }
         }
     }
 
