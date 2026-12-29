@@ -178,7 +178,8 @@ fun CourierModalBottomSheet(
                 if (!shown) {
                     delay(650)
                     if (!showState) {
-                        runCatching { sheetState.snapTo(SheetValue.Hidden) }
+                        // Force-unmount: ModalBottomSheet leaves the
+                        // composition immediately, sheet window and all.
                         mounted = false
                         presence?.onSheetGone()
                     }
