@@ -2443,6 +2443,7 @@ private fun jsonValueText(value: kotlinx.serialization.json.JsonElement?): Strin
     else -> value.toString().take(300)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TableBrowserScreen(
     state: AdminUiState,
