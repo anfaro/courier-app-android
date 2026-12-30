@@ -21,7 +21,10 @@
     <string name="home_role_courier">Courier</string>
     <string name="earnings_title">Earnings</string>
     <string name="earnings_current_period">Current Period Earnings</string>
-    <string name="earnings_total_delivered">%1$d packages delivered</string>
+    <plurals name="earnings_total_delivered">
+        <item quantity="one">%1$d package delivered</item>
+        <item quantity="other">%1$d packages delivered</item>
+    </plurals>
     <string name="earnings_per_package_rate">%1$s per delivered package</string>
     <string name="earnings_next_cutoff">Next cutoff: %1$s</string>
     <string name="earnings_best_day">Best Day</string>

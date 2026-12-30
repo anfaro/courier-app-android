@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.ImageNotSupported
 import androidx.compose.material.icons.outlined.Analytics
@@ -67,8 +68,6 @@ import com.anfaro.courier.core.designsystem.components.StatusBarSegment
 import com.anfaro.courier.core.designsystem.components.CourierDetailAppBar
 import com.anfaro.courier.core.designsystem.components.CourierDetailBarAction
 import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
-import com.anfaro.courier.core.designsystem.components.photoSourceOf
-import com.anfaro.courier.core.designsystem.components.PhotoSourceBadge
 import com.anfaro.courier.core.designsystem.components.CourierSpacing
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
@@ -137,6 +136,36 @@ fun CustomerDetailScreen(
                 icon = Icons.Outlined.Share,
                 contentDescription = stringResource(R.string.customer_detail_share),
             )
+            if (phoneDigits.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF25D366),
+                    contentColor = Color.White,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clickable {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$phoneDigits"))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            }
+                        },
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "WA",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.width(8.dp))
             CourierDetailBarAction(
                 onClick = onEdit,
@@ -150,57 +179,6 @@ fun CustomerDetailScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .staggeredEnter(0),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = customer.name,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
-                        fontWeight = FontWeight.ExtraBold,
-                        color = tokens.textPrimary,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (phoneDigits.isNotEmpty()) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFF25D366),
-                            contentColor = Color.White,
-                            shadowElevation = 0.dp,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clickable {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$phoneDigits"))
-                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                        )
-                                    }
-                                },
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "WA",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color.White,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            item {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -211,51 +189,46 @@ fun CustomerDetailScreen(
                     border = BorderStroke(1.dp, tokens.cardBorder),
                     shadowElevation = 0.dp,
                 ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         CustomerPhotos(photos = detail.photos)
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             DetailLabel(text = stringResource(R.string.customer_detail_address))
                             Text(
                                 text = customer.address,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontSize = androidx.compose.ui.unit.TextUnit(22f, androidx.compose.ui.unit.TextUnitType.Sp),
-                                lineHeight = androidx.compose.ui.unit.TextUnit(28f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = tokens.textPrimary,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             )
-                        val lat = customer.latitude?.trim().orEmpty()
-                        val lng = customer.longitude?.trim().orEmpty()
-                        if (lat.isNotEmpty() && lng.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(
-                                                Intent.ACTION_VIEW,
-                                                Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng"),
-                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                        )
-                                    }
-                                },
-                                shape = CircleShape,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Place,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(stringResource(R.string.customer_detail_navigate))
+                            val lat = customer.latitude?.trim().orEmpty()
+                            val lng = customer.longitude?.trim().orEmpty()
+                            if (lat.isNotEmpty() && lng.isNotEmpty()) {
+                                Button(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    Intent.ACTION_VIEW,
+                                                    Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng"),
+                                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                            )
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Place,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.customer_detail_navigate))
+                                }
                             }
-                        }
-                        }
                         if (!customer.landmark.isNullOrBlank()) {
                             TintedInfoBox(
                                 label = stringResource(R.string.customer_detail_landmark),
@@ -318,14 +291,7 @@ fun CustomerDetailScreen(
                                     }
                                 }
                             }
-                        } else {
-                            Text(
-                                text = stringResource(R.string.customer_detail_no_clusters).uppercase(locale),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Black,
-                                color = tokens.textSecondary.copy(alpha = 0.45f),
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
+                        }
                         }
                     }
                 }
@@ -333,15 +299,6 @@ fun CustomerDetailScreen(
 
             item {
                 DeliveryPerformanceCard(detail = detail, modifier = Modifier.staggeredEnter(2))
-            }
-
-            item {
-                TimelineCard(
-                    createdAt = customer.createdAt,
-                    updatedAt = customer.updatedAt,
-                    locale = locale,
-                    modifier = Modifier.staggeredEnter(3),
-                )
             }
 
             if (detail.sessionHistory.isNotEmpty()) {
@@ -440,18 +397,6 @@ notify(it.message ?: checkOutFailedText)
     }
 }
 
-@Composable
-private fun customerPhotoSourceLabel(source: com.anfaro.courier.core.designsystem.components.PhotoSource): String =
-    stringResource(
-        when (source) {
-            com.anfaro.courier.core.designsystem.components.PhotoSource.LOCAL -> R.string.customer_photo_source_local
-            com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_R2 -> R.string.customer_photo_source_r2
-            com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_IMGBB -> R.string.customer_photo_source_imgbb
-            com.anfaro.courier.core.designsystem.components.PhotoSource.CLOUD_IIMG -> R.string.customer_photo_source_iimg
-            com.anfaro.courier.core.designsystem.components.PhotoSource.REMOTE -> R.string.customer_photo_source_remote
-        },
-    )
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomerPhotos(photos: List<String>) {
@@ -465,7 +410,7 @@ private fun CustomerPhotos(photos: List<String>) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(128.dp)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp))
                 .background(tokens.surfaceHover),
             contentAlignment = Alignment.Center,
         ) {
@@ -490,16 +435,9 @@ private fun CustomerPhotos(photos: List<String>) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(160.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp))
                     .background(tokens.surfaceHover)
                     .clickable { fullPhotoUrl = url },
-            )
-            PhotoSourceBadge(
-                source = photoSourceOf(url),
-                label = customerPhotoSourceLabel(photoSourceOf(url)),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(10.dp),
             )
         }
     } else {
@@ -511,7 +449,7 @@ private fun CustomerPhotos(photos: List<String>) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(180.dp)
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp))
                         .background(tokens.surfaceHover),
                 ) { page ->
                     AsyncImage(
@@ -526,13 +464,6 @@ private fun CustomerPhotos(photos: List<String>) {
                     )
                 }
                 val currentUrl = displayPhotos[pagerState.currentPage.coerceIn(0, displayPhotos.lastIndex)]
-                PhotoSourceBadge(
-                    source = photoSourceOf(currentUrl),
-                    label = customerPhotoSourceLabel(photoSourceOf(currentUrl)),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp),
-                )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -582,10 +513,6 @@ private fun CustomerPhotos(photos: List<String>) {
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
                     )
-                    PhotoSourceBadge(
-                        source = photoSourceOf(url),
-                        label = customerPhotoSourceLabel(photoSourceOf(url)),
-                    )
                 }
                 AsyncImage(
                     model = url,
@@ -596,15 +523,7 @@ private fun CustomerPhotos(photos: List<String>) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 520.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(tokens.surfaceHover),
-                )
-                Text(
-                    text = url.substringAfterLast("/").ifBlank { url },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                        .clip(RoundedCornerShape(24.dp)),
                 )
             }
         }
@@ -661,6 +580,7 @@ private fun DeliveryPerformanceCard(
 ) {
     val tokens = LocalCourierTokens.current
     val scheme = MaterialTheme.colorScheme
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val percent = detail.deliveredPercent
     val total = detail.totalPackages
     val tierColor = when {
@@ -756,127 +676,54 @@ private fun DeliveryPerformanceCard(
                     height = 14.dp,
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StatusLegendRow(
-                        color = scheme.tertiary,
-                        label = stringResource(R.string.delivery_status_delivered),
-                        count = detail.deliveredPackages,
-                        percent = pct(detail.deliveredPackages),
-                    )
-                    StatusLegendRow(
-                        color = scheme.error,
-                        label = stringResource(R.string.delivery_status_returned),
-                        count = detail.returnedPackages,
-                        percent = pct(detail.returnedPackages),
-                    )
-                    StatusLegendRow(
-                        color = scheme.secondary,
-                        label = stringResource(R.string.delivery_status_rescheduled),
-                        count = detail.rescheduledPackages,
-                        percent = pct(detail.rescheduledPackages),
-                    )
-                    StatusLegendRow(
-                        color = scheme.surfaceVariant,
-                        label = stringResource(R.string.delivery_status_pending),
-                        count = detail.pendingPackages,
-                        percent = pct(detail.pendingPackages),
-                    )
+                    if (detail.deliveredPackages > 0) {
+                        StatusLegendRow(
+                            color = scheme.tertiary,
+                            label = stringResource(R.string.delivery_status_delivered),
+                            count = detail.deliveredPackages,
+                            percent = pct(detail.deliveredPackages),
+                        )
+                    }
+                    if (detail.returnedPackages > 0) {
+                        StatusLegendRow(
+                            color = scheme.error,
+                            label = stringResource(R.string.delivery_status_returned),
+                            count = detail.returnedPackages,
+                            percent = pct(detail.returnedPackages),
+                        )
+                    }
+                    if (detail.rescheduledPackages > 0) {
+                        StatusLegendRow(
+                            color = scheme.secondary,
+                            label = stringResource(R.string.delivery_status_rescheduled),
+                            count = detail.rescheduledPackages,
+                            percent = pct(detail.rescheduledPackages),
+                        )
+                    }
+                    if (detail.pendingPackages > 0) {
+                        StatusLegendRow(
+                            color = scheme.surfaceVariant,
+                            label = stringResource(R.string.delivery_status_pending),
+                            count = detail.pendingPackages,
+                            percent = pct(detail.pendingPackages),
+                        )
+                    }
                 }
             }
-        }
-    }
-}
-
-private fun Modifier.borderTile(color: Color): Modifier = border(4.dp, color, CircleShape)
-
-@Composable
-private fun TimelineCard(
-    createdAt: Long?,
-    updatedAt: Long?,
-    locale: Locale,
-    modifier: Modifier = Modifier,
-) {
-    val tokens = LocalCourierTokens.current
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(40.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = tokens.textPrimary,
-        border = BorderStroke(1.dp, tokens.cardBorder),
-        shadowElevation = 0.dp,
-    ) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
             Text(
-                text = stringResource(R.string.customer_detail_record_timeline).uppercase(locale),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = tokens.textSecondary.copy(alpha = 0.6f),
-            )
-            TimelineEntry(
-                dotColor = MaterialTheme.colorScheme.primary,
-                title = stringResource(R.string.customer_detail_profile_created),
-                date = formatTimelineDate(createdAt, locale),
-                showLine = true,
-            )
-            TimelineEntry(
-                dotColor = MaterialTheme.colorScheme.tertiary,
-                title = stringResource(R.string.customer_detail_last_update),
-                date = formatTimelineDate(updatedAt, locale),
-                showLine = false,
-            )
-        }
-    }
-}
-
-@Composable
-private fun TimelineEntry(
-    dotColor: Color,
-    title: String,
-    date: String,
-    showLine: Boolean,
-) {
-    val tokens = LocalCourierTokens.current
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .background(dotColor.copy(alpha = 0.15f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .background(dotColor, CircleShape)
-                        .borderTile(tokens.cardBg),
-                )
-            }
-            if (showLine) {
-                Box(
-                    modifier = Modifier
-                        .width(2.dp)
-                        .height(28.dp)
-                        .background(tokens.cardBorder),
-                )
-            }
-        }
-        Column(modifier = Modifier.padding(top = 2.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = tokens.textPrimary,
-            )
-            Text(
-                text = date,
+                text = "${stringResource(R.string.customer_detail_profile_created)} " +
+                    "${formatTimelineDate(detail.customer.createdAt, locale)} \u00b7 " +
+                    "${stringResource(R.string.customer_detail_last_update)} " +
+                    formatTimelineDate(detail.customer.updatedAt, locale),
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.textSecondary,
             )
         }
     }
 }
+
+private fun Modifier.borderTile(color: Color): Modifier = border(4.dp, color, CircleShape)
 
 private fun formatTimelineDate(millis: Long?, locale: Locale): String {
     if (millis == null) return "-"

@@ -112,7 +112,10 @@
     <string name="customer_history_summary">%1$d sessions · %2$d packages</string>
     <string name="customer_history_empty_range">No deliveries in this period</string>
     <string name="customer_history_clear_filter">Clear filter</string>
-    <string name="customer_history_packages">%1$d packages</string>
+    <plurals name="customer_history_packages">
+        <item quantity="one">%1$d package</item>
+        <item quantity="other">%1$d packages</item>
+    </plurals>
     <string name="customer_route_planner">Route planner</string>
     <string name="customer_photo_source_local">On this device</string>
     <string name="customer_photo_source_r2">Cloud · R2</string>

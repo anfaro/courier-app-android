@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
@@ -745,7 +746,7 @@ private fun EarningsMiniCard(
                         fontWeight = FontWeight.Black,
                     )
                     Text(
-                        text = stringResource(R.string.earnings_total_delivered, state.earningsDelivered),
+                        text = pluralStringResource(R.plurals.earnings_total_delivered, state.earningsDelivered, state.earningsDelivered),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.8f),
                     )

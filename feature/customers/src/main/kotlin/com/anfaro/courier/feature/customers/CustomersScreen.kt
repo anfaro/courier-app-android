@@ -489,25 +489,6 @@ fun CustomersScreen(
             ) {
                 item {
                     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(
-                                text = stringResource(R.string.customer_db_title),
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontSize = androidx.compose.ui.unit.TextUnit(24f, androidx.compose.ui.unit.TextUnitType.Sp),
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = androidx.compose.ui.unit.TextUnit(-0.2f, androidx.compose.ui.unit.TextUnitType.Sp),
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = stringResource(R.string.customer_db_subtitle),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = androidx.compose.ui.unit.TextUnit(13.5f, androidx.compose.ui.unit.TextUnitType.Sp),
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CustomerStatCard(
                                 count = state.totalCount,
@@ -536,10 +517,10 @@ fun CustomersScreen(
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Button(
                             onClick = onOpenRoutePlanner,
-                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
                             shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 16.dp),
                         ) {
@@ -583,6 +564,20 @@ fun CustomersScreen(
                                 )
                             }
                         }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxHeight()
+                                .width(28.dp)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        listOf(
+                                            androidx.compose.ui.graphics.Color.Transparent,
+                                            MaterialTheme.colorScheme.background,
+                                        ),
+                                    ),
+                                ),
+                        )
                     }
                 }
                 if (state.customers.isEmpty()) {
@@ -600,7 +595,6 @@ fun CustomersScreen(
                             modifier = Modifier.animateItem().staggeredEnter(index),
                             item = item,
                             onClick = { onOpenCustomer(item.customer.id) },
-                            onEditClick = { onEditCustomer(item.customer.id) },
                         )
                     }
                     if (customersReveal.visibleCount < state.customers.size) {
@@ -783,7 +777,6 @@ private fun CustomerCard(
     modifier: Modifier = Modifier,
     item: CustomerListItem,
     onClick: () -> Unit,
-    onEditClick: () -> Unit = onClick,
 ) {
     val customer = item.customer
     val photoUrl = com.anfaro.courier.core.data.sync.housePhotoUrls(customer)
@@ -806,7 +799,7 @@ private fun CustomerCard(
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
+            modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -920,25 +913,12 @@ private fun CustomerCard(
                 }
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IconButton(
-                    onClick = onEditClick,
-                    modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = stringResource(R.string.cd_customer_edit),
-                        tint = scheme.onSurfaceVariant.copy(alpha = 0.85f),
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

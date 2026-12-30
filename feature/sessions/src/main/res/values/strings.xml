@@ -29,14 +29,23 @@
     <string name="session_delete_title">Delete session?</string>
     <string name="session_delete_body">This removes the session, its incomings, and deliveries from this device and syncs when online.</string>
     <string name="session_top_customers">Top customers</string>
-    <string name="session_customers_count">%1$d customers</string>
-    <string name="session_summary">%1$d packages · %2$d delivered</string>
+    <plurals name="session_customers_count">
+        <item quantity="one">%1$d customer</item>
+        <item quantity="other">%1$d customers</item>
+    </plurals>
+    <plurals name="session_summary">
+        <item quantity="one">%1$d package · %2$d delivered</item>
+        <item quantity="other">%1$d packages · %2$d delivered</item>
+    </plurals>
     <string name="session_progress_percent">%1$d%%</string>
     <string name="session_not_found">Session not found</string>
     <string name="session_incomings_title">Incomings</string>
     <string name="session_deliveries_title">Deliveries</string>
     <string name="session_error_generic">Something went wrong</string>
-    <string name="session_delivery_packages">%1$d packages</string>
+    <plurals name="session_delivery_packages">
+        <item quantity="one">%1$d package</item>
+        <item quantity="other">%1$d packages</item>
+    </plurals>
     <string name="cd_session_edit_date">Edit date</string>
     <string name="cd_session_back">Back</string>
     <string name="cd_session_add">Add session</string>
@@ -77,8 +86,14 @@
     <string name="incoming_delete_title">Delete incoming?</string>
     <string name="incoming_delete_body">This removes the incoming batch and its deliveries.</string>
     <string name="incoming_detail_title">Incoming</string>
-    <string name="incoming_summary">%1$d of %2$d packages delivered</string>
-    <string name="incoming_delivery_count">%1$d deliveries</string>
+    <plurals name="incoming_summary">
+        <item quantity="one">%1$d of %2$d package delivered</item>
+        <item quantity="other">%1$d of %2$d packages delivered</item>
+    </plurals>
+    <plurals name="incoming_delivery_count">
+        <item quantity="one">%1$d delivery</item>
+        <item quantity="other">%1$d deliveries</item>
+    </plurals>
     <string name="incoming_time_invalid">Use HH:mm format</string>
     <string name="incoming_no_customers">No customers available. Add one in the Customers tab.</string>
 

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material3.Button
@@ -33,9 +35,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +64,19 @@ fun ClusterDetailScreen(
 ) {
     val tokens = LocalCourierTokens.current
     val cluster = detail.cluster.cluster
+    var memberQuery by remember(detail.cluster.cluster.id) { mutableStateOf("") }
+    val visibleMembers = remember(detail.members, memberQuery) {
+        val q = memberQuery.trim().lowercase()
+        if (q.isEmpty()) {
+            detail.members
+        } else {
+            detail.members.filter { member ->
+                member.name.lowercase().contains(q) ||
+                    member.address.lowercase().contains(q) ||
+                    member.phoneNumber.orEmpty().lowercase().contains(q)
+            }
+        }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         // Shared full-bleed detail app bar (see CourierDetailAppBar):
@@ -65,7 +85,7 @@ fun ClusterDetailScreen(
         CourierDetailAppBar(
             title = cluster.name,
             subtitle = "#${cluster.id} · " +
-                stringResource(R.string.cluster_detail_members_count, detail.cluster.customerCount),
+                pluralStringResource(R.plurals.cluster_detail_members_count, detail.cluster.customerCount, detail.cluster.customerCount),
             onBack = onBack,
             backContentDescription = stringResource(R.string.cd_cluster_back),
         ) {
@@ -78,97 +98,37 @@ fun ClusterDetailScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .staggeredEnter(0),
-                    shape = RoundedCornerShape(40.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    contentColor = tokens.textPrimary,
-                    border = BorderStroke(1.dp, tokens.cardBorder),
-                    shadowElevation = 1.dp,
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+            if (!cluster.notes.isNullOrBlank()) {
+                item {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .staggeredEnter(0),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.secondary.copy(alpha = if (tokens.dark) 0.16f else 0.07f),
+                        contentColor = tokens.textPrimary,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
+                        ),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Surface(
-                                modifier = Modifier.size(56.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.secondary.copy(alpha = if (tokens.dark) 0.25f else 0.12f),
-                                contentColor = if (tokens.dark) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-                                border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f),
-                                ),
-                                shadowElevation = 1.dp,
-                            ) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Hub,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(26.dp),
-                                    )
-                                }
-                            }
-                            Column {
-                                Text(
-                                    text = cluster.name,
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontSize = androidx.compose.ui.unit.TextUnit(28f, androidx.compose.ui.unit.TextUnitType.Sp),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = tokens.textPrimary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.cluster_customer_count,
-                                        detail.members.size,
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = tokens.textSecondary,
-                                )
-                            }
-                        }
-                        if (!cluster.notes.isNullOrBlank()) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.secondary.copy(alpha = if (tokens.dark) 0.16f else 0.07f),
-                                contentColor = tokens.textPrimary,
-                                border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
-                                ),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.cluster_notes).uppercase(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Black,
-                                        color = if (tokens.dark) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-                                    )
-                                    Text(
-                                        text = cluster.notes.orEmpty(),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = tokens.textPrimary,
-                                    )
-                                }
-                            }
+                            Text(
+                                text = stringResource(R.string.cluster_notes).uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Black,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            Text(
+                                text = cluster.notes.orEmpty(),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = tokens.textPrimary,
+                            )
                         }
                     }
                 }
@@ -201,7 +161,26 @@ fun ClusterDetailScreen(
                 }
             }
 
-            if (detail.members.isEmpty()) {
+            if (detail.members.isNotEmpty()) {
+                item {
+                    OutlinedTextField(
+                        value = memberQuery,
+                        onValueChange = { memberQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        placeholder = { Text(stringResource(R.string.cluster_members_search_hint)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                            )
+                        },
+                    )
+                }
+            }
+
+            if (visibleMembers.isEmpty()) {
                 item {
                     EmptyState(
                         title = stringResource(R.string.cluster_members_empty_title),
@@ -210,7 +189,7 @@ fun ClusterDetailScreen(
                 }
             }
 
-            itemsIndexed(detail.members, key = { _, member -> member.id }) { index, member ->
+            itemsIndexed(visibleMembers, key = { _, member -> member.id }) { index, member ->
                 CourierCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -219,13 +198,13 @@ fun ClusterDetailScreen(
                         .clickable { onOpenCustomer(member.id) },
                 ) {
                     Row(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Surface(
-                            modifier = Modifier.size(44.dp),
-                            shape = CircleShape,
+                            modifier = Modifier.size(40.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         ) {

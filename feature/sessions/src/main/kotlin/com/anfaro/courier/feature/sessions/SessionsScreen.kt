@@ -121,6 +121,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -750,11 +751,20 @@ private fun SessionCard(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Text(
-                        text = stringResource(R.string.session_summary, total, delivered),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = pluralStringResource(R.plurals.session_summary, total, total, delivered),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "$percent%",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
                 if (session.finalized) {
                     StatusPill(text = stringResource(R.string.session_finalized_badge))
@@ -764,22 +774,6 @@ private fun SessionCard(
                 segments = effectiveCounts.barSegments(),
                 height = 10.dp,
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.session_progress_percent, percent),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Icon(
-                    imageVector = Icons.Outlined.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
     }
 }
@@ -958,8 +952,8 @@ private fun SessionDetailScreen(
                         modifier = Modifier.height(36.dp),
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         ),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                     ) {
@@ -984,7 +978,7 @@ private fun SessionDetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(CourierSpacing.xl),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1005,13 +999,14 @@ private fun SessionDetailScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.session_summary, total, delivered),
+                                        text = pluralStringResource(R.plurals.session_summary, total, total, delivered),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
-                                        text = stringResource(
-                                            R.string.incoming_delivery_count,
+                                        text = pluralStringResource(
+                                            R.plurals.incoming_delivery_count,
+                                            incomings.sumOf { it.deliveryCount },
                                             incomings.sumOf { it.deliveryCount },
                                         ),
                                         style = MaterialTheme.typography.bodySmall,
@@ -1031,30 +1026,38 @@ private fun SessionDetailScreen(
                                     height = 14.dp,
                                 )
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    StatusLegendRow(
-                                        color = scheme.tertiary,
-                                        label = stringResource(R.string.delivery_status_delivered),
-                                        count = delivered,
-                                        percent = (progress * 100).roundToInt(),
-                                    )
-                                    StatusLegendRow(
-                                        color = scheme.error,
-                                        label = stringResource(R.string.delivery_status_returned),
-                                        count = returned,
-                                        percent = if (total > 0) (returned * 100f / total).roundToInt() else 0,
-                                    )
-                                    StatusLegendRow(
-                                        color = scheme.secondary,
-                                        label = stringResource(R.string.delivery_status_rescheduled),
-                                        count = rescheduled,
-                                        percent = if (total > 0) (rescheduled * 100f / total).roundToInt() else 0,
-                                    )
-                                    StatusLegendRow(
-                                        color = scheme.surfaceVariant,
-                                        label = stringResource(R.string.delivery_status_pending),
-                                        count = pending,
-                                        percent = if (total > 0) (pending * 100f / total).roundToInt() else 0,
-                                    )
+                                    if (delivered > 0) {
+                                        StatusLegendRow(
+                                            color = scheme.tertiary,
+                                            label = stringResource(R.string.delivery_status_delivered),
+                                            count = delivered,
+                                            percent = (progress * 100).roundToInt(),
+                                        )
+                                    }
+                                    if (returned > 0) {
+                                        StatusLegendRow(
+                                            color = scheme.error,
+                                            label = stringResource(R.string.delivery_status_returned),
+                                            count = returned,
+                                            percent = if (total > 0) (returned * 100f / total).roundToInt() else 0,
+                                        )
+                                    }
+                                    if (rescheduled > 0) {
+                                        StatusLegendRow(
+                                            color = scheme.secondary,
+                                            label = stringResource(R.string.delivery_status_rescheduled),
+                                            count = rescheduled,
+                                            percent = if (total > 0) (rescheduled * 100f / total).roundToInt() else 0,
+                                        )
+                                    }
+                                    if (pending > 0) {
+                                        StatusLegendRow(
+                                            color = scheme.surfaceVariant,
+                                            label = stringResource(R.string.delivery_status_pending),
+                                            count = pending,
+                                            percent = if (total > 0) (pending * 100f / total).roundToInt() else 0,
+                                        )
+                                    }
                                 }
                             }
                             if (session.finalized) {
@@ -1131,7 +1134,7 @@ private fun SessionDetailScreen(
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
-                                        text = stringResource(R.string.session_customers_count, ranked.size),
+                                        text = pluralStringResource(R.plurals.session_customers_count, ranked.size, ranked.size),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -1371,8 +1374,9 @@ private fun IncomingCard(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = stringResource(
-                            R.string.incoming_summary,
+                        text = pluralStringResource(
+                            R.plurals.incoming_summary,
+                            summary.totalPackages,
                             summary.deliveredPackages,
                             summary.totalPackages,
                         ),
@@ -1380,7 +1384,7 @@ private fun IncomingCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = stringResource(R.string.incoming_delivery_count, summary.deliveryCount),
+                        text = pluralStringResource(R.plurals.incoming_delivery_count, summary.deliveryCount, summary.deliveryCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1493,20 +1497,27 @@ private fun IncomingDetailScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = stringResource(
-                                    R.string.incoming_summary,
+                                text = pluralStringResource(
+                                    R.plurals.incoming_summary,
+                                    summary.totalPackages,
                                     summary.deliveredPackages,
                                     summary.totalPackages,
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier.fillMaxWidth(),
+                            StatusStackedBar(
+                                segments = SessionStatusCounts(
+                                    delivered = summary.deliveredPackages,
+                                    returned = summary.returnedPackages,
+                                    rescheduled = summary.rescheduledPackages,
+                                    pending = summary.pendingPackages,
+                                ).barSegments(),
+                                height = 10.dp,
                             )
                             Text(
-                                text = stringResource(
-                                    R.string.incoming_delivery_count,
+                                text = pluralStringResource(
+                                    R.plurals.incoming_delivery_count,
+                                    summary.deliveryCount,
                                     summary.deliveryCount,
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
@@ -1517,10 +1528,10 @@ private fun IncomingDetailScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 listOf(
-                                    SessionRepository.STATUS_PENDING,
                                     SessionRepository.STATUS_DELIVERED,
                                     SessionRepository.STATUS_RETURNED,
                                     SessionRepository.STATUS_RESCHEDULED,
+                                    SessionRepository.STATUS_PENDING,
                                 ).forEach { status ->
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1574,6 +1585,7 @@ private fun IncomingDetailScreen(
                 }
 
                 item {
+                    Box(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1597,6 +1609,21 @@ private fun IncomingDetailScreen(
                                 label = { Text("$label · $count") },
                             )
                         }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxHeight()
+                            .width(32.dp)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                    listOf(
+                                        androidx.compose.ui.graphics.Color.Transparent,
+                                        MaterialTheme.colorScheme.background,
+                                    ),
+                                ),
+                            ),
+                    )
                     }
                 }
 
@@ -1626,50 +1653,40 @@ private fun IncomingDetailScreen(
                         for (group in groupedDeliveries) {
                             item(key = "group-" + group.first().delivery.customerId) {
                                 Box(modifier = Modifier.fillMaxWidth().animateItem()) {
-                                    CustomerDeliveryGroupHeader(
-                                        item = group.first(),
-                                        totalPackages = group.sumOf { it.delivery.packages.toIntOrNull() ?: 0 },
-                                    )
-                                }
-                            }
-                            items(group, key = { it.delivery.id }) { item ->
-                              Box(modifier = Modifier.fillMaxWidth().animateItem()) {
-                                DeliveryCard(
-                                    item = item,
-                                    canEdit = canEdit,
-                                    showCustomerName = false,
-                                    onClick = {
-                                        if (canEdit && !SessionRepository.isTerminalStatus(item.delivery.status)) {
-                                            editingDelivery = item
-                                        }
-                                    },
-                                    onQuickStatus = { status ->
-                                        val pkgs = item.delivery.packages.toIntOrNull() ?: 1
-                                        if (pkgs > 1 && status != item.delivery.status) {
-                                            splitRequest = SplitRequest(
-                                                deliveryId = item.delivery.id,
-                                                customerName = item.customerName,
-                                                currentPackages = pkgs,
-                                                currentStatus = item.delivery.status,
-                                                targetStatus = status,
-                                            )
-                                        } else {
-                                            onUpdateDelivery(item.delivery.id, status, pkgs) { result ->
-                                                result.onFailure { error ->
-                                                    message = error.message ?: genericError
+                                    CustomerDeliveryGroupCard(
+                                        group = group,
+                                        canEdit = canEdit,
+                                        onEdit = { item ->
+                                            if (canEdit && !SessionRepository.isTerminalStatus(item.delivery.status)) {
+                                                editingDelivery = item
+                                            }
+                                        },
+                                        onQuickStatus = { item, status ->
+                                            val pkgs = item.delivery.packages.toIntOrNull() ?: 1
+                                            if (pkgs > 1 && status != item.delivery.status) {
+                                                splitRequest = SplitRequest(
+                                                    deliveryId = item.delivery.id,
+                                                    customerName = item.customerName,
+                                                    currentPackages = pkgs,
+                                                    currentStatus = item.delivery.status,
+                                                    targetStatus = status,
+                                                )
+                                            } else {
+                                                onUpdateDelivery(item.delivery.id, status, pkgs) { result ->
+                                                    result.onFailure { error ->
+                                                        message = error.message ?: genericError
+                                                    }
                                                 }
                                             }
-                                        }
-                                    },
-                                )
-                              }
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
-
         if (canEdit) {
             FloatingActionButton(
                 onClick = { showAddDeliveries = true },
@@ -2106,124 +2123,111 @@ private fun PlaceholderCard(
 }
 
 @Composable
-private fun CustomerDeliveryGroupHeader(
-    item: DeliveryItem,
-    totalPackages: Int,
+private fun CustomerDeliveryGroupCard(
+    group: List<DeliveryItem>,
+    canEdit: Boolean,
+    onEdit: (DeliveryItem) -> Unit,
+    onQuickStatus: (DeliveryItem, String) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Surface(
-            modifier = Modifier.size(36.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = item.customerName.trim().firstOrNull()?.uppercase() ?: "?",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
+    val first = group.first()
+    val totalPackages = group.sumOf { it.delivery.packages.toIntOrNull() ?: 0 }
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(CourierSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = item.customerName,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (item.customerAddress.isNotBlank()) {
-                Text(
-                    text = item.customerAddress,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.size(36.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = first.customerName.trim().firstOrNull()?.uppercase() ?: "?",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                ) {
+                    Text(
+                        text = first.customerName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (first.customerAddress.isNotBlank()) {
+                        Text(
+                            text = first.customerAddress,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                StatusPill(text = pluralStringResource(R.plurals.session_delivery_packages, totalPackages, totalPackages))
+            }
+            group.forEach { item ->
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                )
+                DeliveryGroupRow(
+                    item = item,
+                    canEdit = canEdit,
+                    onEdit = onEdit,
+                    onQuickStatus = onQuickStatus,
                 )
             }
         }
-        StatusPill(text = stringResource(R.string.session_delivery_packages, totalPackages))
     }
 }
 
 @Composable
-private fun DeliveryCard(
+private fun DeliveryGroupRow(
     item: DeliveryItem,
     canEdit: Boolean,
-    showCustomerName: Boolean = true,
-    onClick: () -> Unit,
-    onQuickStatus: (String) -> Unit = {},
+    onEdit: (DeliveryItem) -> Unit,
+    onQuickStatus: (DeliveryItem, String) -> Unit,
 ) {
     val packages = item.delivery.packages.toIntOrNull() ?: 0
     val terminal = SessionRepository.isTerminalStatus(item.delivery.status)
     val editable = canEdit && !terminal
-    CourierCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = editable, onClick = onClick),
-    ) {
-      Column {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(CourierSpacing.lg),
+                .clickable(enabled = editable) { onEdit(item) },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(
+            DeliveryStatusPill(item.delivery.status)
+            Text(
+                text = pluralStringResource(R.plurals.session_delivery_packages, packages, packages),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (showCustomerName) {
-                        Text(
-                            text = item.customerName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f, fill = false),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    DeliveryStatusPill(item.delivery.status)
-                    if (terminal) {
-                        Icon(
-                            imageVector = Icons.Outlined.Lock,
-                            contentDescription = stringResource(R.string.cd_delivery_locked),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
-                if (item.customerAddress.isNotBlank()) {
-                    Text(
-                        text = item.customerAddress,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.session_delivery_packages, packages),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (terminal && canEdit) {
+                Icon(
+                    imageVector = Icons.Outlined.Lock,
+                    contentDescription = stringResource(R.string.cd_delivery_locked),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
                 )
             }
             if (editable) {
@@ -2231,14 +2235,13 @@ private fun DeliveryCard(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = stringResource(R.string.cd_session_edit_delivery),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
         if (editable) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 DELIVERY_STATUSES.forEach { status ->
@@ -2246,8 +2249,8 @@ private fun DeliveryCard(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable(enabled = !selected) { onQuickStatus(status) },
-                        shape = androidx.compose.foundation.shape.CircleShape,
+                            .clickable(enabled = !selected) { onQuickStatus(item, status) },
+                        shape = CircleShape,
                         color = if (selected) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
@@ -2258,7 +2261,7 @@ private fun DeliveryCard(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        border = androidx.compose.foundation.BorderStroke(
+                        border = BorderStroke(
                             1.dp,
                             if (selected) {
                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
@@ -2274,7 +2277,7 @@ private fun DeliveryCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(vertical = 10.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
@@ -2284,10 +2287,8 @@ private fun DeliveryCard(
                 text = stringResource(R.string.delivery_final_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             )
         }
-      }
     }
 }
 
@@ -3743,7 +3744,7 @@ private fun RepeatStepperButton(
                 if (!enabled) disabled()
                 stateDescription = ""
             }
-            .indication(interactionSource, ripple(bounded = false))
+            .indication(interactionSource, ripple(bounded = true))
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = { offset ->

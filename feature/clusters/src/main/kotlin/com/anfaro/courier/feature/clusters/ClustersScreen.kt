@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Button
@@ -66,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -265,14 +267,6 @@ fun ClustersScreen(
             contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item {
-                Text(
-                    text = stringResource(R.string.cluster_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                )
-            }
             if (state.clusters.isEmpty()) {
                 item {
                     CourierCard(modifier = Modifier.fillMaxWidth()) {
@@ -288,7 +282,6 @@ fun ClustersScreen(
                         modifier = Modifier.animateItem().staggeredEnter(index),
                         item = item,
                         onClick = { onOpenCluster(item.cluster.id) },
-                        onEditClick = { onEditCluster(item.cluster) },
                     )
                 }
                 if (clustersReveal.visibleCount < state.clusters.size) {
@@ -320,7 +313,6 @@ private fun ClusterCard(
     modifier: Modifier = Modifier,
     item: ClusterWithCount,
     onClick: () -> Unit,
-    onEditClick: () -> Unit = onClick,
 ) {
     CourierCard(
         modifier = modifier
@@ -330,12 +322,13 @@ private fun ClusterCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(CourierSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
@@ -343,23 +336,23 @@ private fun ClusterCard(
                 ) {
                     Text(
                         text = item.cluster.name,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = stringResource(R.string.cluster_customer_count, item.customerCount),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = pluralStringResource(R.plurals.cluster_customer_count, item.customerCount, item.customerCount),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onEditClick) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = stringResource(R.string.cd_cluster_edit),
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.size(18.dp),
+                )
             }
             val notes = item.cluster.notes
             if (!notes.isNullOrBlank()) {

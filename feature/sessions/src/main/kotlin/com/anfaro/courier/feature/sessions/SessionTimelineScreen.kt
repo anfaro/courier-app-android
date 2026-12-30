@@ -49,6 +49,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -726,8 +727,9 @@ private fun TimelineStopRow(
                     ) {
                         DeliveryStatusPill(status = delivery.status)
                         Text(
-                            text = stringResource(
-                                R.string.session_delivery_packages,
+                            text = pluralStringResource(
+                                R.plurals.session_delivery_packages,
+                                delivery.packages.toIntOrNull() ?: 0,
                                 delivery.packages.toIntOrNull() ?: 0,
                             ),
                             style = MaterialTheme.typography.labelMedium,

@@ -21,7 +21,9 @@
     <string name="home_role_courier">Kurir</string>
     <string name="earnings_title">Pendapatan</string>
     <string name="earnings_current_period">Pendapatan Periode Ini</string>
-    <string name="earnings_total_delivered">%1$d paket terkirim</string>
+    <plurals name="earnings_total_delivered">
+        <item quantity="other">%1$d paket terkirim</item>
+    </plurals>
     <string name="earnings_per_package_rate">%1$s per paket terkirim</string>
     <string name="earnings_next_cutoff">Cutoff berikutnya: %1$s</string>
     <string name="earnings_best_day">Hari Terbaik</string>

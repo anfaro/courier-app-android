@@ -29,14 +29,20 @@
     <string name="session_delete_title">Hapus sesi?</string>
     <string name="session_delete_body">Ini menghapus sesi, paket masuk, dan pengiriman dari perangkat ini dan sinkron saat online.</string>
     <string name="session_top_customers">Pelanggan teratas</string>
-    <string name="session_customers_count">%1$d pelanggan</string>
-    <string name="session_summary">%1$d paket · %2$d terkirim</string>
+    <plurals name="session_customers_count">
+        <item quantity="other">%1$d pelanggan</item>
+    </plurals>
+    <plurals name="session_summary">
+        <item quantity="other">%1$d paket · %2$d terkirim</item>
+    </plurals>
     <string name="session_progress_percent">%1$d%%</string>
     <string name="session_not_found">Sesi tidak ditemukan</string>
     <string name="session_incomings_title">Paket masuk</string>
     <string name="session_deliveries_title">Pengiriman</string>
     <string name="session_error_generic">Terjadi kesalahan</string>
-    <string name="session_delivery_packages">%1$d paket</string>
+    <plurals name="session_delivery_packages">
+        <item quantity="other">%1$d paket</item>
+    </plurals>
     <string name="cd_session_edit_date">Ubah tanggal</string>
     <string name="cd_session_back">Kembali</string>
     <string name="cd_session_add">Tambah sesi</string>
@@ -77,8 +83,12 @@
     <string name="incoming_delete_title">Hapus paket masuk?</string>
     <string name="incoming_delete_body">Ini menghapus paket masuk dan pengirimannya.</string>
     <string name="incoming_detail_title">Paket masuk</string>
-    <string name="incoming_summary">%1$d dari %2$d paket terkirim</string>
-    <string name="incoming_delivery_count">%1$d pengiriman</string>
+    <plurals name="incoming_summary">
+        <item quantity="other">%1$d dari %2$d paket terkirim</item>
+    </plurals>
+    <plurals name="incoming_delivery_count">
+        <item quantity="other">%1$d pengiriman</item>
+    </plurals>
     <string name="incoming_time_invalid">Gunakan format HH:mm</string>
     <string name="incoming_no_customers">Belum ada pelanggan. Tambah di tab Pelanggan.</string>
 

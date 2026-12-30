@@ -2,14 +2,20 @@
 <resources>
     <string name="cluster_add">Add cluster</string>
     <string name="cluster_title">Clusters</string>
-    <string name="cluster_detail_members_count">%1$d members</string>
+    <plurals name="cluster_detail_members_count">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
     <string name="cluster_detail_edit">Edit Cluster</string>
     <string name="cluster_detail_customers">Customers</string>
     <string name="cluster_edit_title">Edit cluster</string>
     <string name="cluster_new_title">New cluster</string>
     <string name="cluster_name">Cluster name</string>
     <string name="cluster_notes">Notes</string>
-    <string name="cluster_customer_count">%1$d customers</string>
+    <plurals name="cluster_customer_count">
+        <item quantity="one">%1$d customer</item>
+        <item quantity="other">%1$d customers</item>
+    </plurals>
     <string name="cluster_empty_title">No clusters yet</string>
     <string name="cluster_members_empty_title">No customers in this cluster yet</string>
     <string name="cluster_members_empty_body">Add customers to this cluster from a customer profile.</string>
@@ -23,4 +29,5 @@
     <string name="cd_cluster_edit">Edit cluster</string>
     <string name="cd_cluster_close">Close</string>
     <string name="cd_cluster_back">Back</string>
+    <string name="cluster_members_search_hint">Search members…</string>
 </resources>

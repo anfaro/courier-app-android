@@ -2,14 +2,18 @@
 <resources>
     <string name="cluster_add">Tambah klaster</string>
     <string name="cluster_title">Klaster</string>
-    <string name="cluster_detail_members_count">%1$d anggota</string>
+    <plurals name="cluster_detail_members_count">
+        <item quantity="other">%1$d anggota</item>
+    </plurals>
     <string name="cluster_detail_edit">Ubah Klaster</string>
     <string name="cluster_detail_customers">Pelanggan</string>
     <string name="cluster_edit_title">Ubah klaster</string>
     <string name="cluster_new_title">Klaster baru</string>
     <string name="cluster_name">Nama klaster</string>
     <string name="cluster_notes">Catatan</string>
-    <string name="cluster_customer_count">%1$d pelanggan</string>
+    <plurals name="cluster_customer_count">
+        <item quantity="other">%1$d pelanggan</item>
+    </plurals>
     <string name="cluster_empty_title">Belum ada klaster</string>
     <string name="cluster_members_empty_title">Belum ada pelanggan di klaster ini</string>
     <string name="cluster_members_empty_body">Tambahkan pelanggan ke klaster ini dari profil pelanggan.</string>
@@ -23,4 +27,5 @@
     <string name="cd_cluster_edit">Ubah klaster</string>
     <string name="cd_cluster_close">Tutup</string>
     <string name="cd_cluster_back">Kembali</string>
+    <string name="cluster_members_search_hint">Cari anggota…</string>
 </resources>

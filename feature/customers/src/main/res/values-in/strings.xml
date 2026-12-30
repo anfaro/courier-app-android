@@ -112,7 +112,9 @@
     <string name="customer_history_summary">%1$d sesi · %2$d paket</string>
     <string name="customer_history_empty_range">Tidak ada pengiriman pada periode ini</string>
     <string name="customer_history_clear_filter">Hapus filter</string>
-    <string name="customer_history_packages">%1$d paket</string>
+    <plurals name="customer_history_packages">
+        <item quantity="other">%1$d paket</item>
+    </plurals>
     <string name="customer_route_planner">Perencana rute</string>
     <string name="customer_photo_source_local">Di perangkat ini</string>
     <string name="customer_photo_source_r2">Cloud · R2</string>

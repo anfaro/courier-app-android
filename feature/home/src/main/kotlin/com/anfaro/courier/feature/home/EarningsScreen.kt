@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -235,7 +236,7 @@ private fun EarningsHeroCard(
             )
             Text(
                 text = listOfNotNull(
-                    stringResource(R.string.earnings_total_delivered, state.totalDelivered),
+                    pluralStringResource(R.plurals.earnings_total_delivered, state.totalDelivered, state.totalDelivered),
                     if (state.isCurrentPeriod) {
                         stringResource(
                             R.string.earnings_next_cutoff,

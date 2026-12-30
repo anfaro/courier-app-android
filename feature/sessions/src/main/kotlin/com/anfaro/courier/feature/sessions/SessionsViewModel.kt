@@ -180,15 +180,16 @@ data class SessionDayData(
 internal fun buildDayChartData(
     sessions: List<SessionEntity>,
     deliveries: List<SessionDeliveryEntity>,
+    fillRange: Pair<java.time.LocalDate, java.time.LocalDate>? = null,
 ): List<SessionDayData> {
     val dateBySession = sessions.associate { it.id to it.date }
-    return deliveries
+    val byDate = deliveries
         .filter { it.sessionId in dateBySession }
         .groupBy { dateBySession[it.sessionId]!! }
-        .map { (dateStr, dayDeliveries) ->
+        .mapNotNull { (dateStr, dayDeliveries) ->
             val date = runCatching { java.time.LocalDate.parse(dateStr) }.getOrNull()
-                ?: return@map null
-            SessionDayData(
+                ?: return@mapNotNull null
+            date to SessionDayData(
                 date = date,
                 total = dayDeliveries.sumOf { it.packages.toIntOrNull() ?: 0 },
                 delivered = dayDeliveries
@@ -196,8 +197,20 @@ internal fun buildDayChartData(
                     .sumOf { it.packages.toIntOrNull() ?: 0 },
             )
         }
-        .filterNotNull()
-        .sortedBy { it.date }
+        .toMap()
+    if (fillRange == null) {
+        return byDate.values.sortedBy { it.date }
+    }
+    // Zero-fill every date in the selected period (up to today) so
+    // no-session days stay visible as gaps instead of compressing
+    // the axis. Future dates after today are not filled.
+    val (start, end) = fillRange
+    val last = minOf(end, java.time.LocalDate.now())
+    if (last.isBefore(start)) return byDate.values.sortedBy { it.date }
+    return generateSequence(start) { it.plusDays(1) }
+        .takeWhile { !it.isAfter(last) }
+        .map { date -> byDate[date] ?: SessionDayData(date, total = 0, delivered = 0) }
+        .toList()
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -273,8 +286,9 @@ class SessionsViewModel @Inject constructor(
     val dayChartData: StateFlow<List<SessionDayData>> = combine(
         sessions,
         sessionRepository.observeAllDeliveries(),
-    ) { filteredSessions, deliveries ->
-        buildDayChartData(filteredSessions, deliveries)
+        selectedPeriodRange,
+    ) { filteredSessions, deliveries, range ->
+        buildDayChartData(filteredSessions, deliveries, fillRange = range)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

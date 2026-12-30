@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,10 +43,12 @@ data class SessionDayPoint(
 )
 
 /**
- * Port of the web SessionDayChart (components/SessionDayChart.tsx):
- * grouped vertical Total/Delivered bars per day, legend header with
- * overall delivered %, horizontal scrolling, tap a day to inspect it.
- * Colors use Material You roles (Total = primary, Delivered = tertiary).
+ * Daily volume for the selected period: one stacked bar per day — the
+ * translucent total bar with the delivered portion filled at the
+ * bottom — so a day's completion reads as a single proportion instead
+ * of comparing twin bars. Columns fit the card width (scrolling only
+ * when there are many days), so the last day is never clipped.
+ * Zero days render as a small tick on the axis.
  */
 @Composable
 fun SessionDayChart(
@@ -64,7 +67,7 @@ fun SessionDayChart(
         overallPct >= 50 -> scheme.secondary
         else -> scheme.error
     }
-    val maxValue = points.maxOfOrNull { maxOf(it.total, it.delivered) } ?: 0
+    val maxValue = points.maxOfOrNull { it.total } ?: 0
     var selectedIndex by remember(points) { mutableStateOf<Int?>(null) }
 
     Surface(
@@ -87,11 +90,13 @@ fun SessionDayChart(
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     DayChartLegend(
                         color = scheme.tertiary,
+                        label = deliveredLabel,
                         value = deliveredAll.toString(),
                         valueColor = scheme.onSurface,
                     )
                     DayChartLegend(
-                        color = scheme.primary,
+                        color = scheme.primary.copy(alpha = 0.45f),
+                        label = totalLabel,
                         value = totalAll.toString(),
                         valueColor = scheme.onSurfaceVariant,
                     )
@@ -114,51 +119,41 @@ fun SessionDayChart(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                points.forEachIndexed { index, point ->
-                    val selected = selectedIndex == index
-                    val dimmed = selectedIndex != null && !selected
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .width(36.dp)
-                            .clickable {
-                                selectedIndex = if (selected) null else index
-                            },
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.Bottom,
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val spacing = 8.dp
+                val fitted = (maxWidth - spacing * (points.size - 1).coerceAtLeast(0)) / points.size
+                val columnWidth = maxOf(fitted, 24.dp)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    points.forEachIndexed { index, point ->
+                        val selected = selectedIndex == index
+                        val dimmed = selectedIndex != null && !selected
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .width(columnWidth)
+                                .clickable {
+                                    selectedIndex = if (selected) null else index
+                                },
                         ) {
-                            DayChartBar(
-                                color = scheme.primary,
-                                value = point.total,
+                            DayChartStackedBar(
+                                point = point,
                                 maxValue = maxValue,
                                 dimmed = dimmed,
-                                label = "day-total-$index",
+                                label = "day-$index",
                             )
-                            DayChartBar(
-                                color = scheme.tertiary,
-                                value = point.delivered,
-                                maxValue = maxValue,
-                                dimmed = dimmed,
-                                label = "day-delivered-$index",
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = point.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
                             )
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = point.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = scheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
                     }
                 }
             }
@@ -178,7 +173,7 @@ fun SessionDayChart(
 }
 
 @Composable
-private fun DayChartLegend(color: Color, value: String, valueColor: Color) {
+private fun DayChartLegend(color: Color, label: String, value: String, valueColor: Color) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -190,6 +185,11 @@ private fun DayChartLegend(color: Color, value: String, valueColor: Color) {
                 .background(color),
         )
         Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
             text = value,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
@@ -199,25 +199,60 @@ private fun DayChartLegend(color: Color, value: String, valueColor: Color) {
 }
 
 @Composable
-private fun DayChartBar(
-    color: Color,
-    value: Int,
+private fun DayChartStackedBar(
+    point: SessionDayPoint,
     maxValue: Int,
     dimmed: Boolean,
     label: String,
 ) {
-    val fraction = if (maxValue > 0) value.toFloat() / maxValue.toFloat() else 0f
-    val animatedFraction by animateFloatAsState(
-        targetValue = fraction,
+    val scheme = MaterialTheme.colorScheme
+    val totalFraction = if (maxValue > 0) point.total.toFloat() / maxValue else 0f
+    val deliveredFraction = if (maxValue > 0) point.delivered.toFloat() / maxValue else 0f
+    val animatedTotal by animateFloatAsState(
+        targetValue = totalFraction,
         animationSpec = CourierMotion.snappy<Float>(),
-        label = label,
+        label = "day-total-$label",
     )
+    val animatedDelivered by animateFloatAsState(
+        targetValue = deliveredFraction,
+        animationSpec = CourierMotion.snappy<Float>(),
+        label = "day-delivered-$label",
+    )
+    val chartHeight = 150f
     Box(
-        modifier = Modifier
-            .width(16.dp)
-            .height(if (value > 0) (animatedFraction * 150f).dp.coerceAtLeast(6.dp) else 4.dp)
-            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-            .background(color)
-            .alpha(if (dimmed) 0.45f else 1f),
-    )
+        modifier = Modifier.height(150.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        if (point.total <= 0) {
+            Box(
+                modifier = Modifier
+                    .width(20.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(scheme.surfaceContainerHighest)
+                    .alpha(if (dimmed) 0.45f else 1f),
+            )
+        } else {
+            val totalHeight = (animatedTotal * chartHeight).dp.coerceAtLeast(6.dp)
+            val deliveredHeight = (animatedDelivered * chartHeight).dp
+                .coerceAtLeast(if (point.delivered > 0) 6.dp else 0.dp)
+                .coerceAtMost(totalHeight)
+            Box(
+                modifier = Modifier
+                    .width(20.dp)
+                    .height(totalHeight)
+                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                    .background(scheme.primary.copy(alpha = 0.35f))
+                    .alpha(if (dimmed) 0.45f else 1f),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .width(20.dp)
+                        .height(deliveredHeight)
+                        .background(scheme.tertiary),
+                )
+            }
+        }
+    }
 }
