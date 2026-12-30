@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -126,7 +127,7 @@ fun EarningsScreen(
                     EarningsStatCard(
                         label = stringResource(R.string.earnings_total_sessions),
                         value = state.dailyBreakdown.size.toString(),
-                        sub = "${state.totalDelivered} ${stringResource(R.string.home_packages_delivered)}",
+                        sub = stringResource(R.string.earnings_day_delivered, state.totalDelivered),
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -140,7 +141,7 @@ fun EarningsScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        SectionHeader(title = stringResource(R.string.earnings_amount))
+                        SectionHeader(title = stringResource(R.string.earnings_per_day))
                         state.dailyBreakdown.forEachIndexed { index, day ->
                             EarningsBarRow(day = day, max = state.maxEarnings, locale = locale, index = index)
                         }
@@ -148,44 +149,6 @@ fun EarningsScreen(
                 }
             }
 
-            item {
-                Column(
-                    modifier = Modifier.staggeredEnter(4),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SectionHeader(title = stringResource(R.string.earnings_per_day))
-                    state.dailyBreakdown.forEach { day ->
-                        CourierCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column {
-                                    Text(
-                                        text = formatDateFull(day.date, locale),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.earnings_total_delivered, day.delivered),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Text(
-                                    text = formatRupiah(day.earnings, locale),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         } else {
             item {
                 CourierCard(modifier = Modifier.fillMaxWidth().staggeredEnter(2)) {
@@ -218,12 +181,6 @@ private fun EarningsHeroCard(
             )
             .padding(24.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .size(144.dp)
-                .background(Color.White.copy(alpha = 0.10f), CircleShape),
-        )
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -231,40 +188,41 @@ private fun EarningsHeroCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(R.string.earnings_current_period).uppercase(locale),
+                    text = if (state.isCurrentPeriod) {
+                        stringResource(R.string.earnings_current_period).uppercase(locale)
+                    } else {
+                        formatPeriodRange(state.periodStart, state.periodEnd, locale).uppercase(locale)
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.15f),
-                        contentColor = Color.White,
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    IconButton(
+                        onClick = onPrevious,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
                     ) {
-                        IconButton(onClick = onPrevious) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                                contentDescription = stringResource(R.string.earnings_period_prev),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                            contentDescription = stringResource(R.string.earnings_period_prev),
+                            modifier = Modifier.size(22.dp),
+                        )
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White.copy(alpha = if (state.isCurrentPeriod) 0.08f else 0.15f),
-                        contentColor = Color.White,
+                    IconButton(
+                        onClick = onNext,
+                        enabled = !state.isCurrentPeriod,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.35f),
+                        ),
                     ) {
-                        IconButton(
-                            onClick = onNext,
-                            enabled = !state.isCurrentPeriod,
-                            ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                contentDescription = stringResource(R.string.earnings_period_next),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.earnings_period_next),
+                            modifier = Modifier.size(22.dp),
+                        )
                     }
                 }
             }
@@ -276,17 +234,19 @@ private fun EarningsHeroCard(
                 color = MaterialTheme.colorScheme.onPrimary,
             )
             Text(
-                text = stringResource(R.string.earnings_total_delivered, state.totalDelivered),
+                text = listOfNotNull(
+                    stringResource(R.string.earnings_total_delivered, state.totalDelivered),
+                    if (state.isCurrentPeriod) {
+                        stringResource(
+                            R.string.earnings_next_cutoff,
+                            formatDateShort(state.periodEnd, locale),
+                        )
+                    } else {
+                        null
+                    },
+                ).joinToString(" \u00b7 "),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
-            )
-            Text(
-                text = stringResource(
-                    R.string.earnings_next_cutoff,
-                    formatDateShort(state.periodEnd, locale),
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
             )
         }
     }
@@ -346,36 +306,43 @@ private fun EarningsBarRow(
         Text(
             text = formatDateShort(day.date, locale),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.width(84.dp),
             maxLines = 1,
         )
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(22.dp)
+                .height(14.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(fraction = animatedFraction.coerceIn(0f, 1f))
                     .clip(CircleShape)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary),
-                        ),
-                    ),
+                    .background(MaterialTheme.colorScheme.tertiary),
             )
         }
-        Text(
-            text = formatRupiahCompact(day.earnings, locale),
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(76.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.End,
-        )
+        Column(
+            modifier = Modifier.width(88.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            Text(
+                text = formatRupiahCompact(day.earnings, locale),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            Text(
+                text = stringResource(R.string.earnings_day_delivered, day.delivered),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -388,12 +355,14 @@ private fun formatRupiahCompact(amount: Long, locale: Locale): String = when {
     else -> "Rp$amount"
 }
 
-private fun formatDateFull(date: String, locale: Locale): String =
-    runCatching {
-        LocalDate.parse(date.take(10)).format(
-            DateTimeFormatter.ofPattern("EEE, dd MMM yyyy", locale),
-        )
-    }.getOrDefault(date)
+private fun formatPeriodRange(start: String, end: String, locale: Locale): String {
+    val startDate = runCatching { LocalDate.parse(start.take(10)) }.getOrNull()
+    val endDate = runCatching { LocalDate.parse(end.take(10)) }.getOrNull()
+    if (startDate == null || endDate == null) return "$start \u2013 $end"
+    val startFmt = DateTimeFormatter.ofPattern("d MMM", locale)
+    val endFmt = DateTimeFormatter.ofPattern("d MMM yyyy", locale)
+    return "${startDate.format(startFmt)} \u2013 ${endDate.format(endFmt)}"
+}
 
 private fun formatDateShort(date: String, locale: Locale): String =
     runCatching {

@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -787,59 +788,84 @@ private fun TopCustomerRankRow(
     rank: SessionCustomerRank,
     index: Int,
     onOpenCustomer: (String) -> Unit,
-    trailing: @Composable () -> Unit = {},
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val (medalBg, medalFg) = when (index) {
+        0 -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        2 -> scheme.surfaceContainerHighest to scheme.onSurface
+        else -> androidx.compose.ui.graphics.Color.Transparent to scheme.onSurfaceVariant
+    }
+    val fraction = if (rank.total > 0) rank.delivered.toFloat() / rank.total else 0f
+    val a11yLabel = stringResource(
+        R.string.session_top_customer_a11y,
+        index + 1,
+        rank.customerName,
+        rank.delivered,
+        rank.total,
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = a11yLabel }
             .clickable { onOpenCustomer(rank.customerId) }
-            .padding(vertical = 4.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = "#${index + 1}",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Black,
-            color = when (index) {
-                0 -> MaterialTheme.colorScheme.tertiary
-                1 -> MaterialTheme.colorScheme.secondary
-                2 -> MaterialTheme.colorScheme.error
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.width(28.dp),
-            textAlign = TextAlign.Center,
-        )
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(medalBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "${index + 1}",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = medalFg,
+            )
+        }
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = rank.customerName,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = "${rank.delivered}/${rank.total} ${stringResource(R.string.delivery_status_delivered)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(scheme.surfaceContainerHighest),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(scheme.tertiary),
+                )
+            }
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = rank.total.toString(),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Black,
+                text = "${rank.delivered}/${rank.total}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
             )
             Text(
-                text = stringResource(R.string.session_packages_word),
+                text = stringResource(R.string.delivery_status_delivered),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = scheme.onSurfaceVariant,
             )
         }
-        trailing()
     }
 }
 
@@ -1085,52 +1111,42 @@ private fun SessionDetailScreen(
                         )
                         CourierCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
-                                modifier = Modifier.padding(CourierSpacing.xl),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.padding(CourierSpacing.lg),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .semantics { stateDescription = topToggleLabel }
                                         .clickable { topExpanded = !topExpanded },
-                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(
                                         text = stringResource(R.string.session_top_customers).uppercase(),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
                                     )
-                                    if (topExpanded) {
-                                        Text(
-                                            text = stringResource(R.string.session_customers_count, ranked.size),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
+                                    Text(
+                                        text = stringResource(R.string.session_customers_count, ranked.size),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Outlined.KeyboardArrowDown,
+                                        contentDescription = topToggleLabel,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                            .graphicsLayer { rotationZ = chevronRotation },
+                                    )
                                 }
                                 TopCustomerRankRow(
                                     rank = ranked.first(),
                                     index = 0,
                                     onOpenCustomer = onOpenCustomer,
-                                ) {
-                                    IconButton(
-                                        onClick = { topExpanded = !topExpanded },
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .size(40.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.KeyboardArrowDown,
-                                            contentDescription = topToggleLabel,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier
-                                                .size(20.dp)
-                                                .graphicsLayer { rotationZ = chevronRotation },
-                                        )
-                                    }
-                                }
+                                )
                                 AnimatedVisibility(
                                     visible = topExpanded,
                                     enter = expandVertically(animationSpec = tween(240)) +
@@ -1138,8 +1154,12 @@ private fun SessionDetailScreen(
                                     exit = shrinkVertically(animationSpec = tween(200)) +
                                         fadeOut(animationSpec = tween(160)),
                                 ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Column {
                                         ranked.drop(1).forEachIndexed { dropIndex, rank ->
+                                            HorizontalDivider(
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                                modifier = Modifier.padding(start = 38.dp),
+                                            )
                                             TopCustomerRankRow(
                                                 rank = rank,
                                                 index = dropIndex + 1,
