@@ -306,7 +306,7 @@ fun TimelineMapRoute(
     viewModel: TimelineMapViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val locale = java.util.Locale.getDefault()
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     var selectedPinKey by remember(data) { mutableStateOf<String?>(null) }
     var shownPinKey by remember(data) { mutableStateOf<String?>(null) }
     SideEffect {
