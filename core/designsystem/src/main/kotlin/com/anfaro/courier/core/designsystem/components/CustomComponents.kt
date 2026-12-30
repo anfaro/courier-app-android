@@ -299,45 +299,6 @@ fun CourierBottomNav(
         modifier = modifier,
         scrollBehavior = scrollBehavior,
         contentPadding = PaddingValues(0.dp),
-        // When the scroll behavior collapses the toolbar, M3 shows only
-        // leading/trailing content; without this the collapsed pill
-        // would carry no tab identity. Show the selected icon+label.
-        leadingContent = {
-            val selectedItem = items[selectedIndex.coerceIn(items.indices)]
-            Row(
-                modifier = Modifier.padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                androidx.compose.material3.BadgedBox(
-                    badge = {
-                        if (selectedItem.badgeCount > 0) {
-                            androidx.compose.material3.Badge {
-                                Text(
-                                    text = if (selectedItem.badgeCount > 99) "99+" else selectedItem.badgeCount.toString(),
-                                )
-                            }
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = selectedItem.icon,
-                        contentDescription = selectedItem.label,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Text(
-                    text = selectedItem.label,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = androidx.compose.ui.unit.TextUnit(12.5f, androidx.compose.ui.unit.TextUnitType.Sp),
-                    lineHeight = androidx.compose.ui.unit.TextUnit(15.5f, androidx.compose.ui.unit.TextUnitType.Sp),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        },
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -345,7 +306,9 @@ fun CourierBottomNav(
                 .height(64.dp),
         ) {
             val itemWidth = maxWidth / items.size
-            val indicatorWidth = 56.dp
+            // Chip wide enough to enclose the selected label, capped so
+            // narrow slots (Admin's five tabs) keep side margins.
+            val indicatorWidth = (itemWidth - 8.dp).coerceIn(48.dp, 72.dp)
             val pillOffset by animateDpAsState(
                 targetValue = itemWidth * selectedIndex + (itemWidth - indicatorWidth) / 2,
                 animationSpec = spring(
@@ -354,16 +317,18 @@ fun CourierBottomNav(
                 ),
                 label = "bottom-nav-pill",
             )
-            // M3 navigation indicator: 56x32 pill centered on the
-            // selected item's icon, sliding with spring physics.
+            // Selected chip: encloses the item's icon AND label (the
+            // item column is centered in the 64dp bar, icon ~y12-36 and
+            // label ~y36-52, so a 52dp chip at y=6 covers both), sliding
+            // between tabs with spring physics.
             Box(
                 modifier = Modifier
-                    .offset(x = pillOffset, y = 9.dp)
+                    .offset(x = pillOffset, y = 6.dp)
                     .width(indicatorWidth)
-                    .height(32.dp)
+                    .height(52.dp)
                     .background(
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(16.dp),
                     ),
             )
             Row(modifier = Modifier.fillMaxSize()) {
@@ -542,9 +507,9 @@ fun CourierOutlineButton(
 
 /**
  * Navigation rail for medium/expanded windows (skill: adaptive layouts).
- * Mirrors the bottom nav visuals: 56x32 indicator pill centered on the
- * icon, spring icon scaling, optional badges. [header] and [footer] slots
- * host the logo and avatar.
+ * Mirrors the bottom nav visuals: a chip enclosing the selected item's
+ * icon and label, spring icon scaling, optional badges. [header] and
+ * [footer] slots host the logo and avatar.
  */
 @Composable
 fun CourierNavigationRail(
@@ -591,21 +556,24 @@ fun CourierNavigationRail(
                     .clickable { onSelect(index) }
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Box(
+                // Chip encloses icon + label for the selected item,
+                // mirroring CourierBottomNav. Same size when unselected
+                // (transparent), so item alignment never shifts.
+                Column(
                     modifier = Modifier
-                        .width(56.dp)
-                        .height(32.dp)
+                        .width(64.dp)
                         .background(
                             color = if (selected) {
                                 MaterialTheme.colorScheme.secondaryContainer
                             } else {
                                 Color.Transparent
                             },
-                            shape = CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
+                            shape = RoundedCornerShape(16.dp),
+                        )
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Box(
                         modifier = Modifier.graphicsLayer {
@@ -636,20 +604,20 @@ fun CourierNavigationRail(
                             )
                         }
                     }
+                    Text(
+                        text = item.label,
+                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                        fontSize = androidx.compose.ui.unit.TextUnit(railLabelFontSize, androidx.compose.ui.unit.TextUnitType.Sp),
+                        lineHeight = androidx.compose.ui.unit.TextUnit(railLabelFontSize + 3f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        color = if (selected) {
+                            tokens.textPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Text(
-                    text = item.label,
-                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                    fontSize = androidx.compose.ui.unit.TextUnit(railLabelFontSize, androidx.compose.ui.unit.TextUnitType.Sp),
-                    lineHeight = androidx.compose.ui.unit.TextUnit(railLabelFontSize + 3f, androidx.compose.ui.unit.TextUnitType.Sp),
-                    color = if (selected) {
-                        tokens.textPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
         Spacer(modifier = Modifier.weight(1f))
