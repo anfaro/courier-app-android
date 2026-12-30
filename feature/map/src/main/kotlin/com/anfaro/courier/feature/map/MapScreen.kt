@@ -87,6 +87,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -144,6 +146,7 @@ private const val CUSTOMERS_SOURCE = "courier-customers"
 private const val START_SOURCE = "courier-start"
 private const val ROUTE_SOURCE = "courier-route"
 private const val ROUTE_LAYER = "courier-route-layer"
+private const val ROUTE_CASING_LAYER = "courier-route-casing-layer"
 private const val UNSELECTED_LAYER = "courier-unselected-layer"
 private const val SELECTED_LAYER = "courier-selected-layer"
 private const val START_LAYER = "courier-start-layer"
@@ -276,22 +279,47 @@ internal data class TimelineHistoryPin(
     val stops: List<TimelineMapStop>,
 )
 
-internal fun timelineHistoryPins(data: TimelineMapData): List<TimelineHistoryPin> =
-    data.stops
-        .groupBy { it.latitude to it.longitude }
-        .entries
-        .sortedBy { (_, stops) -> stops.first().stopIndex }
-        .map { entry ->
-            val (lat, lng) = entry.key
-            val stops = entry.value
-            TimelineHistoryPin(
-                key = "$lat,$lng",
-                coordinate = RouteCoordinate(lat, lng),
-                label = stops.first().stopIndex.toString(),
-                status = stops.first().status,
-                stops = stops,
-            )
+/** Stops this close to a pin group's centroid share one numbered pin
+ *  (the sheet lists them all) instead of stacking illegible circles. */
+internal const val HISTORY_PIN_GROUP_RADIUS_METERS = 80.0
+
+internal fun historyDistanceMeters(
+    lat1: Double, lng1: Double, lat2: Double, lng2: Double,
+): Double {
+    val dLat = Math.toRadians(lat2 - lat1)
+    val dLng = Math.toRadians(lng2 - lng1)
+    val a = kotlin.math.sin(dLat / 2) * kotlin.math.sin(dLat / 2) +
+        kotlin.math.cos(Math.toRadians(lat1)) * kotlin.math.cos(Math.toRadians(lat2)) *
+        kotlin.math.sin(dLng / 2) * kotlin.math.sin(dLng / 2)
+    return 6_371_000.0 * 2 * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt(1 - a))
+}
+
+internal fun timelineHistoryPins(data: TimelineMapData): List<TimelineHistoryPin> {
+    val groups = mutableListOf<MutableList<TimelineMapStop>>()
+    data.stops.sortedBy { it.stopIndex }.forEach { stop ->
+        val group = groups.firstOrNull { members ->
+            val centroidLat = members.map { it.latitude }.average()
+            val centroidLng = members.map { it.longitude }.average()
+            historyDistanceMeters(
+                centroidLat, centroidLng, stop.latitude, stop.longitude,
+            ) <= HISTORY_PIN_GROUP_RADIUS_METERS
         }
+        if (group != null) group.add(stop) else groups.add(mutableListOf(stop))
+    }
+    return groups.map { members ->
+        val first = members.first()
+        TimelineHistoryPin(
+            key = "${first.latitude},${first.longitude}",
+            coordinate = RouteCoordinate(
+                members.map { it.latitude }.average(),
+                members.map { it.longitude }.average(),
+            ),
+            label = first.stopIndex.toString(),
+            status = first.status,
+            stops = members.toList(),
+        )
+    }
+}
 
 private val TIMELINE_MAP_TIME_FORMATTER: DateTimeFormatter =
     DateTimeFormatter.ofPattern("HH:mm")
@@ -318,9 +346,21 @@ fun TimelineMapRoute(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
+        val subtitle = listOfNotNull(
+            data?.sessionDateLabel?.takeIf { it.isNotBlank() },
+            if (data != null && data.locatedStops < data.recordedStops) {
+                stringResource(
+                    R.string.timeline_map_located_count,
+                    data.locatedStops,
+                    data.recordedStops,
+                )
+            } else {
+                null
+            },
+        ).joinToString(" \u00b7 ").takeIf { it.isNotBlank() }
         CourierDetailAppBar(
             title = stringResource(R.string.timeline_map_title),
-            subtitle = data?.sessionDateLabel?.takeIf { it.isNotBlank() },
+            subtitle = subtitle,
             onBack = onBack,
             backContentDescription = stringResource(R.string.timeline_map_back),
         )
@@ -369,6 +409,7 @@ fun TimelineMapRoute(
                     selectedIds = emptySet(),
                     start = null,
                     route = emptyList(),
+                    routeColor = MaterialTheme.colorScheme.primary,
                     routeSegments = state.segments,
                     historyPins = pins,
                     onHistoryPinTap = { key -> selectedPinKey = key },
@@ -376,26 +417,6 @@ fun TimelineMapRoute(
                     onCustomerTap = {},
                     modifier = Modifier.fillMaxSize(),
                 )
-
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(12.dp),
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    shadowElevation = 2.dp,
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.timeline_map_located_count,
-                            data.locatedStops,
-                            data.recordedStops,
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
-                }
 
                 if (state.phase == TimelineMapPhase.Loading) {
                     Surface(
@@ -1672,6 +1693,8 @@ private class MapHolder(val mapView: MapView) {
     var lastStartKey: String? = null
     var lastHistoryKey: String? = null
     var lastRouteSegmentsKey: String? = null
+    var lastRouteColor: Int? = null
+    var pendingRouteColor: Int = Color.parseColor("#2563EB")
     var onCustomerTap: (String) -> Unit = {}
     var onHistoryPinTap: ((String) -> Unit)? = null
     var onMapTapCoordinate: ((RouteCoordinate) -> Unit)? = null
@@ -1703,6 +1726,9 @@ private fun CourierMapView(
     routeSegments: List<List<RouteCoordinate>> = emptyList(),
     historyPins: List<TimelineHistoryPin> = emptyList(),
     onHistoryPinTap: ((String) -> Unit)? = null,
+    // Route line color (theme primary from Map History; planner uses
+    // the soft default). Applied to the route layer in updateMapData.
+    routeColor: ComposeColor = ComposeColor(0xFF2563EB),
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1717,6 +1743,7 @@ private fun CourierMapView(
             created.pendingStart = start
             created.pendingRoute = route
             created.pendingRouteSegments = routeSegments
+            created.pendingRouteColor = routeColor.toArgb()
             created.pendingHistoryPins = historyPins
             created.pendingCameraRequest = cameraRequest
             mapView.getMapAsync { map ->
@@ -1791,6 +1818,7 @@ private fun CourierMapView(
                         created.pendingRoute,
                         created.pendingRouteSegments,
                         created.pendingHistoryPins,
+                        created.pendingRouteColor,
                     )
                     val request = created.pendingCameraRequest
                     if (request != null) {
@@ -1852,13 +1880,14 @@ private fun CourierMapView(
             holder.pendingStart = start
             holder.pendingRoute = route
             holder.pendingRouteSegments = routeSegments
+            holder.pendingRouteColor = routeColor.toArgb()
             holder.pendingHistoryPins = historyPins
             holder.pendingCameraRequest = cameraRequest
             val map = holder.map
             if (map != null && holder.styleReady) {
                 updateMapData(
                     holder, customers, selectedIds, start, route,
-                    routeSegments, historyPins,
+                    routeSegments, historyPins, holder.pendingRouteColor,
                 )
                 cameraRequest?.let { request -> applyCameraRequest(holder, map, request) }
             }
@@ -1891,12 +1920,25 @@ private fun addCourierLayers(style: Style) {
             GeoJsonSource(ROUTE_SOURCE, FeatureCollection.fromFeatures(emptyList())),
         )
     }
+    if (style.getLayer(ROUTE_CASING_LAYER) == null) {
+        // Pale casing under the route line so it separates cleanly
+        // from light OSM roads/fields.
+        style.addLayer(
+            LineLayer(ROUTE_CASING_LAYER, ROUTE_SOURCE).withProperties(
+                PropertyFactory.lineColor(Color.WHITE),
+                PropertyFactory.lineWidth(9f),
+                PropertyFactory.lineOpacity(0.55f),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            ),
+        )
+    }
     if (style.getLayer(ROUTE_LAYER) == null) {
         style.addLayer(
             LineLayer(ROUTE_LAYER, ROUTE_SOURCE).withProperties(
-                PropertyFactory.lineColor(Color.parseColor("#0A2FFF")),
-                PropertyFactory.lineWidth(6f),
-                PropertyFactory.lineOpacity(0.85f),
+                PropertyFactory.lineColor(Color.parseColor("#2563EB")),
+                PropertyFactory.lineWidth(5.5f),
+                PropertyFactory.lineOpacity(0.9f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
@@ -1980,7 +2022,7 @@ private fun addCourierLayers(style: Style) {
             val layer = CircleLayer(layerId, HISTORY_SOURCE)
             layer.setFilter(Expression.eq(Expression.get("status"), status))
             layer.withProperties(
-                PropertyFactory.circleRadius(13f),
+                PropertyFactory.circleRadius(11.5f),
                 PropertyFactory.circleColor(Color.parseColor(hex)),
                 PropertyFactory.circleStrokeWidth(2.5f),
                 PropertyFactory.circleStrokeColor(Color.WHITE),
@@ -2010,8 +2052,16 @@ private fun updateMapData(
     route: List<RouteCoordinate>,
     routeSegments: List<List<RouteCoordinate>> = emptyList(),
     historyPins: List<TimelineHistoryPin> = emptyList(),
+    routeColor: Int = Color.parseColor("#2563EB"),
 ) {
     val style = holder.map?.style ?: return
+
+    if (holder.lastRouteColor != routeColor) {
+        holder.lastRouteColor = routeColor
+        (style.getLayer(ROUTE_LAYER) as? LineLayer)?.withProperties(
+            PropertyFactory.lineColor(routeColor),
+        )
+    }
 
     val customersKey = customers.joinToString(separator = ";") { item ->
         "${item.customer.id}:${item.customer.id in selectedIds}"

@@ -798,7 +798,7 @@ private fun CustomerCard(
         contentColor = scheme.onSurface,
         border = BorderStroke(
             1.dp,
-            scheme.outlineVariant.copy(alpha = if (pressed) 0.6f else 0.35f),
+            scheme.outlineVariant.copy(alpha = if (pressed) 0.85f else 0.6f),
         ),
         modifier = modifier
             .padding(horizontal = 16.dp)

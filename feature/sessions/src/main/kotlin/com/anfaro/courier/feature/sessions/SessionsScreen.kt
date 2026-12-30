@@ -2532,6 +2532,10 @@ private fun AssignPlaceholderDialog(
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
                                 },
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant,
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable(enabled = !busy) {

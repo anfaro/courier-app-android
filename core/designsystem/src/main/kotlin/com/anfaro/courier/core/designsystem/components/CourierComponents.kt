@@ -22,7 +22,11 @@ fun CourierCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    // Material You: flat tonal container, no border or shadow wash.
+    // Material You: flat tonal container with a hairline outlineVariant
+    // border. The border is load-bearing in dark mode, where
+    // surfaceContainerLow sits only a few percent of luminance above
+    // the background and a borderless card's edges vanish; in light
+    // mode the same token reads as the soft pale outline.
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
@@ -30,6 +34,7 @@ fun CourierCard(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         content()

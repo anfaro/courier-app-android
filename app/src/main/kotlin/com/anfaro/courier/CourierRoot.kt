@@ -92,7 +92,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -100,6 +99,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -310,10 +310,15 @@ private fun MainScaffold(
         // Full-screen detail surfaces render their own app bar, so the
         // shell header is hidden for them (single-pane only, except
         // admin/gallery sub-screens which are always full-screen).
-        val hideShellHeader = (sessionDetailOpen ||
-            ((customerDetailOpen || clusterDetailOpen) && shellMaxWidth < 840.dp) ||
-            adminSubOpen || galleryEditorOpen) && (overlay == null || galleryEditorOpen ||
-            overlay == ShellOverlay.TIMELINE_MAP)
+        // TIMELINE_MAP hides the shell header unconditionally: opening
+        // the overlay disposes SessionsRoute, which reports
+        // sessionDetailOpen=false on dispose, so gating on it left the
+        // shell "Route Planner" bar stacked above Map History's own bar.
+        val hideShellHeader = overlay == ShellOverlay.TIMELINE_MAP ||
+            ((sessionDetailOpen ||
+                ((customerDetailOpen || clusterDetailOpen) && shellMaxWidth < 840.dp) ||
+                adminSubOpen || galleryEditorOpen) &&
+                (overlay == null || galleryEditorOpen))
         val density = LocalDensity.current
         // Map is now an overlay (bottom bar hidden), so the planner only
         // needs clearance for the system navigation bar itself.
@@ -412,7 +417,15 @@ private fun MainScaffold(
                     .nestedScroll(floatingToolbarScrollBehavior),
                 contentAlignment = Alignment.TopCenter,
             ) {
-              Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxSize()) {
+              Box(
+                  modifier = Modifier
+                      .widthIn(max = 840.dp)
+                      .fillMaxSize()
+                      // Backdrop for the sheet scale-down: margins exposed
+                      // by the scaled layer show theme surface, not the
+                      // black window background.
+                      .background(MaterialTheme.colorScheme.surface),
+              ) {
             val destination: Any = overlay ?: when (appMode) {
                 AppMode.EARNINGS -> selectedEarningsTab
                 AppMode.ADMIN -> selectedAdminTab
@@ -426,19 +439,22 @@ private fun MainScaffold(
                         // Shared predictive-back language with the
                         // sessions route: scale down slightly + fade.
                         // A shown bottom sheet additionally scales the
-                        // screen to 0.94 with growing rounded corners.
+                        // screen to 0.95 with growing rounded corners.
+                        // Anchored top-center so content stays pinned
+                        // under the app bar (no black gap above detail
+                        // bars, no chips severed at the header line when
+                        // the sheet opens); the lift happens at the
+                        // bottom, where the sheet covers it. Shape/clip
+                        // are continuous (radius 0 at rest) instead of
+                        // toggling rectangle<->rounded mid-animation.
                         val p = predictiveBack.value
                         val sheetP = sheetPresence.progress.value
                         alpha = 1f - 0.15f * p
-                        scaleX = (1f - 0.06f * p) * (1f - 0.06f * sheetP)
-                        scaleY = (1f - 0.06f * p) * (1f - 0.06f * sheetP)
-                        if (sheetP > 0.001f) {
-                            shape = RoundedRectShape(28.dp.toPx() * sheetP)
-                            clip = true
-                        } else {
-                            shape = RectangleShape
-                            clip = false
-                        }
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                        scaleX = (1f - 0.06f * p) * (1f - 0.05f * sheetP)
+                        scaleY = (1f - 0.06f * p) * (1f - 0.05f * sheetP)
+                        shape = RoundedRectShape(24.dp.toPx() * sheetP)
+                        clip = true
                     },
                 transitionSpec = {
                     val from = initialState

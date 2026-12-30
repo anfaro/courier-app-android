@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -56,6 +57,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -95,6 +97,7 @@ import com.anfaro.courier.core.designsystem.components.CourierDetailAppBar
 import androidx.compose.material3.HorizontalDivider
 import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.PredictiveBackHandler
 import com.anfaro.courier.core.designsystem.components.EmptyState
@@ -2436,6 +2439,18 @@ private fun SyncInspectorCard(
     }
 }
 
+/** List-row value: ISO timestamps become short locale dates (the row
+ *  detail sheet keeps the raw value). Returns text to "isTimestamp". */
+private fun formatBrowserListValue(
+    value: kotlinx.serialization.json.JsonElement?,
+): Pair<String, Boolean> {
+    val raw = jsonValueText(value)
+    val parsed = runCatching { Instant.parse(raw) }.getOrNull()
+        ?: return raw to false
+    val formatter = DateTimeFormatter.ofPattern("d MMM HH:mm", Locale.getDefault())
+    return formatter.format(parsed.atZone(ZoneId.systemDefault())) to true
+}
+
 private fun jsonValueText(value: kotlinx.serialization.json.JsonElement?): String = when (value) {
     null, JsonNull -> "—"
     is JsonPrimitive -> value.content
@@ -2464,9 +2479,17 @@ private fun TableBrowserScreen(
         OutlinedTextField(
             value = state.browserQuery,
             onValueChange = onQueryChange,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             singleLine = true,
             shape = MaterialTheme.shapes.medium,
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedBorderColor = Color.Transparent,
+                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+            ),
             placeholder = { Text(stringResource(R.string.admin_browser_search_hint)) },
             leadingIcon = {
                 Icon(
@@ -2491,24 +2514,73 @@ private fun TableBrowserScreen(
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 itemsIndexed(state.browserRows, key = { index, row -> index.toString() + "-" + row.hashCode() }) { _, row ->
+                    val columns = state.browserColumns
+                    val primaryCol = columns.firstOrNull()
+                    val versionCol = "version".takeIf { it in columns }
+                    val statusCol = "status".takeIf { it in columns }
+                    val pillCol = versionCol ?: statusCol
+                    val secondary = columns.drop(1)
+                        .filter { it != pillCol }
+                        .take(3)
+                        .map { col ->
+                            val (text, isTimestamp) = formatBrowserListValue(row[col])
+                            if (isTimestamp) text else "$col: $text"
+                        }
                     Surface(
                         shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        ),
                         modifier = Modifier.fillMaxWidth().clickable { selectedRow = row },
                     ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            state.browserColumns.take(4).forEach { col ->
-                                Text(
-                                    text = "$col: ${jsonValueText(row[col])}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (primaryCol != null) {
+                                    Text(
+                                        text = formatBrowserListValue(row[primaryCol]).first,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = if (primaryCol.contains("id", ignoreCase = true)) {
+                                            FontFamily.Monospace
+                                        } else {
+                                            FontFamily.Default
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (secondary.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = secondary.joinToString(" \u00b7 "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            when {
+                                versionCol != null -> StatusPill(
+                                    text = "v" + jsonValueText(row[versionCol]),
+                                )
+                                statusCol != null -> StatusPill(
+                                    text = jsonValueText(row[statusCol]),
+                                )
+                                else -> Icon(
+                                    imageVector = Icons.Outlined.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
