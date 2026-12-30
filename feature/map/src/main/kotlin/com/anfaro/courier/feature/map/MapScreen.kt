@@ -281,7 +281,9 @@ internal fun timelineHistoryPins(data: TimelineMapData): List<TimelineHistoryPin
         .groupBy { it.latitude to it.longitude }
         .entries
         .sortedBy { (_, stops) -> stops.first().stopIndex }
-        .map { ((lat, lng), stops) ->
+        .map { entry ->
+            val (lat, lng) = entry.key
+            val stops = entry.value
             TimelineHistoryPin(
                 key = "$lat,$lng",
                 coordinate = RouteCoordinate(lat, lng),
@@ -294,6 +296,7 @@ internal fun timelineHistoryPins(data: TimelineMapData): List<TimelineHistoryPin
 private val TIMELINE_MAP_TIME_FORMATTER: DateTimeFormatter =
     DateTimeFormatter.ofPattern("HH:mm")
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimelineMapRoute(
     data: TimelineMapData?,
