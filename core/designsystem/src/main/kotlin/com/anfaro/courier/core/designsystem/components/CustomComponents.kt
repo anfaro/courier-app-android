@@ -66,7 +66,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -278,6 +280,30 @@ data class CourierBottomNavItem(
     val badgeCount: Int = 0,
 )
 
+private val NAV_LABEL_MEASURE_STYLE = TextStyle(
+    fontSize = androidx.compose.ui.unit.TextUnit(12.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+    fontWeight = FontWeight.ExtraBold,
+)
+
+/**
+ * Fits a nav label into its slot: returns (selected font size sp, chip
+ * width dp). The chip widens to the measured label (+24dp padding)
+ * up to the slot cap (slot - 8dp); if the label still does not fit
+ * (narrow multi-tab slots), the selected font shrinks proportionally
+ * (floor 9.5sp) instead of spilling outside the chip.
+ */
+internal fun navLabelFit(measuredWidthDp: Float, slotWidthDp: Float): Pair<Float, Float> {
+    val maxChip = (slotWidthDp - 8f).coerceAtLeast(48f)
+    val desired = measuredWidthDp + 24f
+    if (desired <= maxChip) {
+        return 12.5f to desired.coerceAtLeast(52f).coerceAtMost(maxChip)
+    }
+    val available = (maxChip - 24f).coerceAtLeast(24f)
+    val scale = if (measuredWidthDp > 0f) available / measuredWidthDp else 1f
+    val size = (12.5f * scale).coerceIn(9.5f, 12.5f)
+    return size to maxChip
+}
+
 /**
  * Material You floating bottom navigation: a pill-shaped tonal bar meant
  * to float over content (caller handles outer margins / nav-bar inset).
@@ -306,11 +332,28 @@ fun CourierBottomNav(
                 .height(64.dp),
         ) {
             val itemWidth = maxWidth / items.size
-            // Chip wide enough to enclose the selected label, capped so
-            // narrow slots (Admin's five tabs) keep side margins.
-            val indicatorWidth = (itemWidth - 8.dp).coerceIn(48.dp, 72.dp)
+            // Chip sized to the measured selected label (see navLabelFit)
+            // so long labels like "Salary breakdown" stay inside it;
+            // width and offset animate together with the slide spring.
+            val density = LocalDensity.current
+            val textMeasurer = rememberTextMeasurer()
+            val selectedItem = items[selectedIndex.coerceIn(items.indices)]
+            val measuredWidthDp = with(density) {
+                textMeasurer.measure(selectedItem.label, NAV_LABEL_MEASURE_STYLE)
+                    .size.width.toDp().value
+            }
+            val (fittedLabelSize, fittedChipWidthDp) = navLabelFit(measuredWidthDp, itemWidth.value)
+            val fittedChipWidth = fittedChipWidthDp.dp
+            val animatedChipWidth by animateDpAsState(
+                targetValue = fittedChipWidth,
+                animationSpec = spring(
+                    dampingRatio = 0.82f,
+                    stiffness = Spring.StiffnessHigh,
+                ),
+                label = "bottom-nav-chip-width",
+            )
             val pillOffset by animateDpAsState(
-                targetValue = itemWidth * selectedIndex + (itemWidth - indicatorWidth) / 2,
+                targetValue = itemWidth * selectedIndex + (itemWidth - fittedChipWidth) / 2,
                 animationSpec = spring(
                     dampingRatio = 0.82f,
                     stiffness = Spring.StiffnessHigh,
@@ -324,7 +367,7 @@ fun CourierBottomNav(
             Box(
                 modifier = Modifier
                     .offset(x = pillOffset, y = 6.dp)
-                    .width(indicatorWidth)
+                    .width(animatedChipWidth)
                     .height(52.dp)
                     .background(
                         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -346,7 +389,7 @@ fun CourierBottomNav(
                     // icon scale; unselected stay small/medium so the
                     // current tab reads from its text, not just the pill.
                     val labelFontSize by animateFloatAsState(
-                        targetValue = if (selected) 12.5f else 11f,
+                        targetValue = if (selected) fittedLabelSize else 11f,
                         animationSpec = spring(
                             dampingRatio = 0.78f,
                             stiffness = Spring.StiffnessHigh,
@@ -531,6 +574,8 @@ fun CourierNavigationRail(
     ) {
         header?.invoke()
         Spacer(modifier = Modifier.height(24.dp))
+        val railTextMeasurer = rememberTextMeasurer()
+        val railDensity = LocalDensity.current
         items.forEachIndexed { index, item ->
             val selected = index == selectedIndex
             val iconScale by animateFloatAsState(
@@ -541,14 +586,29 @@ fun CourierNavigationRail(
                 ),
                 label = "rail-icon-$index",
             )
-            // Mirrors the bottom-nav label emphasis (see CourierBottomNav).
+            // Mirrors the bottom-nav label fit (see CourierBottomNav):
+            // chip widens to the measured label within the 80dp rail,
+            // selected font shrinks instead of overflowing.
+            val railMeasuredWidthDp = with(railDensity) {
+                railTextMeasurer.measure(item.label, NAV_LABEL_MEASURE_STYLE)
+                    .size.width.toDp().value
+            }
+            val (railFittedSize, railFittedChipDp) = navLabelFit(railMeasuredWidthDp, 80f)
             val railLabelFontSize by animateFloatAsState(
-                targetValue = if (selected) 12.5f else 11f,
+                targetValue = if (selected) railFittedSize else 11f,
                 animationSpec = spring(
                     dampingRatio = 0.78f,
                     stiffness = Spring.StiffnessHigh,
                 ),
                 label = "rail-label-$index",
+            )
+            val railChipWidth by animateDpAsState(
+                targetValue = railFittedChipDp.dp,
+                animationSpec = spring(
+                    dampingRatio = 0.78f,
+                    stiffness = Spring.StiffnessHigh,
+                ),
+                label = "rail-chip-$index",
             )
             Column(
                 modifier = Modifier
@@ -562,7 +622,7 @@ fun CourierNavigationRail(
                 // (transparent), so item alignment never shifts.
                 Column(
                     modifier = Modifier
-                        .width(64.dp)
+                        .width(railChipWidth)
                         .background(
                             color = if (selected) {
                                 MaterialTheme.colorScheme.secondaryContainer

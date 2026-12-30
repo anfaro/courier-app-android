@@ -151,9 +151,9 @@ private enum class EarningsTab(
     val labelRes: Int,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
 ) {
-    Overview(com.anfaro.courier.feature.home.R.string.salary_overview_title, Icons.Outlined.Wallet),
-    Breakdown(com.anfaro.courier.feature.home.R.string.salary_breakdown_title, Icons.Outlined.ListAlt),
-    History(com.anfaro.courier.feature.home.R.string.salary_history_title, Icons.Outlined.History),
+    Overview(com.anfaro.courier.feature.home.R.string.nav_salary_overview, Icons.Outlined.Wallet),
+    Breakdown(com.anfaro.courier.feature.home.R.string.nav_salary_breakdown, Icons.Outlined.ListAlt),
+    History(com.anfaro.courier.feature.home.R.string.nav_salary_history, Icons.Outlined.History),
 }
 
 private enum class ShellOverlay {

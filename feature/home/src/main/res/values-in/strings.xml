@@ -127,4 +127,7 @@
     <string name="salary_chart_cd">Grafik penghasilan per hari. Ketuk titik untuk melihat detail hari.</string>
     <string name="salary_chart_delivered">%1$d terkirim</string>
     <string name="earnings_day_delivered">%1$d terkirim</string>
+    <string name="nav_salary_overview">Penghasilan</string>
+    <string name="nav_salary_breakdown">Rincian</string>
+    <string name="nav_salary_history">Riwayat</string>
 </resources>
