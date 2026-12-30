@@ -299,6 +299,45 @@ fun CourierBottomNav(
         modifier = modifier,
         scrollBehavior = scrollBehavior,
         contentPadding = PaddingValues(0.dp),
+        // When the scroll behavior collapses the toolbar, M3 shows only
+        // leading/trailing content; without this the collapsed pill
+        // would carry no tab identity. Show the selected icon+label.
+        leadingContent = {
+            val selectedItem = items[selectedIndex.coerceIn(items.indices)]
+            Row(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                androidx.compose.material3.BadgedBox(
+                    badge = {
+                        if (selectedItem.badgeCount > 0) {
+                            androidx.compose.material3.Badge {
+                                Text(
+                                    text = if (selectedItem.badgeCount > 99) "99+" else selectedItem.badgeCount.toString(),
+                                )
+                            }
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = selectedItem.icon,
+                        contentDescription = selectedItem.label,
+                        modifier = Modifier.size(24.dp),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Text(
+                    text = selectedItem.label,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = androidx.compose.ui.unit.TextUnit(12.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    lineHeight = androidx.compose.ui.unit.TextUnit(15.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -337,6 +376,17 @@ fun CourierBottomNav(
                             stiffness = Spring.StiffnessHigh,
                         ),
                         label = "bottom-nav-icon-$index",
+                    )
+                    // Selected label grows and strengthens alongside the
+                    // icon scale; unselected stay small/medium so the
+                    // current tab reads from its text, not just the pill.
+                    val labelFontSize by animateFloatAsState(
+                        targetValue = if (selected) 12.5f else 11f,
+                        animationSpec = spring(
+                            dampingRatio = 0.78f,
+                            stiffness = Spring.StiffnessHigh,
+                        ),
+                        label = "bottom-nav-label-$index",
                     )
                     Column(
                         modifier = Modifier
@@ -377,16 +427,16 @@ fun CourierBottomNav(
                         }
                         Text(
                             text = item.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp),
-                            lineHeight = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp),
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                            fontSize = androidx.compose.ui.unit.TextUnit(labelFontSize, androidx.compose.ui.unit.TextUnitType.Sp),
+                            lineHeight = androidx.compose.ui.unit.TextUnit(labelFontSize + 3f, androidx.compose.ui.unit.TextUnitType.Sp),
                             color = if (selected) {
                                 MaterialTheme.colorScheme.onSurface
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -526,6 +576,15 @@ fun CourierNavigationRail(
                 ),
                 label = "rail-icon-$index",
             )
+            // Mirrors the bottom-nav label emphasis (see CourierBottomNav).
+            val railLabelFontSize by animateFloatAsState(
+                targetValue = if (selected) 12.5f else 11f,
+                animationSpec = spring(
+                    dampingRatio = 0.78f,
+                    stiffness = Spring.StiffnessHigh,
+                ),
+                label = "rail-label-$index",
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -580,14 +639,16 @@ fun CourierNavigationRail(
                 }
                 Text(
                     text = item.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                    fontSize = androidx.compose.ui.unit.TextUnit(railLabelFontSize, androidx.compose.ui.unit.TextUnitType.Sp),
+                    lineHeight = androidx.compose.ui.unit.TextUnit(railLabelFontSize + 3f, androidx.compose.ui.unit.TextUnitType.Sp),
                     color = if (selected) {
                         tokens.textPrimary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
