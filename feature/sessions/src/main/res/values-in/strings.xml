@@ -144,4 +144,5 @@
     <string name="session_period_toggle_all">Tampilkan semua sesi</string>
     <string name="session_top_customers_expand">Lihat semua pelanggan teratas</string>
     <string name="session_top_customers_collapse">Ciutkan daftar pelanggan teratas</string>
+    <string name="timeline_map_title">Riwayat Peta</string>
 </resources>

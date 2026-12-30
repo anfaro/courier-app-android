@@ -68,6 +68,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -78,6 +79,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,10 +103,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.database.entity.SavedRouteEntity
 import com.anfaro.courier.core.data.util.CurrentLocationFetcher
 import kotlinx.coroutines.launch
+import com.anfaro.courier.core.designsystem.components.CourierButton
+import com.anfaro.courier.core.designsystem.components.CourierDetailAppBar
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
+import com.anfaro.courier.core.data.model.TimelineMapData
+import com.anfaro.courier.core.data.model.TimelineMapStop
 import com.anfaro.courier.core.network.RouteCoordinate
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -131,6 +137,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.min
 
 private const val CUSTOMERS_SOURCE = "courier-customers"
@@ -143,6 +150,9 @@ private const val START_LAYER = "courier-start-layer"
 private const val CLUSTER_LAYER = "courier-cluster-layer"
 private const val CLUSTER_COUNT_LAYER = "courier-cluster-count-layer"
 private const val SELECTED_SOURCE = "courier-selected-customers"
+private const val HISTORY_SOURCE = "courier-history"
+private const val HISTORY_LAYER_PREFIX = "courier-history-layer-"
+private const val HISTORY_TEXT_LAYER = "courier-history-text-layer"
 
 private val MAP_STYLE_JSON = """
     {
@@ -253,6 +263,301 @@ fun MapRoute(
         onDeleteSavedRoute = viewModel::deleteSavedRoute,
         onDismissMessage = viewModel::dismissMessage,
     )
+}
+
+
+/** One numbered Map History pin: all stops at one coordinate share a
+ *  pin labeled with the first stop there; the sheet lists them all. */
+internal data class TimelineHistoryPin(
+    val key: String,
+    val coordinate: RouteCoordinate,
+    val label: String,
+    val status: String,
+    val stops: List<TimelineMapStop>,
+)
+
+internal fun timelineHistoryPins(data: TimelineMapData): List<TimelineHistoryPin> =
+    data.stops
+        .groupBy { it.latitude to it.longitude }
+        .entries
+        .sortedBy { (_, stops) -> stops.first().stopIndex }
+        .map { ((lat, lng), stops) ->
+            TimelineHistoryPin(
+                key = "$lat,$lng",
+                coordinate = RouteCoordinate(lat, lng),
+                label = stops.first().stopIndex.toString(),
+                status = stops.first().status,
+                stops = stops,
+            )
+        }
+
+private val TIMELINE_MAP_TIME_FORMATTER: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("HH:mm")
+
+@Composable
+fun TimelineMapRoute(
+    data: TimelineMapData?,
+    onBack: () -> Unit,
+    onOpenCustomer: (String) -> Unit = {},
+    modifier: Modifier = Modifier,
+    viewModel: TimelineMapViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val locale = java.util.Locale.getDefault()
+    var selectedPinKey by remember(data) { mutableStateOf<String?>(null) }
+    var shownPinKey by remember(data) { mutableStateOf<String?>(null) }
+    SideEffect {
+        if (selectedPinKey != null) shownPinKey = selectedPinKey
+    }
+
+    LaunchedEffect(data) {
+        if (data != null) viewModel.load(data)
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        CourierDetailAppBar(
+            title = stringResource(R.string.timeline_map_title),
+            subtitle = data?.sessionDateLabel?.takeIf { it.isNotBlank() },
+            onBack = onBack,
+            backContentDescription = stringResource(R.string.timeline_map_back),
+        )
+        if (data == null) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.timeline_map_offline),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            return@Column
+        }
+
+        val pins = remember(data) { timelineHistoryPins(data) }
+        val cameraRequest = remember(data) {
+            MapCameraRequest.Fit(pins.map { it.coordinate }, 1L)
+        }
+
+        if (state.phase == TimelineMapPhase.Offline) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.timeline_map_offline),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    CourierButton(
+                        text = stringResource(R.string.timeline_map_retry),
+                        onClick = { viewModel.retry(data) },
+                    )
+                }
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
+                CourierMapView(
+                    customers = emptyList(),
+                    selectedIds = emptySet(),
+                    start = null,
+                    route = emptyList(),
+                    routeSegments = state.segments,
+                    historyPins = pins,
+                    onHistoryPinTap = { key -> selectedPinKey = key },
+                    cameraRequest = cameraRequest,
+                    onCustomerTap = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp),
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    shadowElevation = 2.dp,
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.timeline_map_located_count,
+                            data.locatedStops,
+                            data.recordedStops,
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+
+                if (state.phase == TimelineMapPhase.Loading) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 16.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        shadowElevation = 3.dp,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text(
+                                text = stringResource(
+                                    R.string.timeline_map_loading,
+                                    state.completedLegs,
+                                    state.totalLegs,
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Pin detail sheet: every stop recorded at that coordinate.
+    val shownPin = pinsOrNull(data, shownPinKey)
+    if (data != null) {
+        CourierModalBottomSheet(
+            show = selectedPinKey != null,
+            onDismissRequest = { selectedPinKey = null },
+        ) {
+            val pin = shownPin ?: return@CourierModalBottomSheet
+            val first = pin.stops.first()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = first.customerName,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.timeline_map_stops_at_pin,
+                                pin.stops.size,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = { selectedPinKey = null }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.timeline_map_close),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    pin.stops.forEach { stop ->
+                        TimelineMapStopRow(
+                            stop = stop,
+                            locale = locale,
+                            onClick = { onOpenCustomer(stop.customerId) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun pinsOrNull(data: TimelineMapData?, key: String?): TimelineHistoryPin? {
+    if (data == null || key == null) return null
+    return timelineHistoryPins(data).firstOrNull { it.key == key }
+}
+
+@Composable
+private fun TimelineMapStopRow(
+    stop: TimelineMapStop,
+    locale: java.util.Locale,
+    onClick: () -> Unit,
+) {
+    val time = Instant.ofEpochMilli(stop.statusAt)
+        .atZone(ZoneId.systemDefault())
+        .format(TIMELINE_MAP_TIME_FORMATTER)
+    val statusLabel = stringResource(
+        when (stop.status) {
+            "delivered" -> R.string.timeline_map_status_delivered
+            "returned" -> R.string.timeline_map_status_returned
+            "rescheduled" -> R.string.timeline_map_status_rescheduled
+            else -> R.string.timeline_map_status_pending
+        }
+    )
+    val legText = stop.legMinutes?.let { minutes ->
+        val duration = if (minutes < 60) "${minutes}m" else "${minutes / 60}h ${minutes % 60}m"
+        val distance = stop.legKm?.let { km ->
+            val meters = (km * 1000).roundToInt()
+            if (meters < 1000) "\u2248$meters m" else String.format(locale, "\u2248%.1f km", km)
+        }
+        listOfNotNull(duration, distance).joinToString(" \u00b7 ")
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "#${stop.stopIndex}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "$time \u00b7 $statusLabel",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = listOfNotNull(
+                        if (stop.packages > 0) stringResource(
+                            R.string.timeline_map_packages,
+                            stop.packages,
+                        ) else null,
+                        legText,
+                    ).joinToString(" \u00b7 "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.animation.ExperimentalAnimationApi::class)
@@ -1362,10 +1667,15 @@ private class MapHolder(val mapView: MapView) {
     var lastCustomersKey: String? = null
     var lastRouteKey: String? = null
     var lastStartKey: String? = null
+    var lastHistoryKey: String? = null
+    var lastRouteSegmentsKey: String? = null
     var onCustomerTap: (String) -> Unit = {}
+    var onHistoryPinTap: ((String) -> Unit)? = null
     var onMapTapCoordinate: ((RouteCoordinate) -> Unit)? = null
     var onCustomerPinTap: ((String) -> Unit)? = null
     var onMapEmptyTap: (() -> Unit)? = null
+    var pendingHistoryPins: List<TimelineHistoryPin> = emptyList()
+    var pendingRouteSegments: List<List<RouteCoordinate>> = emptyList()
     var pendingCustomers: List<MapCustomer> = emptyList()
     var pendingSelectedIds: Set<String> = emptySet()
     var pendingStart: RouteCoordinate? = null
@@ -1385,6 +1695,11 @@ private fun CourierMapView(
     onMapTapCoordinate: ((RouteCoordinate) -> Unit)? = null,
     onCustomerPinTap: ((String) -> Unit)? = null,
     onMapEmptyTap: (() -> Unit)? = null,
+    // Map History mode: numbered pins + per-leg road segments. When
+    // routeSegments is non-empty it replaces the single planner route.
+    routeSegments: List<List<RouteCoordinate>> = emptyList(),
+    historyPins: List<TimelineHistoryPin> = emptyList(),
+    onHistoryPinTap: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1398,6 +1713,8 @@ private fun CourierMapView(
             created.pendingSelectedIds = selectedIds
             created.pendingStart = start
             created.pendingRoute = route
+            created.pendingRouteSegments = routeSegments
+            created.pendingHistoryPins = historyPins
             created.pendingCameraRequest = cameraRequest
             mapView.getMapAsync { map ->
                 created.map = map
@@ -1411,6 +1728,21 @@ private fun CourierMapView(
                         return@addOnMapClickListener true
                     }
                     val screenPoint: PointF = map.projection.toScreenLocation(latLng)
+                    val historyTap = created.onHistoryPinTap
+                    if (historyTap != null) {
+                        val layerIds = listOf(
+                            "delivered", "returned", "rescheduled", "pending",
+                        ).map { HISTORY_LAYER_PREFIX + it }
+                        val historyFeatures = runCatching {
+                            map.queryRenderedFeatures(screenPoint, *layerIds.toTypedArray())
+                        }.getOrDefault(emptyList())
+                        val pinKey = historyFeatures.firstOrNull()
+                            ?.getStringProperty("pinKey")
+                        if (!pinKey.isNullOrBlank()) {
+                            historyTap(pinKey)
+                            return@addOnMapClickListener true
+                        }
+                    }
                     val clusterFeatures = runCatching {
                         map.queryRenderedFeatures(screenPoint, CLUSTER_LAYER)
                     }.getOrDefault(emptyList())
@@ -1454,13 +1786,22 @@ private fun CourierMapView(
                         created.pendingSelectedIds,
                         created.pendingStart,
                         created.pendingRoute,
+                        created.pendingRouteSegments,
+                        created.pendingHistoryPins,
                     )
                     val request = created.pendingCameraRequest
                     if (request != null) {
                         applyCameraRequest(created, map, request)
                     } else if (created.lastCameraNonce < 0L) {
                         val initialPoints = created.pendingRoute.ifEmpty {
-                            created.pendingCustomers.map { it.coordinate }
+                            val segmentPoints = created.pendingRouteSegments.flatten()
+                            if (segmentPoints.isNotEmpty()) {
+                                segmentPoints
+                            } else if (created.pendingHistoryPins.isNotEmpty()) {
+                                created.pendingHistoryPins.map { it.coordinate }
+                            } else {
+                                created.pendingCustomers.map { it.coordinate }
+                            }
                         }
                         if (initialPoints.isNotEmpty()) {
                             fitCamera(map, initialPoints)
@@ -1502,14 +1843,20 @@ private fun CourierMapView(
             holder.onMapTapCoordinate = onMapTapCoordinate
             holder.onCustomerPinTap = onCustomerPinTap
             holder.onMapEmptyTap = onMapEmptyTap
+            holder.onHistoryPinTap = onHistoryPinTap
             holder.pendingCustomers = customers
             holder.pendingSelectedIds = selectedIds
             holder.pendingStart = start
             holder.pendingRoute = route
+            holder.pendingRouteSegments = routeSegments
+            holder.pendingHistoryPins = historyPins
             holder.pendingCameraRequest = cameraRequest
             val map = holder.map
             if (map != null && holder.styleReady) {
-                updateMapData(holder, customers, selectedIds, start, route)
+                updateMapData(
+                    holder, customers, selectedIds, start, route,
+                    routeSegments, historyPins,
+                )
                 cameraRequest?.let { request -> applyCameraRequest(holder, map, request) }
             }
         },
@@ -1607,6 +1954,49 @@ private fun addCourierLayers(style: Style) {
             ),
         )
     }
+    // Map History numbered pins: one circle layer per status (color is
+    // a layer constant, no data-driven expression needed) under a
+    // shared number-text layer.
+    if (style.getSource(HISTORY_SOURCE) == null) {
+        style.addSource(
+            GeoJsonSource(
+                HISTORY_SOURCE,
+                FeatureCollection.fromFeatures(emptyList()),
+            ),
+        )
+    }
+    val historyColors = listOf(
+        "delivered" to "#16A34A",
+        "returned" to "#DC2626",
+        "rescheduled" to "#D97706",
+        "pending" to "#9CA3AF",
+    )
+    historyColors.forEach { (status, hex) ->
+        val layerId = HISTORY_LAYER_PREFIX + status
+        if (style.getLayer(layerId) == null) {
+            val layer = CircleLayer(layerId, HISTORY_SOURCE)
+            layer.setFilter(Expression.eq(Expression.get("status"), status))
+            layer.withProperties(
+                PropertyFactory.circleRadius(13f),
+                PropertyFactory.circleColor(Color.parseColor(hex)),
+                PropertyFactory.circleStrokeWidth(2.5f),
+                PropertyFactory.circleStrokeColor(Color.WHITE),
+            )
+            style.addLayer(layer)
+        }
+    }
+    if (style.getLayer(HISTORY_TEXT_LAYER) == null) {
+        style.addLayer(
+            SymbolLayer(HISTORY_TEXT_LAYER, HISTORY_SOURCE).withProperties(
+                PropertyFactory.textField(Expression.get("label")),
+                PropertyFactory.textSize(10f),
+                PropertyFactory.textColor(Color.WHITE),
+                PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+                PropertyFactory.textAllowOverlap(true),
+                PropertyFactory.textIgnorePlacement(true),
+            ),
+        )
+    }
 }
 
 private fun updateMapData(
@@ -1615,6 +2005,8 @@ private fun updateMapData(
     selectedIds: Set<String>,
     start: RouteCoordinate?,
     route: List<RouteCoordinate>,
+    routeSegments: List<List<RouteCoordinate>> = emptyList(),
+    historyPins: List<TimelineHistoryPin> = emptyList(),
 ) {
     val style = holder.map?.style ?: return
 
@@ -1666,20 +2058,71 @@ private fun updateMapData(
         style.getSourceAs<GeoJsonSource>(START_SOURCE)?.setGeoJson(collection)
     }
 
-    val routeKey = route.joinToString(separator = ";") { "${it.latitude},${it.longitude}" }
-    if (routeKey != holder.lastRouteKey) {
-        holder.lastRouteKey = routeKey
-        val collection = if (route.size < 2) {
-            FeatureCollection.fromFeatures(emptyList())
-        } else {
-            val feature = Feature.fromGeometry(
-                LineString.fromLngLats(
-                    route.map { Point.fromLngLat(it.longitude, it.latitude) },
-                ),
+    // History mode: each successful road leg is its own feature, so
+    // legs without a road leave a visible cut between numbered pins.
+    val segmentsKey = routeSegments.joinToString(separator = ";") { segment ->
+        segment.joinToString(separator = ",") { "${it.latitude},${it.longitude}" }
+    }
+    if (routeSegments.isEmpty() && historyPins.isNotEmpty() &&
+        holder.lastRouteSegmentsKey != null && holder.lastRouteSegmentsKey != ""
+    ) {
+        // History reload (retry): clear stale leg features while the
+        // new fetch is still running.
+        holder.lastRouteSegmentsKey = ""
+        style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(
+            FeatureCollection.fromFeatures(emptyList()),
+        )
+    } else if (routeSegments.isNotEmpty()) {
+        if (segmentsKey != holder.lastRouteSegmentsKey) {
+            holder.lastRouteSegmentsKey = segmentsKey
+            val features = routeSegments
+                .filter { it.size >= 2 }
+                .map { segment ->
+                    Feature.fromGeometry(
+                        LineString.fromLngLats(
+                            segment.map { Point.fromLngLat(it.longitude, it.latitude) },
+                        ),
+                    )
+                }
+            style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(
+                FeatureCollection.fromFeatures(features),
             )
-            FeatureCollection.fromFeature(feature)
         }
-        style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(collection)
+    } else {
+        val routeKey = route.joinToString(separator = ";") { "${it.latitude},${it.longitude}" }
+        if (routeKey != holder.lastRouteKey) {
+            holder.lastRouteKey = routeKey
+            val collection = if (route.size < 2) {
+                FeatureCollection.fromFeatures(emptyList())
+            } else {
+                val feature = Feature.fromGeometry(
+                    LineString.fromLngLats(
+                        route.map { Point.fromLngLat(it.longitude, it.latitude) },
+                    ),
+                )
+                FeatureCollection.fromFeature(feature)
+            }
+            style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(collection)
+        }
+    }
+
+    val historyKey = historyPins.joinToString(separator = ";") {
+        "${it.key}:${it.label}:${it.status}"
+    }
+    if (historyKey != holder.lastHistoryKey) {
+        holder.lastHistoryKey = historyKey
+        val features = historyPins.map { pin ->
+            Feature.fromGeometry(
+                Point.fromLngLat(pin.coordinate.longitude, pin.coordinate.latitude),
+            ).also { feature ->
+                feature.addStringProperty("pinKey", pin.key)
+                feature.addStringProperty("label", pin.label)
+                feature.addStringProperty("status", pin.status)
+            }
+        }
+        style.getSourceAs<GeoJsonSource>(HISTORY_SOURCE)?.setGeoJson(
+            FeatureCollection.fromFeatures(features),
+        )
     }
 }
 

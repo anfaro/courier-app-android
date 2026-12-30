@@ -50,4 +50,18 @@
     <string name="map_remove_stop">Hapus dari rute</string>
     <string name="map_call">Panggil</string>
     <string name="map_navigate">Navigasi</string>
+
+    <string name="timeline_map_title">Riwayat Peta</string>
+    <string name="timeline_map_back">Kembali ke linimasa</string>
+    <string name="timeline_map_offline">Riwayat Peta Tidak Tersedia Saat Offline</string>
+    <string name="timeline_map_retry">Coba Lagi</string>
+    <string name="timeline_map_loading">Memuat rute\u2026 %1$d/%2$d</string>
+    <string name="timeline_map_located_count">%1$d dari %2$d berhenti terpetakan</string>
+    <string name="timeline_map_stops_at_pin">%1$d berhenti di sini</string>
+    <string name="timeline_map_close">Tutup</string>
+    <string name="timeline_map_packages">%1$d paket</string>
+    <string name="timeline_map_status_delivered">Terkirim</string>
+    <string name="timeline_map_status_returned">Retur</string>
+    <string name="timeline_map_status_rescheduled">Jadwal Ulang</string>
+    <string name="timeline_map_status_pending">Pending</string>
 </resources>

@@ -130,7 +130,9 @@ import com.anfaro.courier.feature.home.salary.SalaryHistoryRoute
 import com.anfaro.courier.feature.home.salary.SalaryBreakdownRoute
 import com.anfaro.courier.feature.home.HomeRoute
 import com.anfaro.courier.feature.home.SearchRoute
+import com.anfaro.courier.core.data.model.TimelineMapData
 import com.anfaro.courier.feature.map.MapRoute
+import com.anfaro.courier.feature.map.TimelineMapRoute
 import com.anfaro.courier.feature.sessions.SessionsRoute
 import com.anfaro.courier.feature.settings.SettingsRoute
 import kotlinx.coroutines.launch
@@ -155,7 +157,7 @@ private enum class EarningsTab(
 }
 
 private enum class ShellOverlay {
-    GALLERY, SETTINGS, MAP, SEARCH,
+    GALLERY, SETTINGS, MAP, SEARCH, TIMELINE_MAP,
 }
 
 @Composable
@@ -207,6 +209,10 @@ private fun MainScaffold(
     var customersSegment by rememberSaveable { mutableStateOf(0) }
     var overlay by rememberSaveable { mutableStateOf<ShellOverlay?>(null) }
     var pendingMapCustomerIds by remember { mutableStateOf<List<String>?>(null) }
+    var pendingTimelineMap by remember { mutableStateOf<TimelineMapData?>(null) }
+    // Set when Map History closes: SessionsRoute reopens the timeline
+    // for the still-selected session on return.
+    var pendingReopenTimeline by remember { mutableStateOf(false) }
     var pendingOpenCustomerId by remember { mutableStateOf<String?>(null) }
     var pendingOpenNewCustomer by remember { mutableStateOf(false) }
     var pendingOpenClusterId by remember { mutableStateOf<String?>(null) }
@@ -260,6 +266,9 @@ private fun MainScaffold(
     }
 
     fun closeOverlay() {
+        if (overlay == ShellOverlay.TIMELINE_MAP) {
+            pendingReopenTimeline = true
+        }
         overlay = null
         pendingMapCustomerIds = null
         showAvatarMenu = false
@@ -303,7 +312,8 @@ private fun MainScaffold(
         // admin/gallery sub-screens which are always full-screen).
         val hideShellHeader = (sessionDetailOpen ||
             ((customerDetailOpen || clusterDetailOpen) && shellMaxWidth < 840.dp) ||
-            adminSubOpen || galleryEditorOpen) && (overlay == null || galleryEditorOpen)
+            adminSubOpen || galleryEditorOpen) && (overlay == null || galleryEditorOpen ||
+            overlay == ShellOverlay.TIMELINE_MAP)
         val density = LocalDensity.current
         // Map is now an overlay (bottom bar hidden), so the planner only
         // needs clearance for the system navigation bar itself.
@@ -497,6 +507,16 @@ private fun MainScaffold(
                                 overlay = null
                             },
                         )
+                        ShellOverlay.TIMELINE_MAP -> TimelineMapRoute(
+                            data = pendingTimelineMap,
+                            onBack = { closeOverlay() },
+                            onOpenCustomer = { customerId ->
+                                pendingOpenCustomerId = customerId
+                                overlay = null
+                                selectedTab = MainTab.Customers
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                         ShellOverlay.SEARCH -> SearchRoute(
                             onOpenCustomer = { customerId ->
                                 pendingOpenCustomerId = customerId
@@ -607,6 +627,12 @@ private fun MainScaffold(
                             }
                         }
                         MainTab.Deliveries -> SessionsRoute(
+                            onOpenTimelineMap = { mapData ->
+                                pendingTimelineMap = mapData
+                                overlay = ShellOverlay.TIMELINE_MAP
+                            },
+                            reopenTimeline = pendingReopenTimeline,
+                            onReopenTimelineConsumed = { pendingReopenTimeline = false },
                             onSessionDetailOpen = { sessionDetailOpen = it },
                             onOpenSearch = { overlay = ShellOverlay.SEARCH },
                             onOpenCustomer = { customerId ->
@@ -1001,6 +1027,7 @@ private fun ShellOverlay.titleRes(): Int = when (this) {
     ShellOverlay.GALLERY -> R.string.nav_gallery
     ShellOverlay.SETTINGS -> R.string.nav_settings
     ShellOverlay.MAP -> R.string.nav_map
+    ShellOverlay.TIMELINE_MAP -> R.string.nav_map
     ShellOverlay.SEARCH -> com.anfaro.courier.feature.home.R.string.search_title
 }
 

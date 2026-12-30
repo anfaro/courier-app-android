@@ -232,4 +232,71 @@ class SessionTimelineTest {
         val km = haversineKm(0.0, 0.0, 0.0, 1.0)
         assertTrue(kotlin.math.abs(km - 111.195) < 0.01)
     }
+    // -----------------------------------------------------------------
+    // buildTimelineMapData (Map History)
+    // -----------------------------------------------------------------
+
+    private fun mapDetail(): SessionDetailUiState {
+        val incoming = IncomingEntity(
+            id = "INC0001", sessionId = "SESS001", time = 1_000_000L, packages = "5", createdAt = 1_000_000L,
+        )
+        val summary = IncomingSummary(incoming, 5, 4, deliveryCount = 5)
+        val items = listOf(
+            // 1: located
+            DeliveryItem(delivery("DELV001", "INC0001", "CUST001", 1_300_000L), "A", "Addr 1"),
+            // 2: placeholder (PLACEH0) recorded -> excluded, breaks line
+            DeliveryItem(delivery("DELV002", "INC0001", "PLACEH0", 1_600_000L), "Placeholder", ""),
+            // 3: located again right after the gap -> breakBefore
+            DeliveryItem(delivery("DELV003", "INC0001", "CUST002", 1_900_000L), "B", "Addr 2"),
+            // 4: same customer/coordinate as stop 1 (repeat visit)
+            DeliveryItem(delivery("DELV004", "INC0001", "CUST001", 2_200_000L), "A", "Addr 1"),
+            // unrecorded -> excluded
+            DeliveryItem(
+                delivery("DELV005", "INC0001", "CUST002", null, createdAt = 2_300_000L, status = "pending"),
+                "B", "Addr 2",
+            ),
+        )
+        return SessionDetailUiState(
+            session = SessionEntity(id = "SESS001", userId = "USER001", date = "2026-12-25", createdAt = 900_000L),
+            incomings = listOf(summary),
+            deliveriesByIncoming = mapOf("INC0001" to items),
+            customers = listOf(
+                customer("CUST001", "-6.2000", "106.8000"),
+                customer("CUST002", "-6.2100", "106.8100"),
+                customer("PLACEH0", "-6.2050", "106.8050"),
+            ),
+        )
+    }
+
+    @Test
+    fun mapDataKeepsLocatedRecordedStopsInOrderAndBreaksAtGaps() {
+        val data = buildTimelineMapData(mapDetail(), "25-12-2026")
+        assertEquals(listOf(1, 3, 4), data.stops.map { it.stopIndex })
+        assertEquals(3, data.locatedStops)
+        assertEquals(4, data.recordedStops)
+        assertEquals("SESS001", data.sessionId)
+        assertEquals("25-12-2026", data.sessionDateLabel)
+        // First stop connects to nothing; stop 3 follows the placeholder
+        // gap so the road line must break before it; stop 4 connects.
+        assertTrue(!data.stops[0].breakBefore)
+        assertTrue(data.stops[1].breakBefore)
+        assertTrue(!data.stops[2].breakBefore)
+        assertEquals("CUST001", data.stops[2].customerId)
+    }
+
+    @Test
+    fun mapDataExcludesInvalidPins() {
+        val base = mapDetail()
+        val detail = base.copy(
+            customers = base.customers.map {
+                when (it.id) {
+                    "CUST001" -> it.copy(latitude = "0.0", longitude = "0.0")
+                    else -> it
+                }
+            },
+        )
+        val data = buildTimelineMapData(detail, "")
+        // CUST001 stops (1 and 4) drop out as 0,0 is not a usable pin.
+        assertEquals(listOf(3), data.stops.map { it.stopIndex })
+    }
 }

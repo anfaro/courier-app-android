@@ -144,4 +144,5 @@
     <string name="session_period_toggle_all">Toggle all sessions</string>
     <string name="session_top_customers_expand">Expand top customers</string>
     <string name="session_top_customers_collapse">Collapse top customers</string>
+    <string name="timeline_map_title">Map History</string>
 </resources>

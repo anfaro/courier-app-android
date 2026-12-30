@@ -50,4 +50,18 @@
     <string name="map_remove_stop">Remove from route</string>
     <string name="map_call">Call</string>
     <string name="map_navigate">Navigate</string>
+
+    <string name="timeline_map_title">Map History</string>
+    <string name="timeline_map_back">Back to timeline</string>
+    <string name="timeline_map_offline">Map History Not Available When Offline</string>
+    <string name="timeline_map_retry">Retry</string>
+    <string name="timeline_map_loading">Loading roads\u2026 %1$d/%2$d</string>
+    <string name="timeline_map_located_count">%1$d of %2$d stops located</string>
+    <string name="timeline_map_stops_at_pin">%1$d stops here</string>
+    <string name="timeline_map_close">Close</string>
+    <string name="timeline_map_packages">%1$d pkgs</string>
+    <string name="timeline_map_status_delivered">Delivered</string>
+    <string name="timeline_map_status_returned">Returned</string>
+    <string name="timeline_map_status_rescheduled">Rescheduled</string>
+    <string name="timeline_map_status_pending">Pending</string>
 </resources>

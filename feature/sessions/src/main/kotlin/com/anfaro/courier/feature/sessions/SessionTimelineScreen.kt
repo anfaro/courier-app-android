@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -52,11 +53,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.anfaro.courier.core.data.model.TimelineMapData
+import com.anfaro.courier.core.data.model.TimelineMapStop
 import com.anfaro.courier.core.data.repository.PlaceholderCustomer
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
 import com.anfaro.courier.core.designsystem.components.CourierDetailAppBar
+import com.anfaro.courier.core.designsystem.components.CourierDetailBarAction
 import com.anfaro.courier.core.designsystem.components.CourierSpacing
 import java.time.Instant
 import java.time.ZoneId
@@ -313,6 +317,57 @@ internal fun buildSessionTimeline(detail: SessionDetailUiState): SessionTimeline
     )
 }
 
+
+/**
+ * Map History payload: the recorded stops of [buildSessionTimeline]
+ * that carry a usable customer pin, in chronological order. Stops are
+ * skipped when the customer is the placeholder singleton or the pin
+ * is missing/invalid (non-finite, out of range, or 0,0) — the same
+ * validity rules as the route planner's coordinate parser.
+ * [TimelineMapStop.breakBefore] marks the first located stop after a
+ * pin-less recorded stop so the map cuts the road line there.
+ */
+internal fun buildTimelineMapData(
+    detail: SessionDetailUiState,
+    sessionDateLabel: String,
+): TimelineMapData {
+    val timeline = buildSessionTimeline(detail)
+    val stops = timeline.rows
+        .filterIsInstance<TimelineRow.Stop>()
+        .map { it.stop }
+        .filter { it.stopIndex > 0 && it.item.delivery.statusAt != null }
+        .mapNotNull { stop ->
+            val delivery = stop.item.delivery
+            if (PlaceholderCustomer.isPlaceholder(delivery.customerId)) return@mapNotNull null
+            val customer = stop.customer ?: return@mapNotNull null
+            val lat = customer.latitude?.toDoubleOrNull() ?: return@mapNotNull null
+            val lng = customer.longitude?.toDoubleOrNull() ?: return@mapNotNull null
+            if (!lat.isFinite() || !lng.isFinite()) return@mapNotNull null
+            if (lat == 0.0 || lng == 0.0) return@mapNotNull null
+            if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return@mapNotNull null
+            TimelineMapStop(
+                stopIndex = stop.stopIndex,
+                customerId = customer.id,
+                customerName = customer.name,
+                latitude = lat,
+                longitude = lng,
+                status = delivery.status,
+                statusAt = delivery.statusAt!!,
+                packages = delivery.packages.toIntOrNull() ?: 0,
+                legMinutes = stop.legMinutes,
+                legKm = stop.legKm,
+                breakBefore = stop.stopIndex > 1 && stop.legKm == null,
+            )
+        }
+    return TimelineMapData(
+        sessionId = detail.session?.id,
+        sessionDateLabel = sessionDateLabel,
+        stops = stops,
+        locatedStops = stops.size,
+        recordedStops = timeline.recordedStops,
+    )
+}
+
 // ---------------------------------------------------------------------------
 // Screen
 // ---------------------------------------------------------------------------
@@ -331,10 +386,17 @@ private fun formatDurationMinutes(totalMinutes: Long): String = when {
 internal fun SessionTimelineScreen(
     detail: SessionDetailUiState,
     onBack: () -> Unit,
+    onOpenMap: (TimelineMapData) -> Unit = {},
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val session = detail.session
     val data = remember(detail) { buildSessionTimeline(detail) }
+    val mapData = remember(detail, locale) {
+        buildTimelineMapData(
+            detail,
+            session?.let { formatSessionDate(it.date, locale) } ?: "",
+        )
+    }
     var filter by remember { mutableStateOf<String?>(null) }
 
     val visibleRows = remember(data, filter) {
@@ -376,7 +438,15 @@ internal fun SessionTimelineScreen(
             subtitle = session?.let { formatSessionDate(it.date, locale) },
             onBack = onBack,
             backContentDescription = stringResource(R.string.session_back),
-        )
+        ) {
+            if (mapData.stops.isNotEmpty()) {
+                CourierDetailBarAction(
+                    onClick = { onOpenMap(mapData) },
+                    icon = Icons.Outlined.Map,
+                    contentDescription = stringResource(R.string.timeline_map_title),
+                )
+            }
+        }
 
         val filters = listOf(
             null to stringResource(R.string.timeline_filter_all),

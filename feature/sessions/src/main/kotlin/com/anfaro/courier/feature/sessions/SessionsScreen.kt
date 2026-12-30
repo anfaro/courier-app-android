@@ -181,6 +181,9 @@ private sealed interface SessionsDestination {
 @Composable
 fun SessionsRoute(
     onOpenMap: (List<String>) -> Unit = {},
+    onOpenTimelineMap: (com.anfaro.courier.core.data.model.TimelineMapData) -> Unit = {},
+    reopenTimeline: Boolean = false,
+    onReopenTimelineConsumed: () -> Unit = {},
     onOpenCustomer: (String) -> Unit = {},
     onSessionDetailOpen: (Boolean) -> Unit = {},
     onOpenSearch: () -> Unit = {},
@@ -211,6 +214,15 @@ fun SessionsRoute(
     var showTimeline by remember { mutableStateOf(false) }
     LaunchedEffect(selectedSessionId) {
         if (selectedSessionId == null) showTimeline = false
+    }
+    // Returning from the full-screen Map History overlay (which
+    // disposes this route) reopens the timeline for the still-selected
+    // session instead of dropping back to the session detail.
+    LaunchedEffect(reopenTimeline, selectedSessionId) {
+        if (reopenTimeline && selectedSessionId != null) {
+            showTimeline = true
+            onReopenTimelineConsumed()
+        }
     }
 
     // Predictive back (Android 14+): dragging back pulls the current
@@ -436,6 +448,7 @@ fun SessionsRoute(
                 SessionTimelineScreen(
                     detail = effectiveDetail,
                     onBack = { showTimeline = false },
+                    onOpenMap = onOpenTimelineMap,
                 )
             }
         }

@@ -1,10 +1,14 @@
 package com.anfaro.courier.feature.map
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anfaro.courier.core.data.auth.SessionStore
 import com.anfaro.courier.core.data.repository.ClusterRepository
 import com.anfaro.courier.core.data.repository.CustomerRepository
+import com.anfaro.courier.core.data.model.TimelineMapData
 import com.anfaro.courier.core.data.repository.SavedRouteRepository
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.database.entity.CustomerEntity
@@ -14,6 +18,10 @@ import com.anfaro.courier.core.network.RouteCoordinate
 import com.anfaro.courier.core.network.RoutingApi
 import com.anfaro.courier.core.network.SyncApi
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -160,6 +168,150 @@ internal fun planRouteSequence(
     }
     if (start != null) sequence.add(start)
     return orderedIds to sequence
+}
+
+
+// ---------------------------------------------------------------------------
+// Map History (session timeline day map)
+// ---------------------------------------------------------------------------
+
+enum class TimelineMapPhase { Loading, Ready, Offline }
+
+data class TimelineMapUiState(
+    val phase: TimelineMapPhase = TimelineMapPhase.Loading,
+    /** Successful per-leg road geometries, in leg order. Legs without a
+     *  road are simply absent — the line is cut between those pins. */
+    val segments: List<List<RouteCoordinate>> = emptyList(),
+    val completedLegs: Int = 0,
+    val totalLegs: Int = 0,
+)
+
+/**
+ * Orders per-leg results into drawable segments. Legs are keyed by
+ * their index in the eligible-leg list; missing entries (no road) are
+ * skipped, which is what cuts the line. Pure and unit-tested.
+ */
+internal fun buildRoadSegments(
+    legResults: Map<Int, List<RouteCoordinate>>,
+): List<List<RouteCoordinate>> =
+    legResults.entries
+        .sortedBy { it.key }
+        .map { it.value }
+        .filter { it.size >= 2 }
+
+/** Legs eligible for a road line: consecutive located stops where the
+ *  later stop is not separated by a pin-less recorded stop. */
+internal fun timelineMapLegs(
+    data: TimelineMapData,
+): List<Pair<RouteCoordinate, RouteCoordinate>> =
+    data.stops.zipWithNext()
+        .filter { (_, next) -> !next.breakBefore }
+        .map { (from, to) ->
+            RouteCoordinate(from.latitude, from.longitude) to
+                RouteCoordinate(to.latitude, to.longitude)
+        }
+
+internal fun isInternetAvailable(context: Context): Boolean {
+    val manager =
+        context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
+    if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+        return false
+    }
+    return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+}
+
+@HiltViewModel
+class TimelineMapViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val routingApi: RoutingApi,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(TimelineMapUiState())
+    val state: StateFlow<TimelineMapUiState> = _state.asStateFlow()
+
+    // Identity of the payload the current state belongs to, so
+    // recompositions/rotations do not refetch legs already loaded.
+    private var loadedKey: String? = null
+    private var loadJob: Job? = null
+
+    private fun keyOf(data: TimelineMapData): String =
+        (data.sessionId ?: "") + "|" + data.stops.joinToString(",") { it.stopIndex.toString() }
+
+    fun load(data: TimelineMapData) {
+        val key = keyOf(data)
+        if (loadedKey == key && loadJob?.isActive != true &&
+            _state.value.phase != TimelineMapPhase.Offline
+        ) {
+            return
+        }
+        loadedKey = key
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            if (!isInternetAvailable(context)) {
+                _state.value = TimelineMapUiState(phase = TimelineMapPhase.Offline)
+                return@launch
+            }
+            val legs = timelineMapLegs(data)
+            _state.value = TimelineMapUiState(
+                phase = TimelineMapPhase.Loading,
+                totalLegs = legs.size,
+            )
+            if (legs.isEmpty()) {
+                _state.value = TimelineMapUiState(
+                    phase = TimelineMapPhase.Ready,
+                    totalLegs = 0,
+                )
+                return@launch
+            }
+            val results = mutableMapOf<Int, List<RouteCoordinate>>()
+            val gate = Semaphore(6)
+            // Started up front (bounded by the semaphore) so legs fetch
+            // in parallel; awaited in order below for progress updates.
+            val deferred = legs.mapIndexed { index, (from, to) ->
+                async {
+                    gate.withPermit {
+                        routingApi.route(listOf(from, to)).getOrNull()?.coordinates
+                    }?.takeIf { it.size >= 2 }?.let { index to it }
+                }
+            }
+            var completed = 0
+            deferred.forEach { pending ->
+                pending.await()?.let { (index, geometry) -> results[index] = geometry }
+                completed++
+                _state.value = TimelineMapUiState(
+                    phase = TimelineMapPhase.Loading,
+                    segments = buildRoadSegments(results),
+                    completedLegs = completed,
+                    totalLegs = legs.size,
+                )
+            }
+            // Connectivity lost mid-fetch reads as the offline screen;
+            // online with zero road legs is a valid pins-only map.
+            _state.value = if (!isInternetAvailable(context)) {
+                TimelineMapUiState(phase = TimelineMapPhase.Offline)
+            } else {
+                TimelineMapUiState(
+                    phase = TimelineMapPhase.Ready,
+                    segments = buildRoadSegments(results),
+                    completedLegs = legs.size,
+                    totalLegs = legs.size,
+                )
+            }
+        }
+    }
+
+    /** Retry button on the offline screen: forget the loaded key so the
+     *  connectivity gate and leg fetch run again. */
+    fun retry(data: TimelineMapData) {
+        loadedKey = null
+        load(data)
+    }
 }
 
 private val ETC_FORMATTER: DateTimeFormatter =
