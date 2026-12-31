@@ -1372,7 +1372,7 @@ private fun CustomerEditorDialog(
                                     modifier = Modifier
                                         .align(Alignment.CenterEnd)
                                         .fillMaxHeight()
-                                        .width(28.dp)
+                                        .width(44.dp)
                                         .background(
                                             androidx.compose.ui.graphics.Brush.horizontalGradient(
                                                 listOf(
