@@ -112,6 +112,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.SkeletonBox
 import com.anfaro.courier.core.designsystem.components.CourierStatTile
 import com.anfaro.courier.core.designsystem.components.CourierSearchField
 import com.anfaro.courier.core.designsystem.components.CourierDetailAppBar
@@ -2042,6 +2043,96 @@ private fun DangerZoneCard(
     }
 }
 
+/** Layout-matched loading skeleton for the performance screen:
+ *  stat tiles, earnings rows, then session/visit rows. */
+@Composable
+private fun PerformanceSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        SkeletonBox(
+            modifier = Modifier.width(130.dp).height(14.dp),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            repeat(2) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    repeat(2) {
+                        SkeletonBox(
+                            modifier = Modifier.fillMaxWidth().height(96.dp),
+                            shape = RoundedCornerShape(24.dp),
+                        )
+                    }
+                }
+            }
+        }
+        SkeletonBox(
+            modifier = Modifier.width(90.dp).height(14.dp),
+        )
+        SkeletonBox(
+            modifier = Modifier.width(190.dp).height(34.dp),
+        )
+        SkeletonBox(
+            modifier = Modifier.width(230.dp).height(12.dp),
+        )
+        repeat(5) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SkeletonBox(modifier = Modifier.width(110.dp).height(14.dp))
+                    SkeletonBox(modifier = Modifier.width(70.dp).height(12.dp))
+                }
+                SkeletonBox(modifier = Modifier.width(76.dp).height(14.dp))
+            }
+        }
+        SkeletonBox(
+            modifier = Modifier.width(140.dp).height(14.dp),
+        )
+        repeat(4) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SkeletonBox(modifier = Modifier.width(110.dp).height(14.dp))
+                    SkeletonBox(modifier = Modifier.width(90.dp).height(12.dp))
+                }
+                SkeletonBox(
+                    modifier = Modifier.width(72.dp).height(24.dp),
+                    shape = CircleShape,
+                )
+            }
+        }
+        SkeletonBox(
+            modifier = Modifier.width(120.dp).height(14.dp),
+        )
+        repeat(4) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SkeletonBox(modifier = Modifier.width(130.dp).height(14.dp))
+                    SkeletonBox(modifier = Modifier.width(90.dp).height(12.dp))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun AdminUserPerformanceScreen(
     state: AdminUiState,
@@ -2062,12 +2153,7 @@ private fun AdminUserPerformanceScreen(
         ) {
 
         when {
-            state.performanceLoading -> Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
+            state.performanceLoading -> PerformanceSkeleton()
             state.performanceError != null || performance == null -> Box(
                 modifier = Modifier
                     .fillMaxSize()
