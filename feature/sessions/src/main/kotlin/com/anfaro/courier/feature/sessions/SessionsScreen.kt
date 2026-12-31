@@ -3234,7 +3234,7 @@ private fun SessionDateDialog(
             val weekdayFmt = java.time.format.DateTimeFormatter.ofPattern("EE", locale)
             (0..6).forEach { offset ->
                 Text(
-                    text = firstDayOfWeek.plus(offset.toLong()).format(weekdayFmt),
+                    text = weekdayFmt.format(firstDayOfWeek.plus(offset.toLong())),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
