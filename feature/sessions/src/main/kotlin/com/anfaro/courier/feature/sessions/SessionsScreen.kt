@@ -17,6 +17,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import com.anfaro.courier.core.designsystem.theme.CourierMotion
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -65,11 +67,21 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.KeyboardArrowRight
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.KeyboardType
+import java.time.YearMonth
+import java.time.DayOfWeek
+import java.time.temporal.WeekFields
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -85,9 +97,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -3054,7 +3063,102 @@ private fun deliveryStatusText(status: String): String = stringResource(
     },
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Month grid cells (null = blank), padded to whole weeks. */
+internal fun buildMonthGrid(
+    month: YearMonth,
+    firstDayOfWeek: DayOfWeek,
+): List<LocalDate?> {
+    val first = month.atDay(1)
+    val offset = (first.dayOfWeek.value - firstDayOfWeek.value + 7) % 7
+    val days = (1..month.lengthOfMonth()).map { month.atDay(it) }
+    val total = ((offset + days.size + 6) / 7) * 7
+    return List(offset) { null } + days + List(total - offset - days.size) { null }
+}
+
+/** Parses the two time fields; blank/invalid parts fall back to [fallback]. */
+internal fun parseTimeFields(hourText: String, minuteText: String, fallback: LocalTime): LocalTime {
+    val hour = hourText.toIntOrNull()?.coerceIn(0, 23) ?: fallback.hour
+    val minute = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: fallback.minute
+    return LocalTime.of(hour, minute)
+}
+
+/**
+ * Shared in-brand shell for the date/time picker dialogs: tonal
+ * surface + hairline border (same language as CourierCard/sheets),
+ * small uppercase title, Cancel/confirm footer.
+ */
+@Composable
+private fun CourierPickerDialogShell(
+    title: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    confirmEnabled: Boolean = true,
+    busy: Boolean = false,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    Dialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 360.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shadowElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title.uppercase(locale),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onDismiss, enabled = !busy) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.cd_session_close),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                content()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onDismiss, enabled = !busy) {
+                        Text(stringResource(R.string.session_cancel))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(onClick = onConfirm, enabled = confirmEnabled && !busy) {
+                        if (busy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Text(confirmLabel)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SessionDateDialog(
     title: String,
@@ -3063,76 +3167,158 @@ private fun SessionDateDialog(
     onDismiss: () -> Unit,
     onConfirm: (String, (Result<Unit>) -> Unit) -> Unit,
 ) {
+    val locale = LocalConfiguration.current.locales[0]
     val initial = remember(initialDate) {
         runCatching { LocalDate.parse(initialDate.trim()) }.getOrDefault(LocalDate.now())
     }
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-    )
+    var selected by remember(initialDate) { mutableStateOf(initial) }
+    var visibleMonth by remember(initialDate) { mutableStateOf(YearMonth.from(initial)) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val genericError = stringResource(R.string.session_error_generic)
-    val pickDateRequired = stringResource(R.string.session_date_pick_required)
+    val firstDayOfWeek = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
+    val today = LocalDate.now()
 
-    DatePickerDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (saving) return@Button
-                    val millis = datePickerState.selectedDateMillis
-                    if (millis == null) {
-                        error = pickDateRequired
-                        return@Button
-                    }
-                    val date = Instant.ofEpochMilli(millis)
-                        .atZone(ZoneOffset.UTC)
-                        .toLocalDate()
-                        .toString()
-                    saving = true
-                    error = null
-                    onConfirm(date) { result ->
-                        saving = false
-                        result.onFailure { error = it.message ?: genericError }
-                    }
-                },
-                enabled = !saving && datePickerState.selectedDateMillis != null,
-            ) {
-                if (saving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                    )
-                } else {
-                    Text(confirmLabel)
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) {
-                Text(stringResource(R.string.session_cancel))
+    CourierPickerDialogShell(
+        title = title,
+        confirmLabel = confirmLabel,
+        onDismiss = onDismiss,
+        busy = saving,
+        onConfirm = {
+            if (saving) return@CourierPickerDialogShell
+            saving = true
+            error = null
+            onConfirm(selected.toString()) { result ->
+                saving = false
+                result.onFailure { error = it.message ?: genericError }
             }
         },
     ) {
-        Column {
-            DatePicker(
-                state = datePickerState,
-                title = { Text(text = title) },
-            )
-            val currentError = error
-            if (!currentError.isNullOrBlank()) {
-                Text(
-                    text = currentError,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        Text(
+            text = formatSessionDate(selected.toString(), locale),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = { visibleMonth = visibleMonth.minusMonths(1) },
+                enabled = !saving,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.KeyboardArrowLeft,
+                    contentDescription = stringResource(R.string.earnings_period_prev),
+                    modifier = Modifier.size(20.dp),
                 )
             }
+            Text(
+                text = visibleMonth.format(
+                    java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", locale),
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = { visibleMonth = visibleMonth.plusMonths(1) },
+                enabled = !saving,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.KeyboardArrowRight,
+                    contentDescription = stringResource(R.string.earnings_period_next),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            val weekdayFmt = java.time.format.DateTimeFormatter.ofPattern("EE", locale)
+            (0..6).forEach { offset ->
+                Text(
+                    text = firstDayOfWeek.plus(offset.toLong()).format(weekdayFmt),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            buildMonthGrid(visibleMonth, firstDayOfWeek).chunked(7).forEach { week ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    week.forEach { date ->
+                        Box(
+                            modifier = Modifier.weight(1f).height(40.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (date != null) {
+                                val isSelected = date == selected
+                                val isToday = date == today
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                androidx.compose.ui.graphics.Color.Transparent
+                                            },
+                                        )
+                                        .then(
+                                            if (isToday && !isSelected) {
+                                                Modifier.border(
+                                                    1.dp,
+                                                    MaterialTheme.colorScheme.primary,
+                                                    CircleShape,
+                                                )
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                        .clickable(enabled = !saving) { selected = date },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = date.dayOfMonth.toString(),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(
+                onClick = {
+                    val now = LocalDate.now()
+                    selected = now
+                    visibleMonth = YearMonth.from(now)
+                },
+                enabled = !saving,
+                shape = CircleShape,
+            ) {
+                Text(stringResource(R.string.picker_today))
+            }
+        }
+        val currentError = error
+        if (!currentError.isNullOrBlank()) {
+            Text(
+                text = currentError,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SessionTimePickerDialog(
     initialTime: LocalTime,
@@ -3143,57 +3329,154 @@ private fun SessionTimePickerDialog(
     onDismiss: () -> Unit,
     onConfirm: (LocalTime) -> Unit,
 ) {
-    val context = LocalContext.current
-    val timePickerState = rememberTimePickerState(
-        initialHour = initialTime.hour,
-        initialMinute = initialTime.minute,
-        is24Hour = DateFormat.is24HourFormat(context),
-    )
+    var hourText by remember(initialTime) {
+        mutableStateOf(String.format("%02d", initialTime.hour))
+    }
+    var minuteText by remember(initialTime) {
+        mutableStateOf(String.format("%02d", initialTime.minute))
+    }
+    var focusedHour by remember { mutableStateOf(true) }
 
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(title) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TimePicker(state = timePickerState)
-                if (!error.isNullOrBlank()) {
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+    fun step(delta: Int) {
+        if (focusedHour) {
+            val next = (((hourText.toIntOrNull() ?: initialTime.hour) + delta) % 24 + 24) % 24
+            hourText = String.format("%02d", next)
+        } else {
+            val next = (((minuteText.toIntOrNull() ?: initialTime.minute) + delta) % 60 + 60) % 60
+            minuteText = String.format("%02d", next)
+        }
+    }
+
+    CourierPickerDialogShell(
+        title = title,
+        confirmLabel = confirmLabel,
+        onDismiss = onDismiss,
+        busy = busy,
+        onConfirm = { onConfirm(parseTimeFields(hourText, minuteText, initialTime)) },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PickerTimeField(
+                value = hourText,
+                focused = focusedHour,
+                onFocus = { focusedHour = true },
+                onValueChange = { changed ->
+                    hourText = changed
+                    if (changed.length == 2) focusedHour = false
+                },
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = ":",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            PickerTimeField(
+                value = minuteText,
+                focused = !focusedHour,
+                onFocus = { focusedHour = false },
+                onValueChange = { minuteText = it },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            IconButton(onClick = { step(-1) }, enabled = !busy) {
+                Icon(
+                    imageVector = Icons.Outlined.Remove,
+                    contentDescription = stringResource(R.string.cd_session_decrease),
+                    modifier = Modifier.size(22.dp),
+                )
             }
-        },
-        confirmButton = {
-            Button(
+            Spacer(Modifier.width(24.dp))
+            IconButton(onClick = { step(1) }, enabled = !busy) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = stringResource(R.string.cd_session_increase),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(
                 onClick = {
-                    if (!busy) {
-                        onConfirm(LocalTime.of(timePickerState.hour, timePickerState.minute))
-                    }
+                    val now = LocalTime.now()
+                    hourText = String.format("%02d", now.hour)
+                    minuteText = String.format("%02d", now.minute)
                 },
                 enabled = !busy,
+                shape = CircleShape,
             ) {
-                if (busy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                    )
-                } else {
-                    Text(confirmLabel)
+                Text(stringResource(R.string.picker_now))
+            }
+        }
+        if (!error.isNullOrBlank()) {
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PickerTimeField(
+    value: String,
+    focused: Boolean,
+    onFocus: () -> Unit,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(focused) {
+        if (focused) runCatching { focusRequester.requestFocus() }
+    }
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onFocus,
+        modifier = modifier.height(64.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = if (focused) scheme.primaryContainer else scheme.surfaceContainerHigh,
+        contentColor = scheme.onSurface,
+        border = BorderStroke(
+            if (focused) 2.dp else 1.dp,
+            if (focused) scheme.primary else scheme.outlineVariant,
+        ),
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = { changed ->
+                onValueChange(changed.filter { it.isDigit() }.take(2))
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .focusRequester(focusRequester)
+                .onFocusChanged { if (it.isFocused) onFocus() },
+            textStyle = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                color = scheme.onSurface,
+            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            cursorBrush = SolidColor(scheme.primary),
+            decorationBox = { inner ->
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    inner()
                 }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
-                Text(stringResource(R.string.session_cancel))
-            }
-        },
-    )
+            },
+        )
+    }
 }
 
 @Composable

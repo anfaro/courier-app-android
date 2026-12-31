@@ -155,4 +155,6 @@
     <string name="session_top_customers_collapse">Ciutkan daftar pelanggan teratas</string>
     <string name="timeline_map_title">Riwayat Peta</string>
     <string name="session_top_customer_a11y">Peringkat %1$d, %2$s, %3$d dari %4$d terkirim</string>
+    <string name="picker_today">Hari ini</string>
+    <string name="picker_now">Sekarang</string>
 </resources>
