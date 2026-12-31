@@ -112,6 +112,7 @@ import com.anfaro.courier.core.data.util.StagedPhotos
 import com.anfaro.courier.core.data.util.LocationPickStore
 import com.anfaro.courier.core.data.util.CurrentLocationFetcher
 import com.anfaro.courier.core.designsystem.components.HousePhotoField
+import com.anfaro.courier.core.designsystem.components.CourierTextField
 import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
 import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
 import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
@@ -147,8 +148,6 @@ fun CustomersRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val editor by viewModel.editorState.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
-    val visits by viewModel.visits.collectAsStateWithLifecycle()
-    val activeVisit by viewModel.activeVisit.collectAsStateWithLifecycle()
     val detail by viewModel.detailState.collectAsStateWithLifecycle()
     val deliveryHistory by viewModel.deliveryHistoryState.collectAsStateWithLifecycle()
     var showDeliveryHistory by remember { mutableStateOf(false) }
@@ -390,8 +389,6 @@ fun CustomersRoute(
     CustomerEditorDialog(
             state = editor,
             clusters = state.clusters,
-            visits = visits,
-            activeVisit = activeVisit,
             onDismiss = viewModel::dismissEditor,
             onNameChange = viewModel::onNameChange,
             onPhoneChange = viewModel::onPhoneChange,
@@ -400,8 +397,6 @@ fun CustomersRoute(
             onAccessInfoChange = viewModel::onAccessInfoChange,
             onNotesChange = viewModel::onNotesChange,
             onToggleCluster = viewModel::toggleClusterSelection,
-            onCheckIn = viewModel::checkIn,
-            onCheckOut = viewModel::checkOut,
             onSave = viewModel::saveCustomer,
             onDelete = viewModel::deleteCustomer,
             onLatitudeChange = viewModel::onLatitudeChange,
@@ -1096,8 +1091,6 @@ private fun CustomerClusterChip(
 private fun CustomerEditorDialog(
     state: CustomerEditorState?,
     clusters: List<ClusterEntity>,
-    visits: List<CustomerVisitEntity>,
-    activeVisit: CustomerVisitEntity?,
     onDismiss: () -> Unit,
     onNameChange: (String) -> Unit,
     onPhoneChange: (String) -> Unit,
@@ -1106,8 +1099,6 @@ private fun CustomerEditorDialog(
     onAccessInfoChange: (String) -> Unit,
     onNotesChange: (String) -> Unit,
     onToggleCluster: (String) -> Unit,
-    onCheckIn: (String, (Result<String>) -> Unit) -> Unit,
-    onCheckOut: (String, (Result<Unit>) -> Unit) -> Unit,
     onSave: () -> Unit,
     onDelete: (String) -> Unit,
     onLatitudeChange: (String) -> Unit = {},
@@ -1134,16 +1125,6 @@ private fun CustomerEditorDialog(
     ) {
         val state = effectiveState ?: return@CourierModalBottomSheet
     var confirmDelete by remember(state.customerId) { mutableStateOf(false) }
-    var showCheckInDialog by remember(state.customerId) { mutableStateOf(false) }
-    var checkInNotes by remember(state.customerId) { mutableStateOf("") }
-    var checkInBusy by remember(state.customerId) { mutableStateOf(false) }
-    var checkOutBusy by remember(state.customerId) { mutableStateOf(false) }
-    var visitMessage by remember(state.customerId) { mutableStateOf<String?>(null) }
-    val visitRecordedText = stringResource(R.string.customer_visit_recorded)
-    val checkedOutText = stringResource(R.string.customer_checked_out)
-    val checkInFailedText = stringResource(R.string.customer_check_in_failed)
-    val checkOutFailedText = stringResource(R.string.customer_check_out_failed)
-    val visitOkText = stringResource(R.string.customer_ok)
     val editorContext = LocalContext.current
     val editorScope = rememberCoroutineScope()
     var locating by remember(state.customerId) { mutableStateOf(false) }
@@ -1225,68 +1206,66 @@ private fun CustomerEditorDialog(
                             .padding(top = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        OutlinedTextField(
+                        CourierTextField(
                             value = state.name,
                             onValueChange = onNameChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.customer_name)) },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
+                            label = stringResource(R.string.customer_name),
                         )
-                        OutlinedTextField(
+                        CourierTextField(
                             value = state.phoneNumber,
                             onValueChange = onPhoneChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.customer_phone)) },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
+                            label = stringResource(R.string.customer_phone),
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone,
                         )
-                        OutlinedTextField(
+                        CourierTextField(
                             value = state.address,
                             onValueChange = onAddressChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.customer_address)) },
-                            shape = MaterialTheme.shapes.medium,
-                        )
-                        Text(
-                            text = stringResource(R.string.customer_location_title),
-                            style = MaterialTheme.typography.titleMedium,
+                            label = stringResource(R.string.customer_address),
+                            singleLine = false,
                         )
                         val hasCoords = state.latitude.isNotBlank() || state.longitude.isNotBlank()
-                        Text(
-                            text = if (hasCoords) {
-                                "${state.latitude}, ${state.longitude}"
-                            } else {
-                                stringResource(R.string.customer_location_none)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(R.string.customer_location_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (hasCoords) {
+                                TextButton(
+                                    onClick = onClearLocation,
+                                    enabled = !state.isSaving,
+                                    colors = ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error,
+                                    ),
+                                ) {
+                                    Text(stringResource(R.string.customer_location_clear))
+                                }
+                            }
+                        }
+                        if (!hasCoords) {
+                            Text(
+                                text = stringResource(R.string.customer_location_none),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OutlinedTextField(
+                            CourierTextField(
                                 value = state.latitude,
                                 onValueChange = onLatitudeChange,
+                                label = stringResource(R.string.customer_latitude),
                                 modifier = Modifier.weight(1f),
-                                label = { Text(stringResource(R.string.customer_latitude)) },
-                                singleLine = true,
-                                shape = MaterialTheme.shapes.medium,
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
-                                ),
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
                             )
-                            OutlinedTextField(
+                            CourierTextField(
                                 value = state.longitude,
                                 onValueChange = onLongitudeChange,
+                                label = stringResource(R.string.customer_longitude),
                                 modifier = Modifier.weight(1f),
-                                label = { Text(stringResource(R.string.customer_longitude)) },
-                                singleLine = true,
-                                shape = MaterialTheme.shapes.medium,
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
-                                ),
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
                             )
                         }
                         Row(
@@ -1340,17 +1319,6 @@ private fun CustomerEditorDialog(
                                 Text(stringResource(R.string.customer_location_pick_map))
                             }
                         }
-                        if (hasCoords) {
-                            TextButton(
-                                onClick = onClearLocation,
-                                enabled = !state.isSaving,
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error,
-                                ),
-                            ) {
-                                Text(stringResource(R.string.customer_location_clear))
-                            }
-                        }
                         locationError?.let { msg ->
                             Text(
                                 text = msg,
@@ -1358,27 +1326,22 @@ private fun CustomerEditorDialog(
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
-                        OutlinedTextField(
+                        CourierTextField(
                             value = state.landmark,
                             onValueChange = onLandmarkChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.customer_landmark)) },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
+                            label = stringResource(R.string.customer_landmark),
                         )
-                        OutlinedTextField(
+                        CourierTextField(
                             value = state.accessInfo,
                             onValueChange = onAccessInfoChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.customer_access_info)) },
-                            shape = MaterialTheme.shapes.medium,
+                            label = stringResource(R.string.customer_access_info),
+                            singleLine = false,
                         )
-                        OutlinedTextField(
+                        CourierTextField(
                             value = state.notes,
                             onValueChange = onNotesChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.customer_notes)) },
-                            shape = MaterialTheme.shapes.medium,
+                            label = stringResource(R.string.customer_notes),
+                            singleLine = false,
                         )
 
                         Text(
@@ -1392,17 +1355,33 @@ private fun CustomerEditorDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else {
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                clusters.forEach { cluster ->
-                                    FilterChip(
-                                        selected = cluster.id in state.selectedClusterIds,
-                                        onClick = { onToggleCluster(cluster.id) },
-                                        label = { Text(cluster.name) },
-                                    )
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    clusters.forEach { cluster ->
+                                        FilterChip(
+                                            selected = cluster.id in state.selectedClusterIds,
+                                            onClick = { onToggleCluster(cluster.id) },
+                                            label = { Text(cluster.name) },
+                                        )
+                                    }
                                 }
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .fillMaxHeight()
+                                        .width(28.dp)
+                                        .background(
+                                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                                listOf(
+                                                    androidx.compose.ui.graphics.Color.Transparent,
+                                                    MaterialTheme.colorScheme.surface,
+                                                ),
+                                            ),
+                                        ),
+                                )
                             }
                         }
 
@@ -1430,27 +1409,6 @@ private fun CustomerEditorDialog(
                             )
                         }
 
-                        if (state.isExisting) {
-                            Spacer(Modifier.height(4.dp))
-                            VisitHistorySection(
-                                visits = visits,
-                                activeVisit = activeVisit,
-                                checkOutBusy = checkOutBusy,
-                                onCheckInClick = { showCheckInDialog = true },
-                                onCheckOut = { visit ->
-                                    checkOutBusy = true
-                                    onCheckOut(visit.id) { result ->
-                                        checkOutBusy = false
-                                        result.onSuccess {
-                                            visitMessage = checkedOutText
-                                        }.onFailure { error ->
-                                            visitMessage = error.message ?: checkOutFailedText
-                                        }
-                                    }
-                                },
-                            )
-                        }
-
                         val error = state.error
                         if (!error.isNullOrBlank()) {
                             Text(
@@ -1470,11 +1428,12 @@ private fun CustomerEditorDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (state.isExisting) {
-                            TextButton(
+                            Button(
                                 onClick = { confirmDelete = true },
                                 enabled = !state.isSaving,
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
                                 ),
                             ) {
                                 Icon(
@@ -1539,83 +1498,6 @@ private fun CustomerEditorDialog(
         )
     }
 
-    if (showCheckInDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                if (!checkInBusy) showCheckInDialog = false
-            },
-            title = { Text(stringResource(R.string.customer_check_in)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(R.string.customer_visit_notes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedTextField(
-                        value = checkInNotes,
-                        onValueChange = { checkInNotes = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 3,
-                        shape = MaterialTheme.shapes.medium,
-                        placeholder = {
-                            Text(stringResource(R.string.customer_visit_notes_placeholder))
-                        },
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !checkInBusy,
-                    onClick = {
-                        checkInBusy = true
-                        onCheckIn(checkInNotes) { result ->
-                            checkInBusy = false
-                            result.onSuccess {
-                                showCheckInDialog = false
-                                checkInNotes = ""
-                                visitMessage = visitRecordedText
-                            }.onFailure { error ->
-                                visitMessage = error.message ?: checkInFailedText
-                            }
-                        }
-                    },
-                ) {
-                    if (checkInBusy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text(stringResource(R.string.customer_check_in))
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    enabled = !checkInBusy,
-                    onClick = {
-                        showCheckInDialog = false
-                        checkInNotes = ""
-                    },
-                ) {
-                    Text(stringResource(R.string.customer_cancel))
-                }
-            },
-        )
-    }
-
-    visitMessage?.let { text ->
-        AlertDialog(
-            onDismissRequest = { visitMessage = null },
-            title = { Text(text) },
-            confirmButton = {
-                TextButton(onClick = { visitMessage = null }) {
-                    Text(visitOkText)
-                }
-            },
-        )
-    }
     }
 }
 

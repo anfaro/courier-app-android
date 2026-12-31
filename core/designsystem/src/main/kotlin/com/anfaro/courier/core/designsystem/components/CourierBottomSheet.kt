@@ -155,6 +155,11 @@ fun CourierModalBottomSheet(
                             expandedOffset = offset
                             presence?.cancelFallback()
                         }
+                        // A stale offset snap during opening can pin the
+                        // background at partial scale (barely visible for
+                        // short sheets); settling Expanded always tweens
+                        // progress back to fully shown.
+                        presence?.animateToShown()
                     }
                     val base = expandedOffset ?: return@collect
                     val totalHeight = sheetHeightPx + if (dragHandle != null) handleHeightPx.toInt() else 0

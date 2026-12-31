@@ -208,21 +208,21 @@ fun HousePhotoField(
                         Surface(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(4.dp)
-                                .size(26.dp),
+                                .padding(5.dp)
+                                .size(24.dp),
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
+                            color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f),
+                            contentColor = androidx.compose.ui.graphics.Color.White,
                         ) {
                             IconButton(
                                 onClick = { onRemovePhoto(entry) },
                                 enabled = !isUploading && !busy,
-                                modifier = Modifier.size(26.dp),
+                                modifier = Modifier.size(24.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
                                     contentDescription = removeContentDescription,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(14.dp),
                                 )
                             }
                         }

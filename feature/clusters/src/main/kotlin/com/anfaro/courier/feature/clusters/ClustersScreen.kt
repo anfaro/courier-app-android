@@ -79,6 +79,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.database.dao.ClusterWithCount
 import com.anfaro.courier.core.database.entity.ClusterEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierTextField
 import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
 import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
@@ -413,26 +414,19 @@ private fun ClusterEditorDialog(
                 }
 
                 Column(
-                    modifier = Modifier
-                        .heightIn(max = 520.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(top = 12.dp),
+                    modifier = Modifier.padding(top = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    OutlinedTextField(
+                    CourierTextField(
                         value = state.name,
                         onValueChange = onNameChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.cluster_name)) },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
+                        label = stringResource(R.string.cluster_name),
                     )
-                    OutlinedTextField(
+                    CourierTextField(
                         value = state.notes,
                         onValueChange = onNotesChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.cluster_notes)) },
-                        shape = MaterialTheme.shapes.medium,
+                        label = stringResource(R.string.cluster_notes),
+                        singleLine = false,
                     )
                     val error = state.error
                     if (!error.isNullOrBlank()) {
@@ -453,11 +447,12 @@ private fun ClusterEditorDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (state.isExisting) {
-                        TextButton(
+                        Button(
                             onClick = { confirmDelete = true },
                             enabled = !state.isSaving,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
                             ),
                         ) {
                             Icon(
