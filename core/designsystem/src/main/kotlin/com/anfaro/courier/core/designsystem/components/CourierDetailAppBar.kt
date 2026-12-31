@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
  * timeline, customer, cluster). The shell hides its own header while
  * these are open (single-pane), so this bar is the app bar: it applies
  * the status-bar inset itself and ends with a 1dp divider. Back is a
- * plain borderless 40dp button with a 20dp glyph.
+ * plain borderless button with an 18dp glyph (48dp touch target).
  *
  * @param actions trailing actions rendered after the title column
  * (typically [CourierDetailBarAction] circles and/or a pill button).
@@ -63,12 +63,12 @@ fun CourierDetailAppBar(
             ) {
                 IconButton(
                     onClick = onBack,
-                    modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = backContentDescription,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
                 Column(
@@ -104,7 +104,7 @@ fun CourierDetailAppBar(
     }
 }
 
-/** Bordered 40dp circular icon action for [CourierDetailAppBar]. */
+/** Bordered 36dp circular icon action for [CourierDetailAppBar]. */
 @Composable
 fun CourierDetailBarAction(
     onClick: () -> Unit,
@@ -113,7 +113,7 @@ fun CourierDetailBarAction(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier.size(40.dp),
+        modifier = modifier.size(36.dp),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -121,12 +121,12 @@ fun CourierDetailBarAction(
     ) {
         IconButton(
             onClick = onClick,
-            modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
+            modifier = Modifier.size(36.dp),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
     }

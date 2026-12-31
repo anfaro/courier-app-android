@@ -859,7 +859,7 @@ private fun GlassHeader(
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             val showWordmark = maxWidth >= 600.dp
             Row(
@@ -868,25 +868,29 @@ private fun GlassHeader(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (overlay != null) {
-                    // Borderless 40dp disc (matches the session/incoming
-                    // custom bar); the bordered/shadowed ~48dp circle read
-                    // oversized next to it. Touch target stays >=48dp.
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = tokens.textSecondary,
+                    // 36dp disc inside a 48dp touch target: the Surface had no
+                    // size of its own before, so it wrapped
+                    // the min-48 IconButton and rendered oversized.
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(48.dp),
                     ) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(40.dp),
+                        Surface(
+                            modifier = Modifier.size(36.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = tokens.textSecondary,
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ChevronLeft,
-                                contentDescription = stringResource(R.string.cd_map_back),
-                                modifier = Modifier.size(20.dp),
-                            )
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ChevronLeft,
+                                    contentDescription = stringResource(R.string.cd_map_back),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
                     Text(
@@ -1007,26 +1011,34 @@ private fun GlassHeader(
                     }
                 }
 
-                // Avatar (always visible, like the web header)
+                // Avatar (always visible, like the web header): 36dp disc
+                // inside a 48dp touch target.
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                            shape = CircleShape,
-                        )
                         .clickable(onClick = onAvatarClick),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = userName.firstOrNull()?.uppercase() ?: "?",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                                shape = CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = userName.firstOrNull()?.uppercase() ?: "?",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         }

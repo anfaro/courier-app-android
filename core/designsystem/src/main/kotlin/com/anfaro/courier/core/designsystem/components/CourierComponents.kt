@@ -75,6 +75,7 @@ fun CourierTextField(
     singleLine: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
     placeholder: String? = null,
+    prefix: String? = null,
 ) {
     Column(
         modifier = modifier,
@@ -93,6 +94,15 @@ fun CourierTextField(
             singleLine = singleLine,
             shape = RoundedCornerShape(16.dp),
             placeholder = placeholder?.let { { Text(it) } },
+            prefix = prefix?.let {
+                {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             colors = OutlinedTextFieldDefaults.colors(
                 // Highest fill + a rest border: High fill alone sits

@@ -38,6 +38,13 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.SyncProblem
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,6 +69,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.database.entity.OutboxMutationEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierTextField
 import com.anfaro.courier.core.designsystem.components.CourierSpacing
 import com.anfaro.courier.core.designsystem.components.rememberCourierNotifier
 import com.anfaro.courier.core.designsystem.components.SectionHeader
@@ -73,6 +81,7 @@ import com.anfaro.courier.core.designsystem.theme.ColorPalette
 import com.anfaro.courier.core.designsystem.theme.LocalCourierTokens
 import com.anfaro.courier.core.designsystem.theme.ThemeMode
 import java.time.Instant
+import java.util.Locale
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -138,7 +147,7 @@ fun SettingsScreen(
         state.lastSyncAt?.let { millis ->
             Instant.ofEpochMilli(millis)
                 .atZone(ZoneId.systemDefault())
-                .format(DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm", locale))
+                .format(DateTimeFormatter.ofPattern("d MMM, HH:mm", locale))
         }
     } ?: stringResource(R.string.settings_never)
 
@@ -213,30 +222,27 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    OutlinedTextField(
+                    CourierTextField(
                         value = state.name,
                         onValueChange = onNameChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.settings_name)) },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
+                        label = stringResource(R.string.settings_name),
                     )
-                    OutlinedTextField(
+                    CourierTextField(
                         value = state.rate,
                         onValueChange = onRateChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.settings_rate)) },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        label = stringResource(R.string.settings_rate),
+                        prefix = "Rp",
+                        keyboardType = KeyboardType.Number,
                     )
                     ToggleRow(
                         title = stringResource(R.string.settings_target_system),
+                        icon = Icons.Outlined.MyLocation,
                         checked = state.targetSystem,
                         onCheckedChange = onTargetSystemChange,
                     )
                     ToggleRow(
                         title = stringResource(R.string.settings_get_geocode),
+                        icon = Icons.Outlined.Place,
                         checked = state.getGeocode,
                         onCheckedChange = onGetGeocodeChange,
                     )
@@ -248,51 +254,20 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    Row(
+                    Button(
+                        onClick = onSaveProfile,
+                        enabled = !state.isSaving,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
                     ) {
-                        Button(
-                            onClick = onSaveProfile,
-                            enabled = !state.isSaving,
-                        ) {
-                            if (state.isSaving) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                            } else {
-                                Text(stringResource(R.string.settings_save))
-                            }
+                        if (state.isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Text(stringResource(R.string.settings_save))
                         }
                     }
-                }
-            }
-        }
-
-        item {
-            SectionHeader(title = stringResource(R.string.settings_section_account))
-        }
-        item {
-            CourierCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(CourierSpacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    LabeledValue(
-                        label = stringResource(R.string.settings_email),
-                        value = state.email.ifBlank { "—" },
-                    )
-                    LabeledValue(
-                        label = stringResource(R.string.settings_role),
-                        value = when (state.role) {
-                            "superadmin" -> stringResource(R.string.settings_role_admin)
-                            "courier", "" -> stringResource(R.string.settings_role_courier)
-                            else -> state.role
-                        },
-                    )
                 }
             }
         }
@@ -330,11 +305,11 @@ fun SettingsScreen(
                 ) {
                     LabeledValue(
                         label = stringResource(R.string.settings_pending),
-                        value = state.pendingCount.toString(),
+                        value = formatSettingsCount(state.pendingCount.toLong()),
                     )
                     LabeledValue(
                         label = stringResource(R.string.settings_issues_count),
-                        value = state.issueCount.toString(),
+                        value = formatSettingsCount(state.issueCount.toLong()),
                     )
                     LabeledValue(
                         label = stringResource(R.string.settings_last_sync),
@@ -342,7 +317,7 @@ fun SettingsScreen(
                     )
                     LabeledValue(
                         label = stringResource(R.string.settings_cursor),
-                        value = state.cursor?.toString() ?: "—",
+                        value = state.cursor?.let { formatSettingsCount(it) } ?: "—",
                     )
                     LabeledValue(
                         label = stringResource(R.string.settings_server),
@@ -414,6 +389,13 @@ fun SettingsScreen(
                         OutlinedButton(
                             onClick = { confirmFullResync = true },
                             enabled = !syncState.isSyncing,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error,
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.error.copy(alpha = 0.5f),
+                            ),
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(stringResource(R.string.settings_full_resync))
@@ -428,10 +410,35 @@ fun SettingsScreen(
 
         if (state.issues.isNotEmpty()) {
             item {
-                SectionHeader(title = stringResource(R.string.settings_section_issues))
+                SectionHeader(
+                    title = stringResource(R.string.settings_section_issues),
+                    trailing = {
+                        Text(
+                            text = formatSettingsCount(state.issues.size.toLong()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
             }
-            items(state.issues, key = { it.id }) { issue ->
-                IssueCard(issue = issue)
+            item {
+                CourierCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(CourierSpacing.lg),
+                    ) {
+                        state.issues.forEachIndexed { index, issue ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.padding(start = 48.dp),
+                                )
+                            }
+                            IssueRow(issue = issue)
+                        }
+                    }
+                }
             }
         }
     }
@@ -465,11 +472,32 @@ private fun ToggleRow(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (icon != null) {
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge,
@@ -481,6 +509,9 @@ private fun ToggleRow(
         )
     }
 }
+
+private fun formatSettingsCount(value: Long): String =
+    java.text.NumberFormat.getNumberInstance(Locale.getDefault()).format(value)
 
 @Composable
 private fun LabeledValue(
@@ -501,61 +532,85 @@ private fun LabeledValue(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-private fun IssueCard(issue: OutboxMutationEntity) {
-    CourierCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(CourierSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+private fun IssueRow(issue: OutboxMutationEntity) {
+    val lastError = issue.lastError
+    val displayError = when {
+        issue.type == "photo.upload" && (lastError?.contains("timeout", ignoreCase = true) == true || lastError?.contains("timed out", ignoreCase = true) == true) ->
+            stringResource(R.string.settings_photo_timeout)
+        issue.type == "photo.upload" && issue.status == "FAILED" ->
+            stringResource(R.string.settings_photo_failed)
+        else -> lastError
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(
+            modifier = Modifier.size(36.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = issue.type,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = issue.status,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
+                Icon(
+                    imageVector = Icons.Outlined.SyncProblem,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
                 )
             }
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = issue.type,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 text = issue.entityId,
                 style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            val lastError = issue.lastError
-            val displayError = when {
-                issue.type == "photo.upload" && (lastError?.contains("timeout", ignoreCase = true) == true || lastError?.contains("timed out", ignoreCase = true) == true) ->
-                    stringResource(R.string.settings_photo_timeout)
-                issue.type == "photo.upload" && issue.status == "FAILED" ->
-                    stringResource(R.string.settings_photo_failed)
-                else -> lastError
-            }
             if (!displayError.isNullOrBlank()) {
                 Text(
                     text = displayError,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
                 text = stringResource(R.string.settings_issue_attempts, issue.attempts),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        StatusPill(
+            text = issue.status.uppercase(),
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        )
     }
 }
 
@@ -567,15 +622,25 @@ private fun ConnectionTestSection(state: SettingsUiState, onTest: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            OutlinedButton(
+            Button(
                 onClick = onTest,
                 enabled = !state.connectionTesting,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
                 modifier = Modifier.weight(1f),
             ) {
                 if (state.connectionTesting) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Wifi,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.settings_test_connection))
             }
         }
@@ -846,10 +911,20 @@ private fun UpdatesCard(
                         }
                     }
                 }
-                OutlinedButton(
+                Button(
                     onClick = onCheck,
                     enabled = !state.isChecking && !state.isDownloading,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
                 ) {
+                    Icon(
+                        imageVector = Icons.Outlined.SystemUpdate,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.settings_updates_check))
                 }
             }
@@ -872,8 +947,25 @@ private fun AppearanceCard() {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                Surface(
+                    modifier = Modifier.size(40.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Palette,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.settings_dynamic_color),
@@ -1021,17 +1113,21 @@ private fun PalettePreview(palette: ColorPalette) {
         contentColor = palette.onPrimaryContainerFor(dark),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(
-            modifier = Modifier.padding(CourierSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(CourierSpacing.sm),
+        Row(
+            modifier = Modifier.padding(CourierSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CourierSpacing.md),
         ) {
             Text(
                 text = "Aa",
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold,
                 color = palette.primaryFor(dark),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(CourierSpacing.sm)) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(CourierSpacing.sm),
+            ) {
                 PalettePreviewChip(
                     label = stringResource(R.string.settings_color_primary),
                     container = palette.primaryFor(dark),
@@ -1099,8 +1195,8 @@ private fun PaletteOption(
             color = palette.primaryFor(dark),
             contentColor = palette.onPrimaryFor(dark),
             border = BorderStroke(
-                if (selected) 3.dp else 1.dp,
-                if (selected) MaterialTheme.colorScheme.onSurface
+                if (selected) 2.dp else 1.dp,
+                if (selected) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outlineVariant,
             ),
         ) {

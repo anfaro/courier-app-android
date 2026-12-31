@@ -225,7 +225,7 @@ fun SessionsRoute(
     }
 
     var showNewSessionDialog by rememberSaveable { mutableStateOf(false) }
-    var showTimeline by remember { mutableStateOf(false) }
+    var showTimeline by remember { mutableStateOf(reopenTimeline) }
     LaunchedEffect(selectedSessionId) {
         if (selectedSessionId == null) showTimeline = false
     }
@@ -762,23 +762,25 @@ private fun SessionCard(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = pluralStringResource(R.plurals.session_summary, total, total, delivered),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = "$percent%",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                    Text(
+                        text = pluralStringResource(R.plurals.session_summary, total, total, delivered),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                if (session.finalized) {
-                    StatusPill(text = stringResource(R.string.session_finalized_badge))
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (session.finalized) {
+                        StatusPill(text = stringResource(R.string.session_finalized_badge))
+                    }
+                    Text(
+                        text = "$percent%",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
             StatusStackedBar(
