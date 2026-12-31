@@ -169,4 +169,7 @@
     <string name="admin_sync_last24h">Perubahan 24 jam terakhir</string>
     <string name="admin_perf_all_time">Total sepanjang waktu</string>
     <string name="admin_bulk_geocode_generic">Geocode koordinat yang belum ada</string>
+    <string name="admin_fleet_active_24h">Aktif 24 jam</string>
+    <string name="admin_fleet_superadmins">Superadmin</string>
+    <string name="admin_fleet_changes">perubahan</string>
 </resources>

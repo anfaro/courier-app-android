@@ -2,6 +2,7 @@ package com.anfaro.courier.feature.admin
 
 import android.net.Uri
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Error
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.border
@@ -128,6 +129,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -859,6 +861,61 @@ private fun FleetCard(
                     }
                 }
             }
+            if (state.users.isNotEmpty()) {
+                val perUser = state.syncInspector?.perUser.orEmpty()
+                val activeCount = perUser.count { entry ->
+                    entry.lastAt?.let { last ->
+                        runCatching {
+                            Duration.between(Instant.parse(last), Instant.now()).toHours() < 24
+                        }.getOrDefault(false)
+                    } ?: false
+                }
+                val totalChanges = perUser.sumOf { it.changes }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CourierStatTile(
+                        value = formatCount(state.users.size.toLong()),
+                        label = stringResource(R.string.admin_tab_users),
+                        icon = Icons.Outlined.People,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CourierStatTile(
+                        value = formatCount(activeCount.toLong()),
+                        label = stringResource(R.string.admin_fleet_active_24h),
+                        icon = Icons.Outlined.Timeline,
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CourierStatTile(
+                        value = formatCount(totalChanges),
+                        label = stringResource(R.string.admin_sync_total_changes),
+                        icon = Icons.Outlined.Sync,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CourierStatTile(
+                        value = formatCount(
+                            state.users.count { it.role == "superadmin" }.toLong(),
+                        ),
+                        label = stringResource(R.string.admin_fleet_superadmins),
+                        icon = Icons.Outlined.AdminPanelSettings,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
             when {
                 state.usersLoading -> Box(
                     modifier = Modifier
@@ -931,12 +988,14 @@ private fun FleetCard(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            val lastSyncText = state.syncInspector?.perUser
+                            val activity = state.syncInspector?.perUser
                                 ?.firstOrNull { it.userId == user.id }
-                                ?.lastAt
-                                ?.let { formatAdminRelative(it) }
+                            val lastSyncText = activity?.lastAt?.let { formatAdminRelative(it) }
+                            val changesText = activity?.changes?.let {
+                                "${formatCount(it)} ${stringResource(R.string.admin_fleet_changes)}"
+                            }
                             Text(
-                                text = listOfNotNull(user.email, lastSyncText).joinToString(" \u00b7 "),
+                                text = listOfNotNull(user.email, lastSyncText, changesText).joinToString(" \u00b7 "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

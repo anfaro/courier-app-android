@@ -173,4 +173,7 @@
     <string name="admin_sync_last24h">Last 24h changes</string>
     <string name="admin_perf_all_time">All-time total</string>
     <string name="admin_bulk_geocode_generic">Geocode missing coordinates</string>
+    <string name="admin_fleet_active_24h">Active 24h</string>
+    <string name="admin_fleet_superadmins">Superadmins</string>
+    <string name="admin_fleet_changes">changes</string>
 </resources>
