@@ -3206,7 +3206,7 @@ private fun SessionDateDialog(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.KeyboardArrowLeft,
-                    contentDescription = stringResource(R.string.earnings_period_prev),
+                    contentDescription = stringResource(R.string.session_period_previous),
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -3225,7 +3225,7 @@ private fun SessionDateDialog(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.KeyboardArrowRight,
-                    contentDescription = stringResource(R.string.earnings_period_next),
+                    contentDescription = stringResource(R.string.session_period_next),
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -3330,20 +3330,20 @@ private fun SessionTimePickerDialog(
     onConfirm: (LocalTime) -> Unit,
 ) {
     var hourText by remember(initialTime) {
-        mutableStateOf(String.format("%02d", initialTime.hour))
+        mutableStateOf("%02d".format(initialTime.hour))
     }
     var minuteText by remember(initialTime) {
-        mutableStateOf(String.format("%02d", initialTime.minute))
+        mutableStateOf("%02d".format(initialTime.minute))
     }
     var focusedHour by remember { mutableStateOf(true) }
 
     fun step(delta: Int) {
         if (focusedHour) {
             val next = (((hourText.toIntOrNull() ?: initialTime.hour) + delta) % 24 + 24) % 24
-            hourText = String.format("%02d", next)
+            hourText = "%02d".format(next)
         } else {
             val next = (((minuteText.toIntOrNull() ?: initialTime.minute) + delta) % 60 + 60) % 60
-            minuteText = String.format("%02d", next)
+            minuteText = "%02d".format(next)
         }
     }
 
@@ -3407,8 +3407,8 @@ private fun SessionTimePickerDialog(
             OutlinedButton(
                 onClick = {
                     val now = LocalTime.now()
-                    hourText = String.format("%02d", now.hour)
-                    minuteText = String.format("%02d", now.minute)
+                    hourText = "%02d".format(now.hour)
+                    minuteText = "%02d".format(now.minute)
                 },
                 enabled = !busy,
                 shape = CircleShape,
