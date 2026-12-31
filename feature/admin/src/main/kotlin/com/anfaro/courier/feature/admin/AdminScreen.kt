@@ -1,6 +1,10 @@
 package com.anfaro.courier.feature.admin
 
 import android.net.Uri
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Error
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,6 +50,17 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -96,6 +111,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierStatTile
+import com.anfaro.courier.core.designsystem.components.CourierSearchField
 import com.anfaro.courier.core.designsystem.components.CourierDetailAppBar
 import androidx.compose.material3.HorizontalDivider
 import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
@@ -706,11 +723,11 @@ private fun WipeCodeDialog(
 
 @Composable
 private fun HealthCard(state: AdminUiState) {
-    Box(modifier = Modifier.fillMaxWidth()) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -757,33 +774,25 @@ private fun HealthCard(state: AdminUiState) {
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         rowStats.forEach { stat ->
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = formatCount(stat.value.toLong()),
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = stat.label,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                            val scheme = MaterialTheme.colorScheme
+                            val (tileIcon, tileBg, tileFg) = when {
+                                stat.label.contains("customer", ignoreCase = true) ->
+                                    Triple(Icons.Outlined.People, scheme.primaryContainer, scheme.onPrimaryContainer)
+                                stat.label.contains("cluster", ignoreCase = true) ->
+                                    Triple(Icons.Outlined.Hub, scheme.secondaryContainer, scheme.onSecondaryContainer)
+                                stat.label.contains("user", ignoreCase = true) ->
+                                    Triple(Icons.Outlined.Person, scheme.tertiaryContainer, scheme.onTertiaryContainer)
+                                else ->
+                                    Triple(Icons.Outlined.Article, scheme.surfaceContainerHighest, scheme.onSurface)
                             }
+                            CourierStatTile(
+                                value = formatCount(stat.value.toLong()),
+                                label = stat.label,
+                                icon = tileIcon,
+                                containerColor = tileBg,
+                                contentColor = tileFg,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                         if (rowStats.size == 1) {
                             Spacer(modifier = Modifier.weight(1f))
@@ -810,11 +819,11 @@ private fun FleetCard(
     var resetTarget by remember { mutableStateOf<com.anfaro.courier.core.network.model.AdminUserDto?>(null) }
     var deleteTarget by remember { mutableStateOf<com.anfaro.courier.core.network.model.AdminUserDto?>(null) }
     var menuUserId by remember { mutableStateOf<String?>(null) }
-    Box(modifier = Modifier.fillMaxWidth()) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -879,7 +888,13 @@ private fun FleetCard(
                 else -> {
                     var fleetExpanded by remember { mutableStateOf(false) }
                     val visibleUsers = if (fleetExpanded) state.users else state.users.take(10)
-                    visibleUsers.forEach { user ->
+                    visibleUsers.forEachIndexed { userIndex, user ->
+                    if (userIndex > 0) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.padding(start = 60.dp),
+                        )
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1059,44 +1074,54 @@ private fun LogsCard(
 ) {
     var selectedLog by remember { mutableStateOf<com.anfaro.courier.core.network.model.AdminLogEntryDto?>(null) }
     var showPrune by remember { mutableStateOf(false) }
-    Box(modifier = Modifier.fillMaxWidth()) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SectionHeader(title = stringResource(R.string.admin_logs_title))
 
             state.logStats?.let { stats ->
-                Text(
-                    text = "${formatCount(stats.activity.total.toLong())} " +
-                        "${stringResource(R.string.admin_logs_activity).lowercase()} \u00b7 " +
-                        "${formatCount(stats.errors.total.toLong())} " +
-                        "${stringResource(R.string.admin_logs_errors).lowercase()} \u00b7 " +
-                        "${formatCount(stats.access.total.toLong())} " +
-                        "${stringResource(R.string.admin_logs_access).lowercase()}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = state.logType == "activity",
-                    onClick = { onTypeChange("activity") },
-                    label = { Text(stringResource(R.string.admin_logs_activity)) },
-                )
-                FilterChip(
-                    selected = state.logType == "errors",
-                    onClick = { onTypeChange("errors") },
-                    label = { Text(stringResource(R.string.admin_logs_errors)) },
-                )
-                FilterChip(
-                    selected = state.logType == "access",
-                    onClick = { onTypeChange("access") },
-                    label = { Text(stringResource(R.string.admin_logs_access)) },
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LogFilterTile(
+                        label = stringResource(R.string.admin_logs_activity),
+                        today = stats.activity.today,
+                        total = stats.activity.total,
+                        icon = Icons.Outlined.Timeline,
+                        container = MaterialTheme.colorScheme.primaryContainer,
+                        content = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selected = state.logType == "activity",
+                        onClick = { onTypeChange("activity") },
+                        modifier = Modifier.weight(1f),
+                    )
+                    LogFilterTile(
+                        label = stringResource(R.string.admin_logs_errors),
+                        today = stats.errors.today,
+                        total = stats.errors.total,
+                        icon = Icons.Outlined.Error,
+                        container = MaterialTheme.colorScheme.errorContainer,
+                        content = MaterialTheme.colorScheme.onErrorContainer,
+                        selected = state.logType == "errors",
+                        onClick = { onTypeChange("errors") },
+                        modifier = Modifier.weight(1f),
+                    )
+                    LogFilterTile(
+                        label = stringResource(R.string.admin_logs_access),
+                        today = stats.access.today,
+                        total = stats.access.total,
+                        icon = Icons.Outlined.Lock,
+                        container = MaterialTheme.colorScheme.secondaryContainer,
+                        content = MaterialTheme.colorScheme.onSecondaryContainer,
+                        selected = state.logType == "access",
+                        onClick = { onTypeChange("access") },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
 
             Row(
@@ -1125,31 +1150,13 @@ private fun LogsCard(
                 }
             }
 
-            OutlinedTextField(
+            CourierSearchField(
                 value = state.logQuery,
                 onValueChange = onQueryChange,
+                placeholder = stringResource(R.string.admin_logs_search_hint),
+                onSearch = onSearch,
+                clearContentDescription = stringResource(R.string.cd_admin_clear_search),
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                placeholder = { Text(stringResource(R.string.admin_logs_search_hint)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = stringResource(R.string.cd_admin_search),
-                    )
-                },
-                trailingIcon = {
-                    if (state.logQuery.isNotEmpty()) {
-                        IconButton(onClick = { onQueryChange("") }) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = stringResource(R.string.cd_admin_clear_search),
-                            )
-                        }
-                    }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             )
 
             when {
@@ -1201,6 +1208,44 @@ private fun LogsCard(
     }
 
     LogDetailSheet(entry = selectedLog, onDismiss = { selectedLog = null })
+}
+
+@Composable
+private fun LogFilterTile(
+    label: String,
+    today: Int,
+    total: Int,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    container: Color,
+    content: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .border(
+                if (selected) 2.dp else 1.dp,
+                if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant,
+                RoundedCornerShape(24.dp),
+            )
+            .clickable(onClick = onClick),
+    ) {
+        CourierStatTile(
+            value = if (today > 0) {
+                "${formatCount(today.toLong())} / ${formatCount(total.toLong())}"
+            } else {
+                formatCount(total.toLong())
+            },
+            label = label,
+            icon = icon,
+            containerColor = if (selected) container else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (selected) content else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @Composable
@@ -1353,20 +1398,39 @@ private fun LogEntryRow(
     entry: com.anfaro.courier.core.network.model.AdminLogEntryDto,
     onClick: () -> Unit = {},
 ) {
+    val accentColor = run {
+        val normalized = entry.level?.lowercase().orEmpty()
+        when {
+            "error" in normalized || "fatal" in normalized -> MaterialTheme.colorScheme.error
+            "warn" in normalized -> MaterialTheme.colorScheme.tertiary
+            else -> MaterialTheme.colorScheme.secondary
+        }
+    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
     ) {
-        Column(
+        Row(modifier = Modifier.padding(end = 10.dp)) {
+          Box(
+              modifier = Modifier
+                  .padding(start = 10.dp, top = 10.dp, bottom = 10.dp)
+                  .width(3.dp)
+                  .fillMaxHeight()
+                  .clip(RoundedCornerShape(999.dp))
+                  .background(accentColor),
+          )
+          Spacer(Modifier.width(10.dp))
+          Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
+                .weight(1f)
+                .padding(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
+          ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1419,8 +1483,13 @@ private fun LogEntryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            val meta = listOfNotNull(entry.category, entry.userName, entry.details?.takeIf { it != message })
-                .joinToString(" · ")
+            val meta = listOfNotNull(
+                entry.category,
+                entry.userName,
+                entry.details?.takeIf { details ->
+                    message == null || !message.contains(details)
+                },
+            ).joinToString(" · ")
             if (meta.isNotBlank()) {
                 Text(
                     text = meta,
@@ -1429,6 +1498,7 @@ private fun LogEntryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+          }
         }
     }
 }
@@ -1441,11 +1511,11 @@ private fun MaintenanceCard(
     onBrowseTable: (String) -> Unit,
     onRefresh: () -> Unit,
 ) {
-    Box(modifier = Modifier.fillMaxWidth()) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -1521,11 +1591,18 @@ private fun MaintenanceCard(
                                 Text(stringResource(R.string.admin_maintenance_vacuum))
                             }
                         }
-                        TextButton(
-                            onClick = { onExportTable(table.table_name) },
-                            contentPadding = PaddingValues(horizontal = 8.dp),
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.clickable { onExportTable(table.table_name) },
                         ) {
-                            Text(stringResource(R.string.admin_maintenance_csv))
+                            Text(
+                                text = stringResource(R.string.admin_maintenance_csv),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
                         }
                         Icon(
                             imageVector = Icons.Outlined.ChevronRight,
@@ -1585,12 +1662,15 @@ private fun MaintenanceCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(
+                OutlinedButton(
                     onClick = { onRunMaintenance("vacuum", null) },
                     enabled = state.runningMaintenanceKey == null,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.error.copy(alpha = 0.5f),
                     ),
                     modifier = Modifier.weight(1f),
                 ) {
@@ -1603,12 +1683,15 @@ private fun MaintenanceCard(
                 ) {
                     Text(stringResource(R.string.admin_maintenance_analyze_all), maxLines = 1)
                 }
-                Button(
+                OutlinedButton(
                     onClick = { onRunMaintenance("reindex", null) },
                     enabled = state.runningMaintenanceKey == null,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.error.copy(alpha = 0.5f),
                     ),
                     modifier = Modifier.weight(1f),
                 ) {
@@ -1659,11 +1742,11 @@ private fun DataManagementCard(
     onExportCustomers: () -> Unit,
     onExportClusters: () -> Unit,
 ) {
-    Box(modifier = Modifier.fillMaxWidth()) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SectionHeader(title = stringResource(R.string.admin_import_title))
@@ -1779,11 +1862,11 @@ private fun BackupRestoreCard(
     onDownloadBackup: () -> Unit,
     onPickRestoreFile: () -> Unit,
 ) {
-    Box(modifier = Modifier.fillMaxWidth()) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SectionHeader(title = stringResource(R.string.admin_backup_title))
@@ -1945,11 +2028,11 @@ private fun AdminUserPerformanceScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item {
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    CourierCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp),
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Row(
@@ -1965,13 +2048,19 @@ private fun AdminUserPerformanceScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 PerfStatCard(
-                                    value = performance.delivery.totalSessions.toString(),
+                                    value = formatCount(performance.delivery.totalSessions.toLong()),
                                     label = stringResource(R.string.admin_perf_sessions),
+                                    icon = Icons.Outlined.CalendarMonth,
+                                    container = MaterialTheme.colorScheme.primaryContainer,
+                                    content = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.weight(1f),
                                 )
                                 PerfStatCard(
-                                    value = performance.delivery.totalAssigned.toString(),
+                                    value = formatCount(performance.delivery.totalAssigned.toLong()),
                                     label = stringResource(R.string.admin_perf_assigned),
+                                    icon = Icons.Outlined.Inbox,
+                                    container = MaterialTheme.colorScheme.secondaryContainer,
+                                    content = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -1980,13 +2069,19 @@ private fun AdminUserPerformanceScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 PerfStatCard(
-                                    value = performance.delivery.totalDelivered.toString(),
+                                    value = formatCount(performance.delivery.totalDelivered.toLong()),
                                     label = stringResource(R.string.admin_perf_delivered),
+                                    icon = Icons.Outlined.CheckCircle,
+                                    container = MaterialTheme.colorScheme.tertiaryContainer,
+                                    content = MaterialTheme.colorScheme.onTertiaryContainer,
                                     modifier = Modifier.weight(1f),
                                 )
                                 PerfStatCard(
                                     value = "${formatDeliveryRate(performance.delivery.deliveryRate)}%",
                                     label = stringResource(R.string.admin_perf_rate),
+                                    icon = Icons.Outlined.Speed,
+                                    container = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    content = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -1995,11 +2090,11 @@ private fun AdminUserPerformanceScreen(
                 }
 
                 item {
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    CourierCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp),
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             SectionHeader(title = stringResource(R.string.admin_perf_earnings))
@@ -2070,11 +2165,11 @@ private fun AdminUserPerformanceScreen(
                 }
 
                 item {
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    CourierCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp),
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             SectionHeader(title = stringResource(R.string.admin_perf_recent_sessions))
@@ -2121,11 +2216,11 @@ private fun AdminUserPerformanceScreen(
                 }
 
                 item {
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    CourierCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp),
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Row(
@@ -2188,32 +2283,22 @@ private fun AdminUserPerformanceScreen(
 }
 
 @Composable
-private fun PerfStatCard(value: String, label: String, modifier: Modifier = Modifier) {
-    Surface(
+private fun PerfStatCard(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    content: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    CourierStatTile(
+        value = value,
+        label = label,
+        icon = icon,
+        containerColor = container,
+        contentColor = content,
         modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-    }
+    )
 }
 
 private fun formatCount(value: Long): String =
@@ -2308,9 +2393,9 @@ private fun OverviewStatsCard(
     state: AdminUiState,
     onSelectTab: (AdminTab) -> Unit,
 ) {
-    Box(modifier = Modifier.fillMaxWidth()) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SectionHeader(title = stringResource(R.string.admin_overview_title))
@@ -2318,14 +2403,20 @@ private fun OverviewStatsCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                StatSummaryCard(
+                CourierStatTile(
                     value = formatCount(state.syncInspector?.last24h ?: 0),
                     label = stringResource(R.string.admin_sync_last24h),
+                    icon = Icons.Outlined.Timeline,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     modifier = Modifier.weight(1f),
                 )
-                StatSummaryCard(
+                CourierStatTile(
                     value = formatCount(state.dbTotalRows),
                     label = stringResource(R.string.admin_maintenance_total_rows),
+                    icon = Icons.Outlined.Storage,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -2333,14 +2424,20 @@ private fun OverviewStatsCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                StatSummaryCard(
+                CourierStatTile(
                     value = formatCount(state.syncInspector?.totalChanges ?: 0),
                     label = stringResource(R.string.admin_sync_total_changes),
+                    icon = Icons.Outlined.Sync,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.weight(1f),
                 )
-                StatSummaryCard(
+                CourierStatTile(
                     value = formatCount((state.logStats?.let { it.activity.total + it.errors.total + it.access.total } ?: 0).toLong()),
                     label = stringResource(R.string.admin_logs_total_label),
+                    icon = Icons.Outlined.Article,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -2355,9 +2452,9 @@ private fun SyncInspectorCard(
     onOpenUser: (String) -> Unit,
 ) {
     val inspector = state.syncInspector
-    Box(modifier = Modifier.fillMaxWidth()) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SectionHeader(title = stringResource(R.string.admin_sync_title))
@@ -2440,6 +2537,23 @@ private fun SyncInspectorCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            Surface(
+                                modifier = Modifier.size(32.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = (user.userName ?: user.userId).firstOrNull()?.uppercase() ?: "?",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = user.userName ?: user.userId,
@@ -2481,6 +2595,22 @@ private fun SyncInspectorCard(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when {
+                                            row.entity.startsWith("customer") ->
+                                                MaterialTheme.colorScheme.primary
+                                            row.entity.startsWith("session") ->
+                                                MaterialTheme.colorScheme.tertiary
+                                            "visit" in row.entity ->
+                                                MaterialTheme.colorScheme.secondary
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    ),
+                            )
                             Text(
                                 text = "#${row.seq}",
                                 style = MaterialTheme.typography.labelSmall,
@@ -2564,29 +2694,15 @@ private fun TableBrowserScreen(
         ) {
             StatusPill(text = formatCount(state.browserTotal))
         }
-        OutlinedTextField(
+        CourierSearchField(
             value = state.browserQuery,
             onValueChange = onQueryChange,
+            placeholder = stringResource(R.string.admin_browser_search_hint),
+            onSearch = onSearch,
+            clearContentDescription = stringResource(R.string.cd_admin_clear_search),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            singleLine = true,
-            shape = MaterialTheme.shapes.medium,
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedBorderColor = Color.Transparent,
-                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-            ),
-            placeholder = { Text(stringResource(R.string.admin_browser_search_hint)) },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = stringResource(R.string.cd_admin_search),
-                )
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
         )
         when {
             state.browserLoading -> Box(
@@ -2612,7 +2728,10 @@ private fun TableBrowserScreen(
                     val statusCol = "status".takeIf { it in columns }
                     val pillCol = versionCol ?: statusCol
                     val secondary = columns
-                        .filter { it != primaryCol && it != pillCol }
+                        .filter {
+                            it != primaryCol && it != pillCol &&
+                                it != "latitude" && it != "longitude"
+                        }
                         .take(4)
                         .mapNotNull { col ->
                             val (text, isTimestamp) = formatBrowserListValue(row[col])
@@ -2639,6 +2758,23 @@ private fun TableBrowserScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            Surface(
+                                modifier = Modifier.size(36.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Storage,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                             Column(modifier = Modifier.weight(1f)) {
                                 if (primaryCol != null) {
                                     Text(
@@ -2797,9 +2933,9 @@ private fun BulkToolsCard(
         }.take(50)
     }
 
-    Box(modifier = Modifier.fillMaxWidth()) {
+    CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SectionHeader(title = stringResource(R.string.admin_bulk_title))
@@ -2812,6 +2948,10 @@ private fun BulkToolsCard(
             Button(
                 onClick = onRunGeocode,
                 enabled = !state.isGeocoding,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (state.isGeocoding) {
@@ -2826,23 +2966,20 @@ private fun BulkToolsCard(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
             )
-            OutlinedTextField(
+            CourierSearchField(
                 value = customerQuery,
                 onValueChange = { customerQuery = it },
+                placeholder = stringResource(R.string.admin_bulk_search_customers),
+                clearContentDescription = stringResource(R.string.cd_admin_clear_search),
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                placeholder = { Text(stringResource(R.string.admin_bulk_search_customers)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = stringResource(R.string.cd_admin_search),
-                    )
-                },
             )
             if (selectedCustomerIds.isNotEmpty()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -2891,6 +3028,23 @@ private fun BulkToolsCard(
                             }
                         },
                     )
+                    Surface(
+                        modifier = Modifier.size(36.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = customer.name.trim().firstOrNull()?.uppercase() ?: "?",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = customer.name,
