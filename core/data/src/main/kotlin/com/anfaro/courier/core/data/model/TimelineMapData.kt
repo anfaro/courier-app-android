@@ -37,6 +37,11 @@ data class TimelineMapData(
     val sessionId: String?,
     /** Pre-formatted session date label for the map app bar subtitle. */
     val sessionDateLabel: String,
+    /**
+     * Straight-line total distance label (e.g. "≈42.5 km") matching the
+     * Day Timeline summary, or null when no leg has both pins.
+     */
+    val totalDistanceLabel: String? = null,
     val stops: List<TimelineMapStop>,
     /** Recorded stops with a usable pin (= stops.size). */
     val locatedStops: Int,

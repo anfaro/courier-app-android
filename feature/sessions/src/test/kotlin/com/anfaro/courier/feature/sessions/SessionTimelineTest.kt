@@ -282,6 +282,8 @@ class SessionTimelineTest {
         assertTrue(data.stops[1].breakBefore)
         assertTrue(!data.stops[2].breakBefore)
         assertEquals("CUST001", data.stops[2].customerId)
+        // One measurable leg (stop 3 -> 4, ~1.57 km) feeds the label.
+        assertEquals("\u22481.6 km", data.totalDistanceLabel)
     }
 
     @Test

@@ -348,6 +348,7 @@ fun TimelineMapRoute(
     Column(modifier = modifier.fillMaxSize()) {
         val subtitle = listOfNotNull(
             data?.sessionDateLabel?.takeIf { it.isNotBlank() },
+            data?.totalDistanceLabel?.takeIf { it.isNotBlank() },
             if (data != null && data.locatedStops < data.recordedStops) {
                 stringResource(
                     R.string.timeline_map_located_count,

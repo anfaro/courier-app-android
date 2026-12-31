@@ -51,7 +51,7 @@ internal fun sheetProgressForOffset(offset: Float, expandedOffset: Float?, sheet
 class SheetPresenceState(private val scope: CoroutineScope) {
     val progress: Animatable<Float, *> = Animatable(0f)
 
-    private var activeSheets = 0
+    internal var activeSheets = 0
     private var fallbackJob: Job? = null
 
     fun onSheetMounted() {
@@ -143,6 +143,14 @@ fun CourierModalBottomSheet(
         presence?.onSheetMounted()
         presence?.animateToShown()
 
+        var goneNotified = false
+        fun notifyGone() {
+            if (!goneNotified) {
+                goneNotified = true
+                presence?.onSheetGone()
+            }
+        }
+
         var expandedOffset: Float? = null
         val tracking = launch {
             snapshotFlow { runCatching { sheetState.requireOffset() }.getOrNull() }
@@ -172,7 +180,7 @@ fun CourierModalBottomSheet(
             snapshotFlow { sheetState.currentValue }.collect { value ->
                 if (value == SheetValue.Hidden && !showState) {
                     mounted = false
-                    presence?.onSheetGone()
+                    notifyGone()
                 }
             }
         }
@@ -189,7 +197,7 @@ fun CourierModalBottomSheet(
                         // Force-unmount: ModalBottomSheet leaves the
                         // composition immediately, sheet window and all.
                         mounted = false
-                        presence?.onSheetGone()
+                        notifyGone()
                     }
                 }
             }
@@ -201,6 +209,11 @@ fun CourierModalBottomSheet(
             tracking.cancel()
             goneWatcher.cancel()
             fallbackUnmount.cancel()
+            // Disposal while shown (e.g. shell overlay switch unmounts
+            // the whole route hosting this sheet): notify exactly once
+            // so the presence refcount cannot leak and pin the
+            // background scale-down until process death.
+            notifyGone()
         }
     }
 

@@ -331,6 +331,7 @@ internal fun buildSessionTimeline(detail: SessionDetailUiState): SessionTimeline
 internal fun buildTimelineMapData(
     detail: SessionDetailUiState,
     sessionDateLabel: String,
+    locale: Locale = Locale.getDefault(),
 ): TimelineMapData {
     val timeline = buildSessionTimeline(detail)
     val stops = timeline.rows
@@ -363,6 +364,7 @@ internal fun buildTimelineMapData(
     return TimelineMapData(
         sessionId = detail.session?.id,
         sessionDateLabel = sessionDateLabel,
+        totalDistanceLabel = timeline.totalKm?.let { formatTimelineDistance(it, locale) },
         stops = stops,
         locatedStops = stops.size,
         recordedStops = timeline.recordedStops,
@@ -396,6 +398,7 @@ internal fun SessionTimelineScreen(
         buildTimelineMapData(
             detail,
             session?.let { formatSessionDate(it.date, locale) } ?: "",
+            locale,
         )
     }
     var filter by remember { mutableStateOf<String?>(null) }
