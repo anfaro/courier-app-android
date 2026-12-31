@@ -49,9 +49,10 @@ internal fun buildSalaryChartPoints(
     val byDate = days.mapNotNull { row ->
         runCatching { LocalDate.parse(row.date) }.getOrNull()?.let { it to row }
     }.toMap()
+    val last = minOf(end, LocalDate.now())
     val points = mutableListOf<SalaryChartPoint>()
     var date = start
-    while (!date.isAfter(end)) {
+    while (!date.isAfter(last)) {
         val row = byDate[date]
         points += SalaryChartPoint(date, row?.earnings ?: 0L, row?.delivered ?: 0)
         date = date.plusDays(1)
@@ -217,8 +218,11 @@ class SalaryViewModel @Inject constructor(
                 payout = pay,
             )
         }
-        val unpaid = history.filter {
-            it.status == SalaryPeriodStatus.AWAITING_TRANSFER
+        val visibleHistory = history.filter {
+            it.expected > 0 || it.payout != null || it.adjustmentsNet != 0L
+        }
+        val unpaid = visibleHistory.filter {
+            it.status == SalaryPeriodStatus.AWAITING_TRANSFER && it.expected > 0
         }
         val todayStr = today.toString()
 
@@ -240,7 +244,7 @@ class SalaryViewModel @Inject constructor(
             sessions = sessionRows,
             adjustments = periodAdjustments,
             expenses = periodExpenses,
-            history = history,
+            history = visibleHistory,
             // True only when the SELECTED period is the current one;
             // drives the next-period arrow's enabled state.
             isCurrentPeriod = period.start == SalaryPeriods.periodFor(today).start,

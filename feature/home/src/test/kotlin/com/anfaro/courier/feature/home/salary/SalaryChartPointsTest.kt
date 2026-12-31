@@ -30,8 +30,10 @@ class SalaryChartPointsTest {
     fun secondHalfPeriodCrossesYearBoundary() {
         val period = SalaryPeriods.windowForStart(LocalDate.of(2026, 12, 21))
         val points = buildSalaryChartPoints(period, emptyList())
-        assertEquals(17, points.size) // 21 Dec .. 6 Jan inclusive
-        assertEquals(LocalDate.of(2027, 1, 6), points.last().date)
+        // Future dates past today are truncated (no flat zero tail).
+        val expectedLast = minOf(LocalDate.of(2027, 1, 6), LocalDate.now())
+        assertEquals(expectedLast, points.last().date)
         assertTrue(points.all { it.earnings == 0L })
+        assertTrue(points.zipWithNext().all { (a, b) -> b.date == a.date.plusDays(1) })
     }
 }

@@ -92,7 +92,9 @@
     <string name="salary_period_packages">%1$d terkirim · %2$s/paket</string>
     <string name="salary_pay_date">Tanggal transfer: %1$s</string>
     <string name="salary_expected_on">Diharapkan %1$s</string>
-    <string name="salary_unpaid">Saldo belum dibayar %1$s · %2$d periode menunggu transfer</string>
+    <plurals name="salary_unpaid">
+        <item quantity="other">Saldo belum dibayar %1$s · %2$d periode menunggu transfer</item>
+    </plurals>
     <string name="salary_latest_period">Periode terakhir selesai</string>
     <string name="salary_expected">Diharapkan</string>
     <string name="salary_received">Diterima</string>
@@ -132,4 +134,9 @@
     <string name="nav_salary_overview">Penghasilan</string>
     <string name="nav_salary_breakdown">Rincian</string>
     <string name="nav_salary_history">Riwayat</string>
+    <string name="salary_not_received">Belum diterima</string>
+    <string name="salary_recent_payouts">Pembayaran terakhir</string>
+    <string name="salary_expenses_adjustments_title">Pengeluaran &amp; penyesuaian</string>
+    <string name="picker_today">Hari ini</string>
+    <string name="salary_unpaid_short">Belum dibayar</string>
 </resources>

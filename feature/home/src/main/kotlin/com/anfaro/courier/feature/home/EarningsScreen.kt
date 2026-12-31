@@ -87,7 +87,7 @@ fun EarningsScreen(
                 Text(
                     text = stringResource(
                         R.string.earnings_per_package_rate,
-                        formatRupiahCompact(state.ratePerPackage.toLong(), locale),
+                        formatRupiah(state.ratePerPackage.toLong(), locale),
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -348,7 +348,7 @@ private fun EarningsBarRow(
 }
 
 private fun formatRupiah(amount: Long, locale: Locale): String =
-    "Rp " + String.format(Locale("in", "ID"), "%,d", amount)
+    "Rp" + java.text.NumberFormat.getNumberInstance(locale).format(amount)
 
 private fun formatRupiahCompact(amount: Long, locale: Locale): String = when {
     amount >= 1_000_000 -> String.format(Locale.US, "Rp%.1fjt", amount / 1_000_000.0)

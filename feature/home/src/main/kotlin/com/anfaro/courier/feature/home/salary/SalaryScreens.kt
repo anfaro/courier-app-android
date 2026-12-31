@@ -6,6 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -43,10 +45,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,7 +61,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -70,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -78,6 +80,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.data.salary.SalaryPeriod
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierDatePickerDialog
 import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
 import com.anfaro.courier.core.designsystem.components.SectionHeader
 import androidx.compose.material3.ModalBottomSheet
@@ -108,13 +111,13 @@ private fun formatPeriodDate(dateStr: String, locale: Locale): String {
 private fun SalaryStatusPill(status: SalaryPeriodStatus) {
     val (container, content, labelRes) = when (status) {
         SalaryPeriodStatus.RECEIVED -> Triple(
-            MaterialTheme.colorScheme.tertiaryContainer,
-            MaterialTheme.colorScheme.onTertiaryContainer,
+            MaterialTheme.colorScheme.tertiary,
+            MaterialTheme.colorScheme.onTertiary,
             R.string.salary_status_received,
         )
         SalaryPeriodStatus.AWAITING_TRANSFER -> Triple(
-            MaterialTheme.colorScheme.secondaryContainer,
-            MaterialTheme.colorScheme.onSecondaryContainer,
+            MaterialTheme.colorScheme.tertiaryContainer,
+            MaterialTheme.colorScheme.onTertiaryContainer,
             R.string.salary_status_awaiting,
         )
         SalaryPeriodStatus.UPCOMING -> Triple(
@@ -149,13 +152,6 @@ fun SalaryOverviewRoute(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
-            Text(
-                text = stringResource(R.string.salary_overview_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-            )
-        }
         item {
             CourierCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -205,16 +201,27 @@ fun SalaryOverviewRoute(
                             color = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.salary_unpaid,
-                                    formatRupiah(state.unpaidBalance, locale),
-                                    state.unpaidPeriods,
-                                ),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
+                            Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            )
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AccountBalanceWallet,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = pluralStringResource(
+                                        R.plurals.salary_unpaid,
+                                        state.unpaidPeriods,
+                                        formatRupiah(state.unpaidBalance, locale),
+                                        state.unpaidPeriods,
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                 }
@@ -268,12 +275,20 @@ fun SalaryOverviewRoute(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Text(
-                                    text = latestSettled.received?.let { formatRupiah(it, locale) }
-                                        ?: "—",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                val receivedAmt = latestSettled.received
+                                if (receivedAmt != null) {
+                                    Text(
+                                        text = formatRupiah(receivedAmt, locale),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                } else {
+                                    Text(
+                                        text = stringResource(R.string.salary_not_received),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                         val variance = latestSettled.variance
@@ -299,7 +314,7 @@ fun SalaryOverviewRoute(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            OutlinedButton(
+                            Button(
                                 onClick = { showTransfer = true },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -310,9 +325,94 @@ fun SalaryOverviewRoute(
                 }
             }
         }
-        item {
-            OutlinedButton(onClick = onOpenBreakdown, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.salary_open_breakdown))
+        if (state.expensesTotal > 0 || state.adjustmentsNet != 0L) {
+            item {
+                CourierCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenBreakdown() },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(R.string.salary_expenses_adjustments_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        SalaryBreakdownLine(
+                            label = stringResource(R.string.salary_expenses_total),
+                            amount = -state.expensesTotal,
+                            locale = locale,
+                            signed = true,
+                        )
+                        SalaryBreakdownLine(
+                            label = stringResource(R.string.salary_adjustments_net),
+                            amount = state.adjustmentsNet,
+                            locale = locale,
+                            signed = true,
+                        )
+                    }
+                }
+            }
+        }
+        val recentReceived = state.history.filter {
+            it.status == SalaryPeriodStatus.RECEIVED
+        }.take(3)
+        if (recentReceived.isNotEmpty()) {
+            item {
+                SectionHeader(title = stringResource(R.string.salary_recent_payouts))
+            }
+            items(recentReceived, key = { "recent-" + it.period.start }) { entry ->
+                CourierCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            viewModel.selectPeriod(entry.period)
+                            onOpenBreakdown()
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .background(MaterialTheme.colorScheme.tertiary, CircleShape),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${formatPeriodDate(entry.period.start, locale)} - " +
+                                    formatPeriodDate(entry.period.end, locale),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = stringResource(R.string.salary_received),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = entry.received?.let { formatRupiah(it, locale) } ?: "",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                    }
+                }
             }
         }
     }
@@ -350,11 +450,6 @@ fun SalaryBreakdownRoute(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.salary_breakdown_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -419,11 +514,16 @@ fun SalaryBreakdownRoute(
                         amount = state.gross,
                         locale = locale,
                     )
-                    SalaryBreakdownLine(
-                        label = stringResource(R.string.salary_adjustments_net),
-                        amount = state.adjustmentsNet,
-                        locale = locale,
-                        signed = true,
+                    if (state.adjustmentsNet != 0L) {
+                        SalaryBreakdownLine(
+                            label = stringResource(R.string.salary_adjustments_net),
+                            amount = state.adjustmentsNet,
+                            locale = locale,
+                            signed = true,
+                        )
+                    }
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                     )
                     SalaryBreakdownLine(
                         label = stringResource(R.string.salary_expected),
@@ -453,16 +553,18 @@ fun SalaryBreakdownRoute(
                             )
                         }
                     }
-                    SalaryBreakdownLine(
-                        label = stringResource(R.string.salary_expenses_total),
-                        amount = -state.expensesTotal,
-                        locale = locale,
-                        signed = true,
-                    )
+                    if (state.expensesTotal != 0L) {
+                        SalaryBreakdownLine(
+                            label = stringResource(R.string.salary_expenses_total),
+                            amount = -state.expensesTotal,
+                            locale = locale,
+                            signed = true,
+                        )
+                    }
                     if (state.status != SalaryPeriodStatus.RECEIVED &&
                         state.status == SalaryPeriodStatus.AWAITING_TRANSFER
                     ) {
-                        OutlinedButton(
+                        Button(
                             onClick = { showTransfer = true },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -500,7 +602,7 @@ fun SalaryBreakdownRoute(
                         .clickable { onOpenSession(row.sessionId) },
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -573,21 +675,30 @@ fun SalaryBreakdownRoute(
                     title = stringResource(R.string.salary_expenses_title),
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { showExpense = true }) {
-                    Icon(
-                        Icons.Outlined.Add,
-                        contentDescription = stringResource(R.string.salary_add_expense),
-                    )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    IconButton(onClick = { showExpense = true }) {
+                        Icon(
+                            Icons.Outlined.Add,
+                            contentDescription = stringResource(R.string.salary_add_expense),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
         }
         if (state.expenses.isEmpty()) {
             item {
-                Text(
-                    text = stringResource(R.string.salary_no_expenses),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                CourierCard(modifier = Modifier.fillMaxWidth()) {
+                    EmptyState(
+                        title = stringResource(R.string.salary_no_expenses),
+                        body = "",
+                    )
+                }
             }
         } else {
             items(state.expenses, key = { "exp-" + it.id }) { expense ->
@@ -693,11 +804,44 @@ fun SalaryHistoryRoute(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text(
-                text = stringResource(R.string.salary_history_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-            )
+            val totalPaid = state.history.filter {
+                it.status == SalaryPeriodStatus.RECEIVED
+            }.sumOf { it.received ?: 0L }
+            val totalUnpaid = state.history.filter {
+                it.status == SalaryPeriodStatus.AWAITING_TRANSFER && it.expected > 0
+            }.sumOf { it.expected }
+            CourierCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.salary_received),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = formatRupiah(totalPaid, locale),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = stringResource(R.string.salary_unpaid_short),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = formatRupiah(totalUnpaid, locale),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
         }
         items(state.history, key = { "period-" + it.period.start }) { entry ->
             CourierCard(
@@ -706,8 +850,8 @@ fun SalaryHistoryRoute(
                     .clickable { onSelectPeriod(entry.period) },
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -732,12 +876,21 @@ fun SalaryHistoryRoute(
                                 " " + formatRupiah(entry.expected, locale),
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        Text(
-                            text = stringResource(R.string.salary_received) +
-                                " " + (entry.received?.let { formatRupiah(it, locale) } ?: "—"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        val receivedAmt = entry.received
+                        if (receivedAmt != null) {
+                            Text(
+                                text = stringResource(R.string.salary_received) +
+                                    " " + formatRupiah(receivedAmt, locale),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.salary_not_received),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     val variance = entry.variance
                     if (variance != null) {
@@ -782,33 +935,21 @@ private fun SalaryDateField(
     }
     if (showPicker) {
         val initial = runCatching { LocalDate.parse(value) }.getOrNull() ?: LocalDate.now()
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        CourierDatePickerDialog(
+            title = label,
+            initialDate = initial,
+            confirmLabel = stringResource(android.R.string.ok),
+            cancelLabel = stringResource(android.R.string.cancel),
+            closeContentDescription = label,
+            previousMonthDescription = stringResource(R.string.earnings_period_prev),
+            nextMonthDescription = stringResource(R.string.earnings_period_next),
+            todayLabel = stringResource(R.string.picker_today),
+            onDismiss = { showPicker = false },
+            onConfirm = { picked ->
+                onValueChange(picked.toString())
+                showPicker = false
+            },
         )
-        DatePickerDialog(
-            onDismissRequest = { showPicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pickerState.selectedDateMillis?.let { millis ->
-                            onValueChange(
-                                Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString(),
-                            )
-                        }
-                        showPicker = false
-                    },
-                ) {
-                    Text(stringResource(android.R.string.ok))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPicker = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
-        ) {
-            DatePicker(state = pickerState)
-        }
     }
 }
 
@@ -1068,15 +1209,12 @@ private fun SalaryPerDayChart(
                     .semantics { contentDescription = chartDescription }
                     .pointerInput(points) {
                         detectTapGestures { offset ->
-                            if (points.size > 1) {
-                                val padL = 10.dp.toPx()
-                                val padR = 10.dp.toPx()
-                                val chartW = (size.width - padL - padR).coerceAtLeast(1f)
-                                val fraction = ((offset.x - padL) / chartW).coerceIn(0f, 1f)
-                                selectedIndex = (fraction * (points.size - 1)).roundToInt()
-                            } else {
-                                selectedIndex = 0
-                            }
+                            val padL = 10.dp.toPx()
+                            val padR = 10.dp.toPx()
+                            val chartW = (size.width - padL - padR).coerceAtLeast(1f)
+                            val perPoint = chartW / points.size.coerceAtLeast(1)
+                            selectedIndex = (((offset.x - padL) / perPoint).toInt())
+                                .coerceIn(0, points.lastIndex)
                         }
                     },
             ) {
@@ -1087,70 +1225,32 @@ private fun SalaryPerDayChart(
                 val chartW = (size.width - padL - padR).coerceAtLeast(1f)
                 val chartH = (size.height - padT - padB).coerceAtLeast(1f)
                 val maxV = maxEarnings.toFloat().coerceAtLeast(1f)
-                val coords = points.mapIndexed { index, point ->
-                    Offset(
-                        x = if (points.size == 1) size.width / 2f
-                        else padL + chartW * index / (points.size - 1),
-                        y = padT + chartH * (1f - point.earnings.toFloat() / maxV),
+                // Discrete daily amounts: one bar per day (zero days are
+                // baseline ticks), reveal scales bar heights.
+                val slotW = chartW / points.size.coerceAtLeast(1)
+                val barW = minOf(slotW * 0.62f, 26.dp.toPx())
+                points.forEachIndexed { index, point ->
+                    val isSelected = index == selectedIndex
+                    val fraction = if (maxV > 0f) {
+                        point.earnings.toFloat() / maxV
+                    } else {
+                        0f
+                    }
+                    val barH = (fraction * chartH * reveal.coerceIn(0f, 1f)).coerceAtLeast(
+                        if (point.earnings > 0) 4.dp.toPx() else 3.dp.toPx(),
                     )
-                }
-                // Baseline
-                drawLine(
-                    color = scheme.outlineVariant,
-                    start = Offset(padL, padT + chartH),
-                    end = Offset(size.width - padR, padT + chartH),
-                    strokeWidth = 1.dp.toPx(),
-                )
-                if (coords.size >= 2) {
-                    val linePath = smoothLinePath(coords)
-                    clipRect(right = size.width * reveal.coerceIn(0f, 1f)) {
-                        val areaPath = Path().apply {
-                            addPath(linePath)
-                            lineTo(coords.last().x, padT + chartH)
-                            lineTo(coords.first().x, padT + chartH)
-                            close()
-                        }
-                        drawPath(
-                            path = areaPath,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    scheme.primary.copy(alpha = 0.28f),
-                                    scheme.primary.copy(alpha = 0.02f),
-                                ),
-                                startY = coords.minOf { it.y },
-                                endY = padT + chartH,
-                            ),
-                        )
-                        drawPath(
-                            path = linePath,
-                            color = scheme.primary,
-                            style = Stroke(
-                                width = 2.5.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round,
-                            ),
-                        )
+                    val x = padL + slotW * index + (slotW - barW) / 2f
+                    val color = when {
+                        point.earnings <= 0L -> scheme.outlineVariant
+                        isSelected -> scheme.primary
+                        else -> scheme.primary.copy(alpha = 0.55f)
                     }
-                }
-                coords.forEachIndexed { index, coord ->
-                    if (index == selectedIndex) {
-                        drawCircle(
-                            color = scheme.primary,
-                            radius = 7.dp.toPx(),
-                            center = coord,
-                        )
-                        drawCircle(
-                            color = scheme.surface,
-                            radius = 3.dp.toPx(),
-                            center = coord,
-                        )
-                    } else if (coords.size == 1) {
-                        drawCircle(
-                            color = scheme.primary,
-                            radius = 5.dp.toPx(),
-                            center = coord,
-                        )
-                    }
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(x, padT + chartH - barH),
+                        size = Size(barW, barH),
+                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                    )
                 }
             }
         }
@@ -1192,21 +1292,4 @@ private fun SalaryPerDayChart(
             )
         }
     }
-}
-
-private fun smoothLinePath(points: List<Offset>): Path {
-    val path = Path()
-    if (points.isEmpty()) return path
-    path.moveTo(points.first().x, points.first().y)
-    if (points.size == 2) {
-        path.lineTo(points[1].x, points[1].y)
-        return path
-    }
-    for (i in 1 until points.lastIndex) {
-        val midX = (points[i].x + points[i + 1].x) / 2f
-        val midY = (points[i].y + points[i + 1].y) / 2f
-        path.quadraticBezierTo(points[i].x, points[i].y, midX, midY)
-    }
-    path.lineTo(points.last().x, points.last().y)
-    return path
 }

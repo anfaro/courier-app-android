@@ -93,7 +93,10 @@
     <string name="salary_period_packages">%1$d delivered · %2$s/package</string>
     <string name="salary_pay_date">Expected payday: %1$s</string>
     <string name="salary_expected_on">Expected on %1$s</string>
-    <string name="salary_unpaid">Unpaid balance %1$s · %2$d period(s) awaiting transfer</string>
+    <plurals name="salary_unpaid">
+        <item quantity="one">Unpaid balance %1$s · %2$d period awaiting transfer</item>
+        <item quantity="other">Unpaid balance %1$s · %2$d periods awaiting transfer</item>
+    </plurals>
     <string name="salary_latest_period">Latest settled period</string>
     <string name="salary_expected">Expected</string>
     <string name="salary_received">Received</string>
@@ -133,4 +136,9 @@
     <string name="nav_salary_overview">Overview</string>
     <string name="nav_salary_breakdown">Breakdown</string>
     <string name="nav_salary_history">History</string>
+    <string name="salary_not_received">Not received</string>
+    <string name="salary_recent_payouts">Recent payouts</string>
+    <string name="salary_expenses_adjustments_title">Expenses &amp; adjustments</string>
+    <string name="picker_today">Today</string>
+    <string name="salary_unpaid_short">Unpaid</string>
 </resources>
