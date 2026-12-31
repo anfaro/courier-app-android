@@ -67,6 +67,7 @@ data class AdminUiState(
     val userActionLoading: Boolean = false,
     val browserTable: String? = null,
     val browserColumns: List<String> = emptyList(),
+    val browserTitleColumn: String? = null,
     val browserRows: List<JsonObject> = emptyList(),
     val browserTotal: Long = 0,
     val browserHasMore: Boolean = false,
@@ -242,6 +243,7 @@ class AdminViewModel @Inject constructor(
             it.copy(
                 browserTable = table,
                 browserColumns = emptyList(),
+                browserTitleColumn = null,
                 browserRows = emptyList(),
                 browserTotal = 0,
                 browserHasMore = false,
@@ -280,6 +282,7 @@ class AdminViewModel @Inject constructor(
                             browserLoading = false,
                             browserLoadingMore = false,
                             browserColumns = response.columns,
+                            browserTitleColumn = response.titleColumn?.takeIf { it in response.columns },
                             browserRows = if (reset) response.rows else state.browserRows + response.rows,
                             browserTotal = response.total,
                             browserHasMore = response.hasMore,

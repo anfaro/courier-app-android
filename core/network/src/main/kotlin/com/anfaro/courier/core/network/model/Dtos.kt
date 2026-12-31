@@ -379,6 +379,7 @@ data class BulkClusterRequest(
 data class TableBrowserResponse(
     val table: String = "",
     val columns: List<String> = emptyList(),
+    val titleColumn: String? = null,
     val rows: List<JsonObject> = emptyList(),
     val page: Int = 0,
     val pageSize: Int = 50,

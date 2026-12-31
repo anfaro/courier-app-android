@@ -152,4 +152,25 @@
     <string name="admin_tab_database">Database</string>
     <string name="admin_tab_data">Data</string>
     <string name="admin_browser_details">Row details</string>
+    <string name="admin_time_just_now">Just now</string>
+    <plurals name="admin_time_minutes">
+        <item quantity="one">%1$d minute ago</item>
+        <item quantity="other">%1$d minutes ago</item>
+    </plurals>
+    <plurals name="admin_time_hours">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="admin_time_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="admin_maintenance_empty">
+        <item quantity="one">%1$d empty table</item>
+        <item quantity="other">%1$d empty tables</item>
+    </plurals>
+    <string name="admin_logs_total_label">All logs</string>
+    <string name="admin_sync_last24h">Last 24h changes</string>
+    <string name="admin_perf_all_time">All-time total</string>
+    <string name="admin_bulk_geocode_generic">Geocode missing coordinates</string>
 </resources>
