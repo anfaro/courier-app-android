@@ -63,6 +63,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
@@ -143,6 +144,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.data.repository.PackageAssignment
 import com.anfaro.courier.core.data.repository.PlaceholderCustomer
+import com.anfaro.courier.core.data.repository.SystemCustomers
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.database.entity.SessionEntity
@@ -225,6 +227,7 @@ fun SessionsRoute(
     }
 
     var showNewSessionDialog by rememberSaveable { mutableStateOf(false) }
+    var showBackfillSheet by rememberSaveable { mutableStateOf(false) }
     var showTimeline by remember { mutableStateOf(reopenTimeline) }
     LaunchedEffect(selectedSessionId) {
         if (selectedSessionId == null) showTimeline = false
@@ -364,6 +367,7 @@ fun SessionsRoute(
             val selectedPeriodRange by viewModel.selectedPeriodRange.collectAsStateWithLifecycle()
             val earliestPeriodStart by viewModel.earliestPeriodStart.collectAsStateWithLifecycle()
             val dayChartData by viewModel.dayChartData.collectAsStateWithLifecycle()
+            val backfillByDateKind by viewModel.backfillByDateKind.collectAsStateWithLifecycle()
             val statusBySession by viewModel.statusBySession.collectAsStateWithLifecycle()
             SessionsListScreen(
                 sessions = sessions,
@@ -371,6 +375,7 @@ fun SessionsRoute(
                 statusBySession = statusBySession,
                 onOpenSession = viewModel::openSession,
                 onAddSession = { showNewSessionDialog = true },
+                onBackfill = { showBackfillSheet = true },
                 isRefreshing = isSyncingSessions,
                 onRefresh = viewModel::refreshSync,
                 periodOffset = periodOffset,
@@ -379,6 +384,17 @@ fun SessionsRoute(
                 earliestPeriodStart = earliestPeriodStart,
                 onStepPeriod = viewModel::stepPeriod,
                 onToggleAllPeriods = viewModel::toggleAllPeriods,
+            )
+            BackfillMonthSheet(
+                show = showBackfillSheet,
+                existing = backfillByDateKind,
+                onDismiss = { showBackfillSheet = false },
+                onSave = { kind, entries, onDone ->
+                    viewModel.backfillEntries(kind, entries) { count ->
+                        onDone(count)
+                        if (count > 0) showBackfillSheet = false
+                    }
+                },
             )
             if (showNewSessionDialog) {
                 SessionDateDialog(
@@ -507,6 +523,166 @@ fun SessionsRoute(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BackfillMonthSheet(
+    show: Boolean,
+    existing: Map<Pair<String, String>, Int>,
+    onDismiss: () -> Unit,
+    onSave: (String, Map<String, Int>, (Int) -> Unit) -> Unit,
+) {
+    CourierModalBottomSheet(
+        show = show,
+        onDismissRequest = onDismiss,
+    ) {
+        var month by remember { mutableStateOf(YearMonth.now()) }
+        var kind by remember { mutableStateOf(SystemCustomers.BACKFILL_UNKNOWN) }
+        var saving by remember { mutableStateOf(false) }
+        val locale = LocalConfiguration.current.locales[0]
+        var texts by remember(month, kind, existing) {
+            mutableStateOf(
+                existing
+                    .filter { it.key.second == kind && it.key.first.startsWith(month.toString()) }
+                    .mapKeys { it.key.first }
+                    .mapValues { it.value.toString() },
+            )
+        }
+        val today = LocalDate.now()
+        val days = (1..month.lengthOfMonth()).map { month.atDay(it) }
+        val dayFormatter = remember(locale) {
+            java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", locale)
+        }
+        val monthFormatter = remember(locale) {
+            java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", locale)
+        }
+        val kinds = listOf(
+            SystemCustomers.BACKFILL_UNKNOWN to stringResource(R.string.session_backfill_unknown),
+            SystemCustomers.BACKFILL_OUT_OF_AREA to stringResource(R.string.session_backfill_out_of_area),
+            SystemCustomers.BACKFILL_UNCLEAR to stringResource(R.string.session_backfill_unclear),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(CourierSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.session_backfill_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = stringResource(R.string.session_backfill_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { month = month.minusMonths(1) }) {
+                    Icon(
+                        imageVector = Icons.Outlined.KeyboardArrowLeft,
+                        contentDescription = null,
+                    )
+                }
+                Text(
+                    text = month.format(monthFormatter),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                )
+                IconButton(
+                    onClick = { month = month.plusMonths(1) },
+                    enabled = month < YearMonth.now(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                kinds.forEach { (value, label) ->
+                    FilterChip(
+                        selected = kind == value,
+                        onClick = { kind = value },
+                        label = { Text(label) },
+                    )
+                }
+            }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(340.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(days, key = { it.toString() }) { day ->
+                    val dateStr = day.toString()
+                    val saved = existing[dateStr to kind]
+                    val future = day.isAfter(today)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = day.format(dayFormatter),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (future) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                            if (saved != null) {
+                                Text(
+                                    text = stringResource(R.string.session_backfill_saved, saved),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = texts[dateStr].orEmpty(),
+                            onValueChange = { value ->
+                                texts = texts + (dateStr to value.filter(Char::isDigit).take(6))
+                            },
+                            modifier = Modifier.width(118.dp),
+                            label = { Text(stringResource(R.string.session_backfill_packages)) },
+                            singleLine = true,
+                            enabled = !future,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        )
+                    }
+                }
+            }
+            Button(
+                onClick = {
+                    val entries = texts.entries.mapNotNull { (date, value) ->
+                        value.toIntOrNull()?.takeIf { it > 0 }?.let { date to it }
+                    }.toMap()
+                    if (entries.isNotEmpty() && !saving) {
+                        saving = true
+                        onSave(kind, entries) { saving = false }
+                    }
+                },
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (saving) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.session_backfill_save))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun LoadingScreen() {
     SkeletonRows(count = 5, modifier = Modifier.fillMaxSize())
@@ -603,6 +779,7 @@ private fun SessionsListScreen(
     statusBySession: Map<String, SessionStatusCounts> = emptyMap(),
     onOpenSession: (String) -> Unit,
     onAddSession: () -> Unit,
+    onBackfill: () -> Unit = {},
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     periodOffset: Int = 0,
@@ -634,6 +811,15 @@ private fun SessionsListScreen(
                         fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp),
                         fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
                     )
+                    TextButton(onClick = onBackfill) {
+                        Icon(
+                            imageVector = Icons.Outlined.History,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.session_backfill_button))
+                    }
                     SessionPeriodSelector(
                         periodOffset = periodOffset,
                         allPeriods = allPeriods,

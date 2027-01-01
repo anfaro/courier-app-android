@@ -2,6 +2,16 @@
 <resources>
     <string name="session_add">Sesi baru</string>
     <string name="session_new_title">Sesi baru</string>
+    <string name="session_backfill_button">Backfill bulan…</string>
+    <string name="session_backfill_title">Backfill bulan historis</string>
+    <string name="session_backfill_desc">Isi paket terkirim per hari untuk hari tanpa sesi (mis. dari aplikasi perusahaan). Sesi dibuat finalized; total dihitung untuk gaji tetapi tidak pernah tampil sebagai kunjungan atau riwayat pengiriman pelanggan.</string>
+    <string name="session_backfill_unknown">Scan tidak diketahui</string>
+    <string name="session_backfill_out_of_area">Luar pulau</string>
+    <string name="session_backfill_unclear">Tidak jelas</string>
+    <string name="session_backfill_packages">Terkirim</string>
+    <string name="session_backfill_saved">tersimpan %1$d</string>
+    <string name="session_backfill_save">Simpan backfill</string>
+    <string name="session_backfill_done">%1$d hari dibackfill</string>
     <string name="session_date_label">Tanggal</string>
     <string name="session_date_pick_required">Pilih tanggal terlebih dahulu</string>
     <string name="session_create">Buat</string>

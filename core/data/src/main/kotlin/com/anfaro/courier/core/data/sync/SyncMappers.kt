@@ -57,6 +57,9 @@ fun customerFromJson(obj: JsonObject): CustomerEntity? {
         validHousePictureUrl = obj.booleanOrNull("validHousePictureUrl"),
         locationAccuracy = obj.intOrNull("locationAccuracy"),
         geocodeSource = obj.stringOrNull("geocodeSource"),
+        kind = com.anfaro.courier.core.data.repository.SystemCustomers.normalize(
+            obj.stringOrNull("kind") ?: if (id == com.anfaro.courier.core.data.repository.PlaceholderCustomer.ID) "placeholder" else null,
+        ),
         landmark = obj.stringOrNull("landmark"),
         accessInfo = obj.stringOrNull("accessInfo"),
         notes = obj.stringOrNull("notes"),
@@ -96,6 +99,7 @@ fun mergeCustomerPayload(
         validHousePictureUrl = if (has("validHousePictureUrl")) parsed.validHousePictureUrl else existing.validHousePictureUrl,
         locationAccuracy = if (has("locationAccuracy")) parsed.locationAccuracy else existing.locationAccuracy,
         geocodeSource = if (has("geocodeSource")) parsed.geocodeSource else existing.geocodeSource,
+        kind = if (has("kind")) parsed.kind else existing.kind,
         landmark = if (has("landmark")) parsed.landmark else existing.landmark,
         accessInfo = if (has("accessInfo")) parsed.accessInfo else existing.accessInfo,
         notes = if (has("notes")) parsed.notes else existing.notes,

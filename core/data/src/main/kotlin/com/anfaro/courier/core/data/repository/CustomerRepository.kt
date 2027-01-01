@@ -10,6 +10,7 @@ import com.anfaro.courier.core.database.dao.VisitDao
 import com.anfaro.courier.core.database.entity.CustomerClusterEntity
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,14 +24,20 @@ class CustomerRepository @Inject constructor(
 ) {
     fun observeCustomers(query: String, clusterId: String?): Flow<List<CustomerEntity>> {
         val pattern = "%${query.trim()}%"
-        return when {
+        val source = when {
             !clusterId.isNullOrBlank() && query.isNotBlank() ->
                 customerDao.observeByClusterSearch(clusterId, pattern)
             !clusterId.isNullOrBlank() -> customerDao.observeByCluster(clusterId)
             query.isNotBlank() -> customerDao.observeSearch(pattern)
             else -> customerDao.observeAllOrdered()
         }
+        // System buckets (placeholder/backfill) are never customer-facing.
+        return source.map { list -> list.filterNot { SystemCustomers.isSystemCustomer(it) } }
     }
+
+    /** Unfiltered list (incl. system buckets) for name/kind resolution only. */
+    fun observeCustomersIncludingSystem(): Flow<List<CustomerEntity>> =
+        customerDao.observeAllOrdered()
 
     fun observeAllLinks(): Flow<List<CustomerClusterEntity>> = customerDao.observeAllLinks()
 
@@ -98,6 +105,11 @@ class CustomerRepository @Inject constructor(
     suspend fun delete(id: String): Result<Unit> {
         if (PlaceholderCustomer.isPlaceholder(id)) {
             return Result.failure(IllegalStateException("Placeholder customer cannot be deleted"))
+        }
+        customerDao.getById(id)?.let { existing ->
+            if (SystemCustomers.isSystemCustomer(existing)) {
+                return Result.failure(IllegalStateException("System customer cannot be deleted"))
+            }
         }
         return try {
             val existing = customerDao.getById(id)

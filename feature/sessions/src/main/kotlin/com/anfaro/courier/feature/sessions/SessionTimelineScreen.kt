@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.anfaro.courier.core.data.model.TimelineMapData
 import com.anfaro.courier.core.data.model.TimelineMapStop
 import com.anfaro.courier.core.data.repository.PlaceholderCustomer
+import com.anfaro.courier.core.data.repository.SystemCustomers
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.database.entity.CustomerEntity
 import com.anfaro.courier.core.designsystem.components.CourierCard
@@ -184,6 +185,7 @@ internal fun buildSessionTimeline(detail: SessionDetailUiState): SessionTimeline
     fun pinOf(item: DeliveryItem): Pair<Double, Double>? {
         if (PlaceholderCustomer.isPlaceholder(item.delivery.customerId)) return null
         val customer = customerById[item.delivery.customerId] ?: return null
+        if (SystemCustomers.isSystemCustomer(customer)) return null
         val lat = customer.latitude?.toDoubleOrNull() ?: return null
         val lng = customer.longitude?.toDoubleOrNull() ?: return null
         return lat to lng
@@ -210,9 +212,10 @@ internal fun buildSessionTimeline(detail: SessionDetailUiState): SessionTimeline
         } else {
             null
         }
+        val kindById = SystemCustomers.kindById(customerById.values)
         val sameCustomer = prev != null &&
             prev.delivery.customerId == item.delivery.customerId &&
-            !PlaceholderCustomer.isPlaceholder(item.delivery.customerId)
+            !SystemCustomers.isSystemId(item.delivery.customerId, kindById)
         TimelineStopData(
             item = item,
             incomingOrder = order,
@@ -226,8 +229,8 @@ internal fun buildSessionTimeline(detail: SessionDetailUiState): SessionTimeline
             // previous recorded stop counts as a late record.
             isLateRecord = legMinutes != null && legMinutes > LATE_RECORD_THRESHOLD_MINUTES,
             isNoLocation = prev != null &&
-                !PlaceholderCustomer.isPlaceholder(item.delivery.customerId) &&
-                !PlaceholderCustomer.isPlaceholder(prev.delivery.customerId) &&
+                !SystemCustomers.isSystemId(item.delivery.customerId, kindById) &&
+                !SystemCustomers.isSystemId(prev.delivery.customerId, kindById) &&
                 (pinOf(prev) == null || pinOf(item) == null),
             isSameCustomer = sameCustomer,
             isLongJump = legKm != null && legKm >= LONG_JUMP_MIN_KM,
@@ -342,6 +345,7 @@ internal fun buildTimelineMapData(
             val delivery = stop.item.delivery
             if (PlaceholderCustomer.isPlaceholder(delivery.customerId)) return@mapNotNull null
             val customer = stop.customer ?: return@mapNotNull null
+            if (SystemCustomers.isSystemCustomer(customer)) return@mapNotNull null
             val lat = customer.latitude?.toDoubleOrNull() ?: return@mapNotNull null
             val lng = customer.longitude?.toDoubleOrNull() ?: return@mapNotNull null
             if (!lat.isFinite() || !lng.isFinite()) return@mapNotNull null

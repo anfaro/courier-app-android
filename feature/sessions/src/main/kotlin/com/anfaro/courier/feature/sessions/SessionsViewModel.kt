@@ -6,6 +6,7 @@ import com.anfaro.courier.core.data.auth.SessionStore
 import com.anfaro.courier.core.data.repository.CustomerRepository
 import com.anfaro.courier.core.data.repository.PackageAssignment
 import com.anfaro.courier.core.data.repository.PlaceholderCustomer
+import com.anfaro.courier.core.data.repository.SystemCustomers
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.data.util.cutoffPeriod
 import com.anfaro.courier.core.data.util.shiftPeriod
@@ -69,8 +70,9 @@ internal fun buildTopCustomers(
     deliveries: List<SessionDeliveryEntity>,
     customerById: Map<String, CustomerEntity>,
 ): List<SessionCustomerRank> {
+    val kindById = SystemCustomers.kindById(customerById.values)
     return deliveries
-        .filter { !PlaceholderCustomer.isPlaceholder(it.customerId) }
+        .filter { !SystemCustomers.isSystemId(it.customerId, kindById) }
         .groupBy { it.customerId }
         .mapNotNull { (customerId, customerDeliveries) ->
             val customer = customerById[customerId] ?: return@mapNotNull null
@@ -323,7 +325,7 @@ class SessionsViewModel @Inject constructor(
 
     private val customers: Flow<List<CustomerEntity>> =
         customerRepository.observeCustomers("", null)
-            .map { list -> list.filterNot { PlaceholderCustomer.isPlaceholder(it.id) } }
+            .map { list -> list.filterNot { SystemCustomers.isSystemCustomer(it) } }
 
     val sessionDetail: StateFlow<SessionDetailUiState> = _selectedSessionId
         .flatMapLatest { id ->
@@ -335,8 +337,9 @@ class SessionsViewModel @Inject constructor(
                     sessionRepository.observeIncomings(id),
                     sessionRepository.observeDeliveries(id),
                     customers,
-                ) { session, incomings, deliveries, customers ->
-                    val customerById = customers.associateBy { it.id }
+                    customerRepository.observeCustomersIncludingSystem(),
+                ) { session, incomings, deliveries, customers, allCustomers ->
+                    val customerById = allCustomers.associateBy { it.id }
                     val deliveriesByIncoming = deliveries.groupBy { it.incomingId }
                     val summaries = incomings.map { incoming ->
                         val incomingDeliveries = deliveriesByIncoming[incoming.id].orEmpty()
@@ -409,6 +412,35 @@ class SessionsViewModel @Inject constructor(
 
     fun createSession(date: String, onResult: (Result<String>) -> Unit) =
         launchResult(onResult) { sessionRepository.createSession(date) }
+
+    /** Existing backfill totals keyed by (session date, system kind). */
+    val backfillByDateKind: StateFlow<Map<Pair<String, String>, Int>> = combine(
+        sessionRepository.observeSessions(),
+        sessionRepository.observeAllDeliveries(),
+        customerRepository.observeCustomersIncludingSystem(),
+    ) { sessions, deliveries, allCustomers ->
+        val dateBySession = sessions.associate { it.id to it.date }
+        val kindById = SystemCustomers.kindById(allCustomers)
+        deliveries
+            .filter { SystemCustomers.isSystemId(it.customerId, kindById) }
+            .groupBy { (dateBySession[it.sessionId].orEmpty()) to (kindById[it.customerId].orEmpty()) }
+            .mapValues { (_, rows) -> rows.sumOf { it.packages.toIntOrNull() ?: 0 } }
+            .filterKeys { it.first.isNotBlank() && it.second.isNotBlank() }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyMap(),
+    )
+
+    fun backfillEntries(
+        kind: String,
+        entries: Map<String, Int>,
+        onDone: (Int) -> Unit,
+    ) {
+        viewModelScope.launch {
+            onDone(sessionRepository.backfillEntries(kind, entries))
+        }
+    }
 
     fun updateSessionDate(id: String, date: String, onResult: (Result<Unit>) -> Unit) =
         launchResult(onResult) { sessionRepository.updateSessionDate(id, date) }

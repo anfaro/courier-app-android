@@ -184,9 +184,13 @@ class SessionRepository @Inject constructor(
     suspend fun ensurePlaceholderCustomer(): Result<Unit> {
         val existing = customerDao.getById(PlaceholderCustomer.ID)
         if (existing != null) {
-            if (existing.address.isBlank()) {
+            if (existing.address.isBlank() || existing.kind != SystemCustomers.PLACEHOLDER) {
                 val now = System.currentTimeMillis()
-                val repaired = existing.copy(address = PlaceholderCustomer.ADDRESS, updatedAt = now)
+                val repaired = existing.copy(
+                    address = existing.address.ifBlank { PlaceholderCustomer.ADDRESS },
+                    kind = SystemCustomers.PLACEHOLDER,
+                    updatedAt = now,
+                )
                 customerDao.upsert(repaired)
                 outboxWriter.enqueueUpsert(
                     type = "customer.upsert",
@@ -542,6 +546,11 @@ class SessionRepository @Inject constructor(
         if (PlaceholderCustomer.isPlaceholder(customerId)) {
             return Result.failure(IllegalArgumentException("Choose a real customer"))
         }
+        customerDao.getById(customerId)?.let { target ->
+            if (SystemCustomers.isSystemCustomer(target)) {
+                return Result.failure(IllegalArgumentException("Choose a real customer"))
+            }
+        }
         val existing = sessionDao.getDeliveryById(placeholderDeliveryId)
             ?: return Result.failure(IllegalStateException("Delivery not found"))
         if (!PlaceholderCustomer.isPlaceholder(existing.customerId) || existing.status != STATUS_PENDING) {
@@ -768,6 +777,136 @@ class SessionRepository @Inject constructor(
         )
     }
 
+    /** Ensures the system backfill customer for [kind] exists locally. */
+    suspend fun ensureBackfillCustomer(kind: String): Result<com.anfaro.courier.core.database.entity.CustomerEntity> {
+        if (kind !in SystemCustomers.BACKFILL_KINDS) {
+            return Result.failure(IllegalArgumentException("Invalid backfill kind"))
+        }
+        customerDao.getFirstByKind(kind)?.let { return Result.success(it) }
+        val (id, name) = when (kind) {
+            SystemCustomers.BACKFILL_OUT_OF_AREA -> "BKOUT01" to "[ SCAN LUAR PULAU ]"
+            SystemCustomers.BACKFILL_UNCLEAR -> "BKUNC01" to "GAK JELAS"
+            else -> "BKFUNK1" to "[SCAN TIDAK DIKETAHUI]"
+        }
+        return try {
+            val now = System.currentTimeMillis()
+            val entity = com.anfaro.courier.core.database.entity.CustomerEntity(
+                id = id,
+                name = name,
+                address = "Historical backfill packages",
+                kind = kind,
+                createdAt = now,
+                updatedAt = now,
+            )
+            customerDao.upsert(entity)
+            outboxWriter.enqueueUpsert(
+                type = "customer.upsert",
+                entityId = entity.id,
+                payload = MutationPayloads.customer(entity, emptyList()),
+                baseVersion = null,
+            )
+            Result.success(entity)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Records one historical day: a session for [date] (created + finalized
+     * when missing) with a single aggregated delivered backfill delivery of
+     * [packages] against the system customer for [kind]. Re-running for a
+     * date/kind that already has a backfill delivery updates its count in
+     * place instead of duplicating. Intentionally bypasses the finalized
+     * edit guard: this is the owner's own historical import path.
+     */
+    suspend fun backfillDay(date: String, kind: String, packages: Int): Result<String> {
+        if (!isValidDate(date)) {
+            return Result.failure(IllegalArgumentException("Date must be YYYY-MM-DD"))
+        }
+        if (packages < 1) {
+            return Result.failure(IllegalArgumentException("Packages must be at least 1"))
+        }
+        val ensured = ensureBackfillCustomer(kind)
+        val bucket = ensured.getOrElse { return Result.failure(it) }
+        return try {
+            val parsed = LocalDate.parse(date)
+            val dayMillis = parsed.atStartOfDay(java.time.ZoneId.systemDefault())
+                .plusHours(8).toInstant().toEpochMilli()
+            val sessionId = sessionDao.getByDate(date)?.id
+                ?: createSession(date).getOrElse { return Result.failure(it) }
+            val existing = sessionDao.deliveriesForSession(sessionId)
+                .firstOrNull { it.customerId == bucket.id }
+            if (existing != null) {
+                val updated = existing.copy(
+                    packages = packages.toString(),
+                    status = STATUS_DELIVERED,
+                    statusAt = dayMillis,
+                )
+                sessionDao.upsertDelivery(updated)
+                outboxWriter.enqueueUpsert(
+                    type = "session_delivery.upsert",
+                    entityId = updated.id,
+                    payload = MutationPayloads.sessionDelivery(updated),
+                    baseVersion = existing.serverVersion.takeIf { it > 0 },
+                )
+            } else {
+                val now = System.currentTimeMillis()
+                val incomingId = IdGenerator.newId()
+                sessionDao.upsertIncoming(
+                    IncomingEntity(
+                        id = incomingId,
+                        sessionId = sessionId,
+                        time = dayMillis,
+                        packages = packages.toString(),
+                        createdAt = now,
+                    ),
+                )
+                outboxWriter.enqueueUpsert(
+                    type = "incoming.upsert",
+                    entityId = incomingId,
+                    payload = MutationPayloads.incoming(
+                        sessionDao.getIncomingById(incomingId)!!,
+                    ),
+                    baseVersion = null,
+                )
+                val delivery = SessionDeliveryEntity(
+                    id = IdGenerator.newId(),
+                    sessionId = sessionId,
+                    incomingId = incomingId,
+                    customerId = bucket.id,
+                    packages = packages.toString(),
+                    status = STATUS_DELIVERED,
+                    statusAt = dayMillis,
+                    createdAt = dayMillis,
+                )
+                sessionDao.upsertDelivery(delivery)
+                outboxWriter.enqueueUpsert(
+                    type = "session_delivery.upsert",
+                    entityId = delivery.id,
+                    payload = MutationPayloads.sessionDelivery(delivery),
+                    baseVersion = null,
+                )
+            }
+            recalcSessionTotals(sessionId)
+            setFinalized(sessionId, true)
+            Result.success(sessionId)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** Applies [backfillDay] for each date -> packages entry; returns count saved. */
+    suspend fun backfillEntries(
+        kind: String,
+        entries: Map<String, Int>,
+    ): Int {
+        var saved = 0
+        for ((date, packages) in entries.toSortedMap()) {
+            if (packages > 0 && backfillDay(date, kind, packages).isSuccess) saved++
+        }
+        return saved
+    }
+
     private suspend fun recalcSessionTotals(sessionId: String) {
         val session = sessionDao.getById(sessionId) ?: return
         val deliveries = sessionDao.deliveriesForSession(sessionId)
@@ -803,6 +942,7 @@ class SessionRepository @Inject constructor(
         previousStatus: String,
     ): CapturedFix? {
         val customer = customerDao.getById(customerId) ?: return null
+        if (SystemCustomers.isSystemCustomer(customer)) return null
         val hasPin = parseCoordinateOrNull(customer.latitude) != null &&
             parseCoordinateOrNull(customer.longitude) != null
         val geocodeEnabled = profileDao.get()?.getGeocode ?: true

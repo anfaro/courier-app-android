@@ -53,6 +53,15 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/** 4 -> 5: adds customers.kind (system/backfill classification). */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE customers ADD COLUMN kind TEXT NOT NULL DEFAULT 'normal'",
+        )
+    }
+}
+
 /** 3 -> 4: adds session_deliveries.statusAt (nullable; old rows stay null). */
 val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {

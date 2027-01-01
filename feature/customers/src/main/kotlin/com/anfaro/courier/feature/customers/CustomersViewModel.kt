@@ -7,6 +7,7 @@ import com.anfaro.courier.core.data.repository.ClusterRepository
 import com.anfaro.courier.core.data.repository.CustomerRepository
 import com.anfaro.courier.core.data.repository.HousePhotoRepository
 import com.anfaro.courier.core.data.repository.PlaceholderCustomer
+import com.anfaro.courier.core.data.repository.SystemCustomers
 import com.anfaro.courier.core.data.repository.SessionRepository
 import com.anfaro.courier.core.data.repository.SyncRepository
 import com.anfaro.courier.core.data.repository.VisitRepository
@@ -225,7 +226,7 @@ class CustomersViewModel @Inject constructor(
         )
 
     private val allCustomersForStats = customerRepository.observeCustomers("", null)
-        .map { list -> list.filterNot { PlaceholderCustomer.isPlaceholder(it.id) } }
+        .map { list -> list.filterNot { SystemCustomers.isSystemCustomer(it) } }
 
     private val _editorState = MutableStateFlow<CustomerEditorState?>(null)
     val editorState: StateFlow<CustomerEditorState?> = _editorState.asStateFlow()
@@ -283,6 +284,21 @@ class CustomersViewModel @Inject constructor(
                     val visits = base.visits
                     if (customer == null) {
                         null
+                    } else if (SystemCustomers.isSystemCustomer(customer)) {
+                        CustomerDetailUiState(
+                            customer = customer,
+                            clusters = emptyList(),
+                            photos = emptyList(),
+                            totalPackages = 0,
+                            deliveredPackages = 0,
+                            returnedPackages = 0,
+                            rescheduledPackages = 0,
+                            pendingPackages = 0,
+                            deliveredPercent = 0,
+                            sessionHistory = emptyList(),
+                            visits = emptyList(),
+                            activeVisit = null,
+                        )
                     } else {
                         val clustersById = clustersWithCount.associate { it.cluster.id to it.cluster }
                         val customerClusters = links
@@ -371,7 +387,7 @@ class CustomersViewModel @Inject constructor(
         query to clusterId
     }.flatMapLatest { (query, clusterId) ->
         customerRepository.observeCustomers(query, clusterId)
-            .map { list -> list.filterNot { PlaceholderCustomer.isPlaceholder(it.id) } }
+            .map { list -> list.filterNot { SystemCustomers.isSystemCustomer(it) } }
     }
 
     val uiState: StateFlow<CustomersUiState> = combine(
@@ -509,7 +525,12 @@ class CustomersViewModel @Inject constructor(
             }
             val dateBySession = sessions.associate { it.id to it.date }
             val timeByIncoming = incomings.associate { it.id to it.time }
-            val entries = deliveries
+            val visibleDeliveries = if (SystemCustomers.isSystemCustomer(customer)) {
+                emptyList<com.anfaro.courier.core.database.entity.SessionDeliveryEntity>()
+            } else {
+                deliveries
+            }
+            val entries = visibleDeliveries
                 .mapNotNull { delivery ->
                     val date = dateBySession[delivery.sessionId] ?: return@mapNotNull null
                     val parsed = runCatching { java.time.LocalDate.parse(date) }.getOrNull()

@@ -99,6 +99,15 @@ class SyncMappersTest {
     @Test
     fun `customer mapper handles missing optional fields and rejects missing required keys`() {
         val minimal = customerFromJson(jsonObject("""{"id":"CUST001","name":"Ani"}"""))!!
+        assertEquals("normal", minimal.kind)
+        val backfill = customerFromJson(
+            jsonObject("""{"id":"BKFUNK1","name":"[SCAN TIDAK DIKETAHUI]","kind":"backfill_unknown"}"""),
+        )!!
+        assertEquals("backfill_unknown", backfill.kind)
+        val bogus = customerFromJson(
+            jsonObject("""{"id":"CUST002","name":"X","kind":"whatever"}"""),
+        )!!
+        assertEquals("normal", bogus.kind)
         assertEquals("", minimal.address)
         assertNull(minimal.phoneNumber)
         assertNull(minimal.housePicturesJson)

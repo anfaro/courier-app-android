@@ -35,6 +35,9 @@ data class CustomerEntity(
     val locationAccuracy: Int? = null,
     /** "auto" (auto-geocode) | "manual" (editor/pick-on-map) | null (unknown/legacy). */
     val geocodeSource: String? = null,
+    /** normal | placeholder | backfill_unknown | backfill_out_of_area |
+     *  backfill_unclear. Non-normal rows are hidden system buckets. */
+    val kind: String = "normal",
     val landmark: String? = null,
     val accessInfo: String? = null,
     val notes: String? = null,

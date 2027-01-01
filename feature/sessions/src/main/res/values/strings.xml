@@ -2,6 +2,16 @@
 <resources>
     <string name="session_add">New session</string>
     <string name="session_new_title">New session</string>
+    <string name="session_backfill_button">Backfill month…</string>
+    <string name="session_backfill_title">Backfill historical month</string>
+    <string name="session_backfill_desc">Enter delivered packages per day for days with no sessions (e.g. from the company app). Sessions are created finalized; totals count toward salary but never appear as customer visits or delivery history.</string>
+    <string name="session_backfill_unknown">Unknown scan</string>
+    <string name="session_backfill_out_of_area">Out of area</string>
+    <string name="session_backfill_unclear">Unclear</string>
+    <string name="session_backfill_packages">Delivered</string>
+    <string name="session_backfill_saved">saved %1$d</string>
+    <string name="session_backfill_save">Save backfill</string>
+    <string name="session_backfill_done">Backfilled %1$d days</string>
     <string name="session_date_label">Date</string>
     <string name="session_date_pick_required">Please select a date</string>
     <string name="session_create">Create</string>

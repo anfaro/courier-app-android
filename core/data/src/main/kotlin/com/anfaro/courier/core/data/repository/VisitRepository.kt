@@ -29,8 +29,10 @@ class VisitRepository @Inject constructor(
     suspend fun checkIn(customerId: String, notes: String?): Result<String> {
         val session = sessionStore.session.value
             ?: return Result.failure(IllegalStateException("Not signed in"))
-        if (customerDao.getById(customerId) == null) {
-            return Result.failure(IllegalStateException("Customer not found"))
+        val customer = customerDao.getById(customerId)
+            ?: return Result.failure(IllegalStateException("Customer not found"))
+        if (SystemCustomers.isSystemCustomer(customer)) {
+            return Result.failure(IllegalStateException("System customers cannot be visited"))
         }
         if (visitDao.activeForCustomer(customerId) != null) {
             return Result.failure(IllegalStateException("An active visit already exists"))

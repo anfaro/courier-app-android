@@ -75,6 +75,7 @@ object MutationPayloads {
         putNullable("longitude", entity.longitude)
         if (entity.locationAccuracy != null) put("locationAccuracy", entity.locationAccuracy)
         putNullable("geocodeSource", entity.geocodeSource)
+        put("kind", com.anfaro.courier.core.data.repository.SystemCustomers.normalize(entity.kind))
         putNullable("housePictureUrl", entity.housePictureUrl ?: photos.firstOrNull())
         put(
             "housePictures",

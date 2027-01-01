@@ -1,6 +1,7 @@
 package com.anfaro.courier.core.data
 
 import com.anfaro.courier.core.data.repository.PlaceholderCustomer
+import com.anfaro.courier.core.data.repository.SystemCustomers
 import com.anfaro.courier.core.data.repository.SessionRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,6 +92,11 @@ class SessionDeliveryGuardTest {
     fun placeholderIdIsSevenChars() {
         assertTrue(PlaceholderCustomer.ID.length == 7)
         assertTrue(PlaceholderCustomer.isPlaceholder(PlaceholderCustomer.ID))
+        assertTrue(SystemCustomers.isSystemKind("backfill_unknown"))
+        assertTrue(SystemCustomers.isSystemKind("placeholder"))
+        assertFalse(SystemCustomers.isSystemKind("normal"))
+        assertFalse(SystemCustomers.isSystemKind(null))
+        assertEquals("normal", SystemCustomers.normalize("bogus"))
         assertFalse(PlaceholderCustomer.isPlaceholder("ABC1234"))
         // Server requires a non-blank address on customer payloads.
         assertTrue(PlaceholderCustomer.ADDRESS.isNotBlank())

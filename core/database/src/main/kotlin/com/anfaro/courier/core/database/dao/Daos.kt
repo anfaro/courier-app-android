@@ -99,6 +99,9 @@ interface CustomerDao {
     @Query("SELECT * FROM customers WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): CustomerEntity?
 
+    @Query("SELECT * FROM customers WHERE kind = :kind ORDER BY createdAt ASC LIMIT 1")
+    suspend fun getFirstByKind(kind: String): CustomerEntity?
+
     @Query("SELECT * FROM customers")
     suspend fun getAll(): List<CustomerEntity>
 
@@ -246,6 +249,9 @@ interface SessionDao {
 
     @Query("SELECT * FROM sessions WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): SessionEntity?
+
+    @Query("SELECT * FROM sessions WHERE date = :date ORDER BY createdAt ASC LIMIT 1")
+    suspend fun getByDate(date: String): SessionEntity?
 
     @Upsert
     suspend fun upsert(session: SessionEntity)

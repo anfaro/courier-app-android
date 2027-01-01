@@ -41,6 +41,7 @@ class MutationPayloadsTest {
 
         assertEquals("CUST001", payload["id"]?.jsonPrimitive?.contentOrNull)
         assertEquals("Ani", payload["name"]?.jsonPrimitive?.contentOrNull)
+        assertEquals("normal", payload["kind"]?.jsonPrimitive?.contentOrNull)
         assertEquals("Street 1", payload["address"]?.jsonPrimitive?.contentOrNull)
         assertEquals("Mosque", payload["landmark"]?.jsonPrimitive?.contentOrNull)
         assertTrue(payload["phoneNumber"] is JsonNull)
