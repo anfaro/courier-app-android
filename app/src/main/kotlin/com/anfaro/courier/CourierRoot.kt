@@ -88,15 +88,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.TransformOrigin
@@ -240,7 +231,6 @@ private fun MainScaffold(
         }
     }
     val updateScope = rememberCoroutineScope()
-    val sheetPresence = remember { com.anfaro.courier.core.designsystem.components.SheetPresenceState(updateScope) }
     val updateSnackbarText = stringResource(
         R.string.update_available_snackbar,
         updateUiState.available?.version.orEmpty(),
@@ -330,7 +320,6 @@ private fun MainScaffold(
         }
         CompositionLocalProvider(
             LocalCourierSnackbarHostState provides snackbarHostState,
-            com.anfaro.courier.core.designsystem.components.LocalSheetPresence provides sheetPresence,
         ) {
         Scaffold(
             containerColor = Color.Transparent,
@@ -422,9 +411,9 @@ private fun MainScaffold(
                   modifier = Modifier
                       .widthIn(max = 840.dp)
                       .fillMaxSize()
-                      // Backdrop for the sheet scale-down: margins exposed
-                      // by the scaled layer show theme surface, not the
-                      // black window background.
+                      // Backdrop for predictive-back scaling: margins
+                      // exposed by the scaled layer show theme surface,
+                      // not the black window background.
                       .background(MaterialTheme.colorScheme.surface),
               ) {
             val destination: Any = overlay ?: when (appMode) {
@@ -437,24 +426,16 @@ private fun MainScaffold(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        // Shared predictive-back language with the
-                        // sessions route: scale down slightly + fade.
-                        // A shown bottom sheet additionally scales the
-                        // screen to 0.95 with growing rounded corners.
-                        // Anchored top-center so content stays pinned
-                        // under the app bar (no black gap above detail
-                        // bars, no chips severed at the header line when
-                        // the sheet opens); the lift happens at the
-                        // bottom, where the sheet covers it. Shape/clip
-                        // are continuous (radius 0 at rest) instead of
-                        // toggling rectangle<->rounded mid-animation.
+                        // Predictive-back language shared with the
+                        // sessions route: scale down slightly + fade,
+                        // anchored top-center so content stays pinned
+                        // under the app bar. (Bottom sheets no longer
+                        // scale the screen: stock M3 scrim only.)
                         val p = predictiveBack.value
-                        val sheetP = sheetPresence.progress.value
                         alpha = 1f - 0.15f * p
                         transformOrigin = TransformOrigin(0.5f, 0f)
-                        scaleX = (1f - 0.06f * p) * (1f - 0.05f * sheetP)
-                        scaleY = (1f - 0.06f * p) * (1f - 0.05f * sheetP)
-                        shape = RoundedRectShape(24.dp.toPx() * sheetP)
+                        scaleX = 1f - 0.06f * p
+                        scaleY = 1f - 0.06f * p
                         clip = true
                     },
                 transitionSpec = {
@@ -836,12 +817,6 @@ private fun CustomersSegmentControl(
             }
         }
     }
-}
-
-/** Rounded-rect outline with a progress-driven corner radius (sheet scale-down). */
-private class RoundedRectShape(private val radiusPx: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Rounded(RoundRect(Rect(Offset.Zero, size), CornerRadius(radiusPx, radiusPx)))
 }
 
 @Composable
