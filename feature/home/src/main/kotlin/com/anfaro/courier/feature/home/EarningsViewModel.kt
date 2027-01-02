@@ -46,16 +46,32 @@ class EarningsViewModel @Inject constructor(
 
     val uiState: StateFlow<EarningsUiState> = combine(
         sessionRepository.observeSessions(),
+        sessionRepository.observeAllDeliveries(),
+        sessionRepository.observeAllIncomings(),
         settingsRepository.observeProfile(),
         period,
-    ) { sessions, profile, (start, end) ->
+    ) { sessions, deliveries, incomings, profile, (start, end) ->
         val rate = profile?.rate ?: 1500
         val startDate = start.toString()
         val endDate = end.toString()
+        // Live delivery-derived counts (missing-incoming orphans excluded)
+        // win over stored session counters, which can drift.
+        val incomingIds = incomings.map { it.id }.toSet()
+        val visibleDeliveredBySession = deliveries
+            .filter { it.incomingId in incomingIds && it.status == SessionRepository.STATUS_DELIVERED }
+            .groupBy { it.sessionId }
+            .mapValues { (_, rows) -> rows.sumOf { it.packages.toIntOrNull() ?: 0 } }
+        val sessionsWithRows = deliveries.map { it.sessionId }.toSet()
+        fun deliveredOf(session: com.anfaro.courier.core.database.entity.SessionEntity): Int =
+            if (session.id in sessionsWithRows) {
+                visibleDeliveredBySession[session.id] ?: 0
+            } else {
+                session.deliveredPackages.toIntOrNull() ?: 0
+            }
         val inPeriod = sessions.filter { it.date in startDate..endDate }
         val byDate = inPeriod.groupBy { it.date }
             .map { (date, daySessions) ->
-                val delivered = daySessions.sumOf { it.deliveredPackages.toIntOrNull() ?: 0 }
+                val delivered = daySessions.sumOf { deliveredOf(it) }
                 EarningsDay(
                     date = date,
                     delivered = delivered,

@@ -270,9 +270,22 @@ class SessionsViewModel @Inject constructor(
         initialValue = emptyList(),
     )
 
+    /**
+     * Deliveries whose incoming row exists. Session-wide counts
+     * (list/chart) must never include missing-incoming orphans, or they
+     * diverge from the per-incoming detail screens.
+     */
+    private val visibleDeliveries = combine(
+        sessionRepository.observeAllDeliveries(),
+        sessionRepository.observeAllIncomings(),
+    ) { deliveries, incomings ->
+        val incomingIds = incomings.map { it.id }.toSet()
+        deliveries.filter { it.incomingId in incomingIds }
+    }
+
     val statusBySession: StateFlow<Map<String, SessionStatusCounts>> = combine(
         sessions,
-        sessionRepository.observeAllDeliveries(),
+        visibleDeliveries,
     ) { filteredSessions, deliveries ->
         val ids = filteredSessions.map { it.id }.toSet()
         deliveries
@@ -287,7 +300,7 @@ class SessionsViewModel @Inject constructor(
 
     val dayChartData: StateFlow<List<SessionDayData>> = combine(
         sessions,
-        sessionRepository.observeAllDeliveries(),
+        visibleDeliveries,
         selectedPeriodRange,
     ) { filteredSessions, deliveries, range ->
         buildDayChartData(filteredSessions, deliveries, fillRange = range)
@@ -340,7 +353,9 @@ class SessionsViewModel @Inject constructor(
                     customerRepository.observeCustomersIncludingSystem(),
                 ) { session, incomings, deliveries, customers, allCustomers ->
                     val customerById = allCustomers.associateBy { it.id }
-                    val deliveriesByIncoming = deliveries.groupBy { it.incomingId }
+                    val knownIncomingIds = incomings.map { it.id }.toSet()
+                    val visible = deliveries.filter { it.incomingId in knownIncomingIds }
+                    val deliveriesByIncoming = visible.groupBy { it.incomingId }
                     val summaries = incomings.map { incoming ->
                         val incomingDeliveries = deliveriesByIncoming[incoming.id].orEmpty()
                         val counts = statusCountsOf(incomingDeliveries)
@@ -354,7 +369,7 @@ class SessionsViewModel @Inject constructor(
                             deliveryCount = incomingDeliveries.size,
                         )
                     }
-                    val detailByDeliveryId = deliveries.associate { delivery ->
+                    val detailByDeliveryId = visible.associate { delivery ->
                         val customer = customerById[delivery.customerId]
                         delivery.id to DeliveryItem(
                             delivery = delivery,
@@ -365,7 +380,7 @@ class SessionsViewModel @Inject constructor(
                     SessionDetailUiState(
                         session = session,
                         incomings = summaries,
-                        topCustomers = buildTopCustomers(deliveries, customerById),
+                        topCustomers = buildTopCustomers(visible, customerById),
                         deliveriesByIncoming = deliveriesByIncoming.mapValues { (_, list) ->
                             list.mapNotNull { detailByDeliveryId[it.id] }
                         },
@@ -416,7 +431,7 @@ class SessionsViewModel @Inject constructor(
     /** Existing backfill totals keyed by (session date, system kind). */
     val backfillByDateKind: StateFlow<Map<Pair<String, String>, Int>> = combine(
         sessionRepository.observeSessions(),
-        sessionRepository.observeAllDeliveries(),
+        visibleDeliveries,
         customerRepository.observeCustomersIncludingSystem(),
     ) { sessions, deliveries, allCustomers ->
         val dateBySession = sessions.associate { it.id to it.date }

@@ -437,7 +437,7 @@ fun SettingsScreen(
                                     modifier = Modifier.padding(start = 48.dp),
                                 )
                             }
-                            IssueRow(issue = issue)
+                            IssueRow(issue = issue, label = state.issueLabels[issue.id])
                         }
                     }
                 }
@@ -541,7 +541,7 @@ private fun LabeledValue(
 }
 
 @Composable
-private fun IssueRow(issue: OutboxMutationEntity) {
+private fun IssueRow(issue: OutboxMutationEntity, label: String? = null) {
     val lastError = issue.lastError
     val displayError = when {
         issue.type == "photo.upload" && (lastError?.contains("timeout", ignoreCase = true) == true || lastError?.contains("timed out", ignoreCase = true) == true) ->
@@ -585,6 +585,15 @@ private fun IssueRow(issue: OutboxMutationEntity) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (!label.isNullOrBlank()) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 text = issue.entityId,
                 style = MaterialTheme.typography.bodySmall,
@@ -769,6 +778,24 @@ private fun PendingBreakdown(state: SettingsUiState) {
                     )
                 }
             }
+        }
+        // Resolved per-item labels so each pending change is identifiable
+        // (customer · status · session date · packages), not just a count.
+        state.pendingLabels.take(6).forEach { label ->
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (state.pendingLabels.size > 6) {
+            Text(
+                text = "\u2026 +${state.pendingLabels.size - 6}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

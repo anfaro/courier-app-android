@@ -60,6 +60,9 @@ class SyncRepository @Inject constructor(
     val pendingByType: Flow<List<com.anfaro.courier.core.database.dao.PendingTypeCount>> =
         outboxDao.observePendingCountsByType()
 
+    /** Raw pending mutations (oldest first) for per-item labels in Settings. */
+    val pendingMutations: Flow<List<OutboxMutationEntity>> = outboxDao.observePending()
+
     // Issues = terminal FAILED/CONFLICT items plus photo uploads that have
     // failed at least once but remain PENDING for retry (otherwise photo
     // failures are invisible in the UI).

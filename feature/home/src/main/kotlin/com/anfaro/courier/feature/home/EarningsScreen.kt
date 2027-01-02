@@ -74,7 +74,9 @@ fun EarningsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+        // 104dp clears the overlaid floating toolbar (other main tabs use
+        // 96-104dp); 28dp left no scroll range and hid the last rows.
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {

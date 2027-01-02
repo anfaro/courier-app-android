@@ -14,6 +14,7 @@ import com.anfaro.courier.core.database.dao.SessionDao
 import com.anfaro.courier.core.database.dao.SyncStateDao
 import com.anfaro.courier.core.database.dao.VisitDao
 import com.anfaro.courier.core.database.entity.OutboxMutationEntity
+import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
 import com.anfaro.courier.core.database.entity.OutboxStatus
 import com.anfaro.courier.core.database.entity.SyncStateEntity
 import com.anfaro.courier.core.network.ApiException
@@ -72,13 +73,27 @@ internal fun isSupersededByPending(
  * Whether a terminal FAILED/CONFLICT outbox item should be reset to
  * PENDING with baseVersion dropped:
  * - every `.upsert` (server resolves by id; client payload is the
- *   latest local state) except `incoming.upsert`, which only retries
- *   after an "already exists" conflict (re-run as update), and
+ *   latest local state), including `incoming.upsert` (generic version
+ *   conflicts re-run as an update with baseVersion dropped; the caller
+ *   drops the item instead when the local incoming row is gone), and
  *   `customer.upsert`, whose caller may also heal a blank address;
  * - every `.delete` (a stale baseVersion must never strand a delete —
  *   the server treats a missing row as an already-applied delete);
  * - photo uploads (handled by their own retry budget).
  */
+/**
+ * Deliveries whose incoming row no longer exists locally. These are
+ * orphans left behind when a pull-side incoming delete removed the row
+ * without its deliveries: they inflated session-list/chart/earnings
+ * counts (which sum by session) while detail screens (which sum per
+ * incoming) excluded them, and their mutations could never apply
+ * (INCOMING_NOT_FOUND forever).
+ */
+internal fun deliveriesWithMissingIncoming(
+    deliveries: List<SessionDeliveryEntity>,
+    incomingIds: Set<String>,
+): List<SessionDeliveryEntity> = deliveries.filter { it.incomingId !in incomingIds }
+
 internal fun repairableReset(item: OutboxMutationEntity): OutboxMutationEntity? {
     fun reset(it: OutboxMutationEntity): OutboxMutationEntity = it.copy(
         status = OutboxStatus.PENDING,
@@ -89,8 +104,7 @@ internal fun repairableReset(item: OutboxMutationEntity): OutboxMutationEntity? 
     return when {
         item.type == HousePhotoRepository.PHOTO_UPLOAD_TYPE -> reset(item)
         item.type == "customer.upsert" -> null // caller heals blank address first
-        item.type == "incoming.upsert" ->
-            if (item.lastError?.contains("already exists") == true) reset(item) else null
+        item.type == "incoming.upsert" -> reset(item)
         item.type.endsWith(".delete") -> reset(item)
         item.type.endsWith(".upsert") -> reset(item)
         else -> null
@@ -369,6 +383,15 @@ class SyncEngine @Inject constructor(
                 outboxDao.deleteById(item.id)
                 continue
             }
+            if (item.type == "incoming.upsert" &&
+                sessionDao.getIncomingById(item.entityId) == null
+            ) {
+                // Incoming row was deleted (e.g. via pull): the stale
+                // upsert can only conflict forever. Drop it; the orphan
+                // sweep below cleans up any deliveries it parented.
+                outboxDao.deleteById(item.id)
+                continue
+            }
             if (isOrphanedByDeletedSession(item)) {
                 // Parent session was deleted locally (or via pull): the
                 // server can only answer SESSION_NOT_FOUND forever.
@@ -378,6 +401,7 @@ class SyncEngine @Inject constructor(
             val repaired = repairIssueItem(item, now) ?: continue
             outboxDao.upsert(repaired)
         }
+        purgeOrphanedDeliveries()
         recoverOrphanedDeliveries()
         val pendingCustomers = outboxDao.pending().filter { it.type == "customer.upsert" }
         for (item in pendingCustomers) {
@@ -435,6 +459,52 @@ class SyncEngine @Inject constructor(
             incomingSessionId = sessionDao.getIncomingById(item.entityId)?.sessionId,
         ) ?: return false
         return sessionDao.getById(sessionId) == null
+    }
+
+    /**
+     * Deletes deliveries whose incoming row is missing locally (see
+     * [deliveriesWithMissingIncoming]) plus every queued mutation for
+     * them and for the missing incoming itself, then realigns stored
+     * session totals. Also drops stale pending `incoming.upsert`
+     * mutations whose incoming row is gone.
+     */
+    private suspend fun purgeOrphanedDeliveries() {
+        val deliveries = runCatching { sessionDao.observeAllDeliveries().first() }
+            .getOrDefault(emptyList())
+        val incomingIds = runCatching { sessionDao.observeAllIncomings().first() }
+            .getOrDefault(emptyList()).map { it.id }.toSet()
+        val orphans = deliveriesWithMissingIncoming(deliveries, incomingIds)
+        val staleIncomingMutations = outboxDao.pending().filter {
+            it.type == "incoming.upsert" && it.entityId !in incomingIds
+        }
+        if (orphans.isEmpty() && staleIncomingMutations.isEmpty()) return
+        if (orphans.isNotEmpty()) {
+            orphans.forEach { sessionDao.deleteDeliveryById(it.id) }
+            outboxDao.deleteAllForEntities(
+                (orphans.map { it.id } + orphans.map { it.incomingId }).distinct(),
+            )
+            orphans.map { it.sessionId }.distinct().forEach { recalcStoredSessionTotals(it) }
+        }
+        staleIncomingMutations.forEach { outboxDao.deleteById(it.id) }
+    }
+
+    private suspend fun recalcStoredSessionTotals(sessionId: String) {
+        val session = sessionDao.getById(sessionId) ?: return
+        val rows = sessionDao.deliveriesForSession(sessionId)
+        val total = rows.sumOf { it.packages.toIntOrNull() ?: 0 }
+        val delivered = rows
+            .filter { it.status == SessionRepository.STATUS_DELIVERED }
+            .sumOf { it.packages.toIntOrNull() ?: 0 }
+        if (total.toString() != session.totalPackages ||
+            delivered.toString() != session.deliveredPackages
+        ) {
+            sessionDao.upsert(
+                session.copy(
+                    totalPackages = total.toString(),
+                    deliveredPackages = delivered.toString(),
+                ),
+            )
+        }
     }
 
     /**
@@ -865,7 +935,16 @@ class SyncEngine @Inject constructor(
                     (listOf(id) + incomingIds + deliveryIds).distinct(),
                 )
             }
-            "incoming" -> sessionDao.deleteIncomingById(id)
+            "incoming" -> {
+                // Cascade like the server and like local deleteIncoming:
+                // leaving deliveries behind orphans them (missing-incoming
+                // rows counted by session-wide totals but invisible in
+                // per-incoming detail, with mutations stuck forever).
+                val deliveryIds = sessionDao.deliveriesForIncoming(id).map { it.id }
+                sessionDao.deleteDeliveriesForIncoming(id)
+                sessionDao.deleteIncomingById(id)
+                outboxDao.deleteAllForEntities((listOf(id) + deliveryIds).distinct())
+            }
             "session_delivery" -> sessionDao.deleteDeliveryById(id)
             "saved_route" -> savedRouteDao.deleteById(id)
             "salary_payout" -> salaryDao.deletePayout(id)

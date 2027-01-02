@@ -4,6 +4,7 @@ import com.anfaro.courier.core.data.repository.HousePhotoRepository
 import com.anfaro.courier.core.data.sync.isSupersededByPending
 import com.anfaro.courier.core.data.sync.orphanDeliveriesToRecover
 import com.anfaro.courier.core.data.sync.orphanSessionId
+import com.anfaro.courier.core.data.sync.deliveriesWithMissingIncoming
 import com.anfaro.courier.core.data.sync.repairableReset
 import com.anfaro.courier.core.database.entity.OutboxMutationEntity
 import com.anfaro.courier.core.database.entity.SessionDeliveryEntity
@@ -103,12 +104,17 @@ class SyncRepairTest {
     }
 
     @Test
-    fun nonCustomerUpsertsAreResetButIncomingOnlyAfterAlreadyExists() {
+    fun nonCustomerUpsertsAreResetIncludingGenericIncomingConflicts() {
         assertEquals(
             OutboxStatus.PENDING,
             repairableReset(issue("expense.upsert"))?.status,
         )
-        assertEquals(null, repairableReset(issue("incoming.upsert", lastError = "Version conflict")))
+        // Generic version conflicts re-run as updates; the repair caller
+        // drops the item instead when the local incoming row is gone.
+        assertEquals(
+            OutboxStatus.PENDING,
+            repairableReset(issue("incoming.upsert", lastError = "Version conflict"))?.status,
+        )
         assertEquals(
             OutboxStatus.PENDING,
             repairableReset(issue("incoming.upsert", lastError = "Incoming already exists"))?.status,
@@ -157,6 +163,16 @@ class SyncRepairTest {
         createdAt = createdAt,
         serverVersion = serverVersion,
     )
+
+    @Test
+    fun deliveriesWithMissingIncomingAreOrphans() {
+        val ok = delivery("d1", createdAt = 100, incomingId = "INC0001")
+        val orphan = delivery("d2", createdAt = 110, incomingId = "INC9999")
+        val orphans = deliveriesWithMissingIncoming(listOf(ok, orphan), setOf("INC0001"))
+        assertEquals(listOf("d2"), orphans.map { it.id })
+        assertTrue(deliveriesWithMissingIncoming(listOf(ok), setOf("INC0001")).isEmpty())
+        assertTrue(deliveriesWithMissingIncoming(emptyList(), emptySet()).isEmpty())
+    }
 
     @Test
     fun genuineLocalOnlyDeliveryIsRecovered() {
