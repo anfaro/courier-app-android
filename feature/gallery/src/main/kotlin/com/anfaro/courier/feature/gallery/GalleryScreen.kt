@@ -198,17 +198,22 @@ private fun GalleryBrowseScreen(
     onOpenEditor: () -> Unit,
     onOpenDetail: (String) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Full-bleed bar at the very top (like every other detail
+        // screen); only the content below carries the screen padding.
+        // Nesting the bar inside the padded column framed the whole
+        // screen with background showing on the top/left/right edges.
         CourierDetailAppBar(
             title = stringResource(R.string.gallery_title),
             onBack = onBack,
             backContentDescription = stringResource(R.string.cd_gallery_back),
         )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         GallerySearchField(
             value = state.query,
             onValueChange = onQueryChange,
@@ -283,6 +288,7 @@ private fun GalleryBrowseScreen(
         }
     }
 }
+    }
 
 @Composable
 private fun GalleryHeaderBlocks(
