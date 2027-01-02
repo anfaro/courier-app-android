@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Route
@@ -39,14 +40,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierDetailAppBar
+import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.components.rememberPagedReveal
 import com.anfaro.courier.core.designsystem.components.PagedLoadMoreFooter
 import com.anfaro.courier.core.designsystem.components.CourierSearchField
@@ -58,6 +61,8 @@ import java.util.Locale
 
 @Composable
 fun SearchRoute(
+    onSearchOpen: (Boolean) -> Unit = {},
+    onClose: () -> Unit = {},
     onOpenCustomer: (String) -> Unit = {},
     onOpenCluster: (String) -> Unit = {},
     onOpenSession: (String) -> Unit = {},
@@ -66,8 +71,14 @@ fun SearchRoute(
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Full-screen surface with its own detail bar: shell hides header.
+    LaunchedEffect(Unit) { onSearchOpen(true) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { onSearchOpen(false) }
+    }
     SearchScreen(
         state = state,
+        onClose = onClose,
         modifier = modifier,
         onQueryChange = viewModel::onQueryChange,
         onTabChange = viewModel::onTabChange,
@@ -81,6 +92,7 @@ fun SearchRoute(
 @Composable
 fun SearchScreen(
     state: SearchUiState,
+    onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
     onQueryChange: (String) -> Unit,
     onTabChange: (SearchTab) -> Unit,
@@ -107,6 +119,11 @@ fun SearchScreen(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        CourierDetailAppBar(
+            title = stringResource(R.string.search_title),
+            onBack = onClose,
+            backContentDescription = stringResource(R.string.search_back),
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -130,23 +147,16 @@ fun SearchScreen(
         ) {
             if (query.isNotBlank()) {
                 item {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = state.totalCount.toString(),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                        )
-                        Text(
-                            text = stringResource(R.string.search_results),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.search_results_count,
+                            state.totalCount,
+                            state.totalCount,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 item {
@@ -187,83 +197,34 @@ fun SearchScreen(
 
             when {
                 query.isBlank() -> {
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 48.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Surface(
-                                modifier = Modifier.size(64.dp),
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Search,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(28.dp),
-                                    )
-                                }
-                            }
-                            Text(
-                                text = stringResource(R.string.search_empty_heading),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                    if (state.sessions.isNotEmpty()) {
+                        item {
+                            SectionHeader(title = stringResource(R.string.search_recent_sessions))
+                        }
+                        items(state.sessions, key = { "recent-" + it.id }) { session ->
+                            SessionResultRow(
+                                session = session,
+                                counts = state.sessionCounts[session.id],
+                                locale = locale,
+                                modifier = Modifier.staggeredEnter(0),
+                                onClick = { onOpenSession(session.id) },
                             )
-                            Text(
-                                text = stringResource(R.string.search_empty_description),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 24.dp),
+                        }
+                    } else {
+                        item {
+                            EmptyState(
+                                title = stringResource(R.string.search_empty_heading),
+                                body = stringResource(R.string.search_empty_description),
                             )
                         }
                     }
                 }
                 !showTab && state.totalCount == 0 -> {
                     item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 48.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Surface(
-                                modifier = Modifier.size(64.dp),
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Search,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(28.dp),
-                                    )
-                                }
-                            }
-                            Text(
-                                text = stringResource(R.string.search_no_matches_heading),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = stringResource(R.string.search_no_matches_description),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 24.dp),
-                            )
-                        }
+                        EmptyState(
+                            title = stringResource(R.string.search_no_matches_heading),
+                            body = stringResource(R.string.search_no_matches_description),
+                        )
                     }
                 }
                 else -> {
@@ -318,17 +279,11 @@ fun SearchScreen(
                             )
                         }
                         items(state.sessions.take(searchReveal.visibleCount), key = { "session-" + it.id }) { session ->
-                            SearchResultRow(
+                            SessionResultRow(
+                                session = session,
+                                counts = state.sessionCounts[session.id],
+                                locale = locale,
                                 modifier = Modifier.staggeredEnter(2),
-                                title = formatSessionDate(session.date, locale),
-                                subtitle = "${session.deliveredPackages}/${session.totalPackages} delivered",
-                                icon = {
-                                    CircleIcon(
-                                        icon = { tint -> Icon(Icons.Outlined.Route, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp)) },
-                                        bg = MaterialTheme.colorScheme.primaryContainer,
-                                        fg = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
-                                },
                                 onClick = { onOpenSession(session.id) },
                             )
                         }
@@ -459,13 +414,39 @@ private fun SearchResultRow(
                 }
             }
             Spacer(Modifier.width(4.dp))
-            Text(
-                text = "›",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Icon(
+                imageVector = Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
+}
+
+@Composable
+private fun SessionResultRow(
+    session: com.anfaro.courier.core.database.entity.SessionEntity,
+    counts: Pair<Int, Int>?,
+    locale: Locale,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val delivered = counts?.first ?: session.deliveredPackages.toIntOrNull() ?: 0
+    val total = counts?.second ?: session.totalPackages.toIntOrNull() ?: 0
+    SearchResultRow(
+        modifier = modifier,
+        title = formatSessionDate(session.date, locale),
+        subtitle = stringResource(R.string.search_session_delivered, delivered, total),
+        icon = {
+            CircleIcon(
+                icon = { tint -> Icon(Icons.Outlined.Route, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp)) },
+                bg = MaterialTheme.colorScheme.primaryContainer,
+                fg = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        },
+        onClick = onClick,
+    )
 }
 
 private fun formatSessionDate(date: String, locale: Locale): String =

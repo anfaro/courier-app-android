@@ -36,7 +36,13 @@
     <string name="earnings_period_prev">Periode Sebelumnya</string>
     <string name="earnings_period_next">Periode Berikutnya</string>
     <string name="search_placeholder">Cari</string>
-    <string name="search_results">hasil</string>
+    <plurals name="search_results_count">
+        <item quantity="one">%1$d hasil</item>
+        <item quantity="other">%1$d hasil</item>
+    </plurals>
+    <string name="search_session_delivered">%1$d dari %2$d terkirim</string>
+    <string name="search_recent_sessions">Sesi terakhir</string>
+    <string name="search_back">Kembali</string>
     <string name="search_all_tab">Semua</string>
     <string name="search_customers_tab">Pelanggan</string>
     <string name="search_clusters_tab">Klaster</string>

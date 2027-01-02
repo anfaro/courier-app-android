@@ -4,9 +4,15 @@
     <string name="gallery_subtitle">Browse house photos of every customer.</string>
     <string name="gallery_search_hint">Search by customer name…</string>
     <string name="gallery_analytics_title">Photo Coverage</string>
-    <string name="gallery_with_photos">With Photos</string>
-    <string name="gallery_broken_urls">Broken URLs</string>
-    <string name="gallery_no_photos">No Photos</string>
+    <string name="gallery_with_photos">Valid photo</string>
+    <string name="gallery_broken_urls">Broken link only</string>
+    <string name="gallery_no_photos">No photo</string>
+    <string name="gallery_filter_all">All</string>
+    <string name="gallery_filter_with">With photo</string>
+    <string name="gallery_filter_no">No photo</string>
+    <string name="gallery_filter_broken">Broken only</string>
+    <string name="gallery_columns">Columns</string>
+    <string name="gallery_with_count">%1$d with photos</string>
     <string name="gallery_editor">Gallery Editor</string>
     <string name="gallery_editor_subtitle">Add, update, or remove customer house photos</string>
     <string name="gallery_editor_title">Gallery Editor</string>
@@ -36,7 +42,10 @@
     <string name="gallery_from_gallery">From Gallery</string>
     <string name="gallery_take_photo">Take Photo</string>
     <string name="gallery_house_photos">House Photos</string>
-    <string name="gallery_photo_count">%1$d photos</string>
+    <plurals name="gallery_photo_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
     <string name="gallery_grid_small">3</string>
     <string name="gallery_grid_medium">2</string>
     <string name="gallery_grid_large">1</string>

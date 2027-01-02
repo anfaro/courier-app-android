@@ -23,6 +23,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 
 enum class SearchTab { ALL, CUSTOMERS, CLUSTERS, SESSIONS, STAFF }
@@ -33,6 +36,8 @@ data class SearchUiState(
     val customers: List<CustomerEntity> = emptyList(),
     val clusters: List<ClusterEntity> = emptyList(),
     val sessions: List<SessionEntity> = emptyList(),
+    /** Live (delivered,total) per session id, missing-incoming rows excluded. */
+    val sessionCounts: Map<String, Pair<Int, Int>> = emptyMap(),
     val staff: List<AdminUserDto> = emptyList(),
     val isSuperAdmin: Boolean = false,
 ) {
@@ -75,6 +80,23 @@ class SearchViewModel @Inject constructor(
         )
     }
 
+    /** Live per-session (delivered,total) from delivery rows whose incoming exists. */
+    private val sessionCounts = combine(
+        sessionRepository.observeAllDeliveries(),
+        sessionRepository.observeAllIncomings(),
+    ) { deliveries, incomings ->
+        val incomingIds = incomings.map { it.id }.toSet()
+        deliveries
+            .filter { it.incomingId in incomingIds }
+            .groupBy { it.sessionId }
+            .mapValues { (_, rows) ->
+                val delivered = rows
+                    .filter { it.status == SessionRepository.STATUS_DELIVERED }
+                    .sumOf { it.packages.toIntOrNull() ?: 0 }
+                delivered to rows.sumOf { it.packages.toIntOrNull() ?: 0 }
+            }
+    }
+
     val uiState: StateFlow<SearchUiState> = combine(
         queryFlow,
         tabFlow,
@@ -82,7 +104,8 @@ class SearchViewModel @Inject constructor(
             if (query.isBlank()) flowOf(emptyList()) else customerRepository.observeCustomers(query, null)
         },
         searchData,
-    ) { query, tab, customers, data ->
+        sessionCounts,
+    ) { query, tab, customers, data, counts ->
         val q = query.trim().lowercase()
         SearchUiState(
             query = query,
@@ -100,12 +123,20 @@ class SearchViewModel @Inject constructor(
                 emptyList()
             },
             sessions = if (tab == SearchTab.ALL || tab == SearchTab.SESSIONS) {
-                data.sessions.filter {
-                    q.isEmpty() || it.date.contains(q) || it.id.lowercase().contains(q)
-                }.take(10)
+                if (q.isEmpty()) {
+                    // Blank query: recent sessions for quick re-entry.
+                    data.sessions.sortedByDescending { it.date }.take(5)
+                } else {
+                    data.sessions.filter {
+                        it.date.contains(q) ||
+                            it.id.lowercase().contains(q) ||
+                            formatSearchDate(it.date).lowercase().contains(q)
+                    }.take(10)
+                }
             } else {
                 emptyList()
             },
+            sessionCounts = counts,
             staff = if (data.isSuperAdmin && (tab == SearchTab.ALL || tab == SearchTab.STAFF)) {
                 data.staff.filter {
                     q.isEmpty() || it.name.lowercase().contains(q) || it.email.lowercase().contains(q)
@@ -140,3 +171,9 @@ class SearchViewModel @Inject constructor(
         tabFlow.value = tab
     }
 }
+
+private fun formatSearchDate(date: String): String = runCatching {
+    LocalDate.parse(date.take(10)).format(
+        DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.getDefault()),
+    )
+}.getOrDefault(date)

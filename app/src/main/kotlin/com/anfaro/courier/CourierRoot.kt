@@ -223,6 +223,7 @@ private fun MainScaffold(
     var clusterDetailOpen by remember { mutableStateOf(false) }
     var adminSubOpen by remember { mutableStateOf(false) }
     var galleryEditorOpen by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
     // Set when a customer detail was opened from a cluster detail:
     // back from the customer returns to that cluster detail instead
     // of dropping on the customers list.
@@ -259,8 +260,8 @@ private fun MainScaffold(
     // A collapsed bar must never carry over to a new destination: arriving
     // on a short, non-scrollable screen (e.g. Earnings via the Today card)
     // would leave it hidden with no scroll gesture to bring it back.
-    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, customerDetailOpen, clusterDetailOpen, adminSubOpen, galleryEditorOpen, appMode, selectedEarningsTab, selectedAdminTab) {
-        if (!sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen && !adminSubOpen && !galleryEditorOpen) {
+    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, customerDetailOpen, clusterDetailOpen, adminSubOpen, galleryEditorOpen, searchOpen, appMode, selectedEarningsTab, selectedAdminTab) {
+        if (!sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen && !adminSubOpen && !galleryEditorOpen && !searchOpen) {
             runCatching { floatingToolbarScrollBehavior.state.offset = 0f }
         }
     }
@@ -317,8 +318,8 @@ private fun MainScaffold(
         val hideShellHeader = overlay == ShellOverlay.TIMELINE_MAP ||
             ((sessionDetailOpen ||
                 ((customerDetailOpen || clusterDetailOpen) && shellMaxWidth < 840.dp) ||
-                adminSubOpen || galleryEditorOpen) &&
-                (overlay == null || galleryEditorOpen))
+                adminSubOpen || galleryEditorOpen || searchOpen) &&
+                (overlay == null || galleryEditorOpen || searchOpen))
         val density = LocalDensity.current
         // Map is now an overlay (bottom bar hidden), so the planner only
         // needs clearance for the system navigation bar itself.
@@ -499,6 +500,7 @@ private fun MainScaffold(
                     when (current) {
                         ShellOverlay.GALLERY -> GalleryRoute(
                             onGalleryEditorOpen = { galleryEditorOpen = it },
+                            onClose = { closeOverlay() },
                             onOpenCustomerProfile = { customerId ->
                                 pendingOpenCustomerId = customerId
                                 overlay = null
@@ -534,6 +536,8 @@ private fun MainScaffold(
                             modifier = Modifier.fillMaxSize(),
                         )
                         ShellOverlay.SEARCH -> SearchRoute(
+                            onSearchOpen = { searchOpen = it },
+                            onClose = { closeOverlay() },
                             onOpenCustomer = { customerId ->
                                 pendingOpenCustomerId = customerId
                                 overlay = null
@@ -702,7 +706,7 @@ private fun MainScaffold(
           }
         }
         }
-        if (overlay == null && !useRail && !sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen && !adminSubOpen && !galleryEditorOpen) {
+        if (overlay == null && !useRail && !sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen && !adminSubOpen && !galleryEditorOpen && !searchOpen) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

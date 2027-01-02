@@ -3,6 +3,7 @@ package com.anfaro.courier.feature.gallery
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anfaro.courier.core.data.repository.CustomerRepository
+import com.anfaro.courier.core.data.repository.SystemCustomers
 import com.anfaro.courier.core.data.repository.HousePhotoRepository
 import com.anfaro.courier.core.data.util.StagedPhotos
 import com.anfaro.courier.core.database.entity.CustomerEntity
@@ -55,6 +56,17 @@ internal fun computeGalleryAnalytics(customers: List<CustomerEntity>): GalleryAn
     )
 }
 
+internal fun hasStoredPhoto(customer: CustomerEntity): Boolean =
+    customer.housePictureUrl != null || !customer.housePicturesJson.isNullOrBlank()
+
+internal fun matchesPhotoFilter(item: GalleryCustomerItem, filter: GalleryPhotoFilter): Boolean =
+    when (filter) {
+        GalleryPhotoFilter.ALL -> true
+        GalleryPhotoFilter.WITH_PHOTO -> item.photos.isNotEmpty()
+        GalleryPhotoFilter.NO_PHOTO -> !hasStoredPhoto(item.customer)
+        GalleryPhotoFilter.BROKEN_ONLY -> item.photos.isEmpty() && hasStoredPhoto(item.customer)
+    }
+
 private val GALLERY_ASPECT_RATIOS = listOf(3f / 4f, 1f, 4f / 5f, 3f / 5f, 9f / 16f)
 
 /** Stable per-customer aspect ratio (width/height), matching the web gallery. */
@@ -67,8 +79,11 @@ internal fun galleryAspectRatio(id: String): Float {
     return GALLERY_ASPECT_RATIOS[(unsigned % GALLERY_ASPECT_RATIOS.size.toUInt()).toInt()]
 }
 
+enum class GalleryPhotoFilter { ALL, WITH_PHOTO, NO_PHOTO, BROKEN_ONLY }
+
 data class GalleryUiState(
     val query: String = "",
+    val photoFilter: GalleryPhotoFilter = GalleryPhotoFilter.ALL,
     val items: List<GalleryCustomerItem> = emptyList(),
     val editorItems: List<GalleryCustomerItem> = emptyList(),
     val analytics: GalleryAnalytics = GalleryAnalytics(),
@@ -93,6 +108,7 @@ data class GalleryUiState(
 
 private data class GalleryLocalState(
     val query: String = "",
+    val photoFilter: GalleryPhotoFilter = GalleryPhotoFilter.ALL,
     val gridColumns: Int = 2,
     val activeCustomerId: String? = null,
     val showEditor: Boolean = false,
@@ -116,7 +132,10 @@ class GalleryViewModel @Inject constructor(
         localState,
     ) { customers, local ->
         val query = local.query.trim().lowercase()
-        val allItems = customers.map { customer ->
+        // observeCustomers already excludes system buckets centrally;
+        // filter again here so gallery surfaces can never leak them.
+        val visibleCustomers = customers.filterNot { SystemCustomers.isSystemCustomer(it) }
+        val allItems = visibleCustomers.map { customer ->
             GalleryCustomerItem(
                 customer = customer,
                 photos = housePhotoRepository.displayPhotoUrls(customer),
@@ -127,9 +146,12 @@ class GalleryViewModel @Inject constructor(
         }
         GalleryUiState(
             query = local.query,
+            photoFilter = local.photoFilter,
             items = allItems.filter { it.photos.isNotEmpty() && matchesQuery(it) },
-            editorItems = allItems.filter(matchesQuery),
-            analytics = computeGalleryAnalytics(customers),
+            editorItems = allItems
+                .filter(matchesQuery)
+                .filter { matchesPhotoFilter(it, local.photoFilter) },
+            analytics = computeGalleryAnalytics(visibleCustomers),
             gridColumns = local.gridColumns,
             activeCustomerId = local.activeCustomerId,
             showEditor = local.showEditor,
@@ -148,6 +170,10 @@ class GalleryViewModel @Inject constructor(
 
     fun onQueryChange(value: String) {
         localState.update { it.copy(query = value) }
+    }
+
+    fun setPhotoFilter(filter: GalleryPhotoFilter) {
+        localState.update { it.copy(photoFilter = filter) }
     }
 
     fun setGridColumns(columns: Int) {

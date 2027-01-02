@@ -17,6 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,14 +64,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -85,17 +85,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import com.anfaro.courier.core.designsystem.components.CourierCard
+import com.anfaro.courier.core.designsystem.components.CourierModalBottomSheet
+import com.anfaro.courier.core.designsystem.components.CourierSearchField
 import com.anfaro.courier.core.designsystem.components.EmptyState
 import com.anfaro.courier.core.designsystem.theme.staggeredEnter
 import kotlinx.coroutines.Dispatchers
@@ -111,14 +115,16 @@ import kotlin.math.max
 fun GalleryRoute(
     onGalleryEditorOpen: (Boolean) -> Unit = {},
     onOpenCustomerProfile: (String) -> Unit = {},
+    onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: GalleryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // The shell hides its overlay header while the editor is open so
-    // the editor's own bar (CourierDetailAppBar) is the app bar.
-    LaunchedEffect(state.showEditor) { onGalleryEditorOpen(state.showEditor) }
+    // The whole gallery surface is full-screen with its own
+    // CourierDetailAppBar, so the shell hides its glass header/toolbar
+    // for the route's lifetime (browse and editor alike).
+    LaunchedEffect(Unit) { onGalleryEditorOpen(true) }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { onGalleryEditorOpen(false) }
     }
@@ -133,10 +139,12 @@ fun GalleryRoute(
                 state = state,
                 onBack = viewModel::closeEditorHome,
                 onQueryChange = viewModel::onQueryChange,
+                onPhotoFilterChange = viewModel::setPhotoFilter,
                 onOpenEditorFor = viewModel::openEditorFor,
             )
         } else {
             GalleryBrowseScreen(
+                onBack = onClose,
                 state = state,
                 onQueryChange = viewModel::onQueryChange,
                 onGridColumnsChange = viewModel::setGridColumns,
@@ -155,38 +163,34 @@ fun GalleryRoute(
         }
     }
 
-    state.activeItem?.let { item ->
-        key(item.customer.id) {
-            GalleryDetailDialog(
-                item = item,
-                onClose = viewModel::closeDetail,
-                onDeleteImage = viewModel::deleteActiveImage,
-                onViewProfile = { customerId ->
-                    viewModel.closeDetail()
-                    onOpenCustomerProfile(customerId)
-                },
-            )
-        }
-    }
+    GalleryDetailDialog(
+        item = state.activeItem,
+        show = state.activeItem != null,
+        onClose = viewModel::closeDetail,
+        onDeleteImage = viewModel::deleteActiveImage,
+        onViewProfile = { customerId ->
+            viewModel.closeDetail()
+            onOpenCustomerProfile(customerId)
+        },
+    )
 
-    if (state.editingCustomerId != null) {
-        val editing = state.editingItem
-        GalleryEditorDialog(
-            customerName = editing?.customer?.name.orEmpty(),
-            draftPhotos = state.draftPhotos,
-            isUploading = state.isUploading,
-            isSaving = state.isSavingEditor,
-            onClose = viewModel::closeEditorFor,
-            onRemovePhoto = viewModel::removeDraftPhoto,
-            onAddPhoto = viewModel::addDraftPhoto,
-            onUploadError = viewModel::showMessage,
-            onSave = viewModel::saveDraftPhotos,
-        )
-    }
+    GalleryEditorDialog(
+        customerName = state.editingItem?.customer?.name.orEmpty(),
+        draftPhotos = state.draftPhotos,
+        show = state.editingCustomerId != null,
+        isUploading = state.isUploading,
+        isSaving = state.isSavingEditor,
+        onClose = viewModel::closeEditorFor,
+        onRemovePhoto = viewModel::removeDraftPhoto,
+        onAddPhoto = viewModel::addDraftPhoto,
+        onUploadError = viewModel::showMessage,
+        onSave = viewModel::saveDraftPhotos,
+    )
 }
 
 @Composable
 private fun GalleryBrowseScreen(
+    onBack: () -> Unit,
     state: GalleryUiState,
     onQueryChange: (String) -> Unit,
     onGridColumnsChange: (Int) -> Unit,
@@ -199,6 +203,11 @@ private fun GalleryBrowseScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        CourierDetailAppBar(
+            title = stringResource(R.string.gallery_title),
+            onBack = onBack,
+            backContentDescription = stringResource(R.string.cd_gallery_back),
+        )
         GallerySearchField(
             value = state.query,
             onValueChange = onQueryChange,
@@ -281,38 +290,26 @@ private fun GalleryHeaderBlocks(
     onGridColumnsChange: (Int) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = stringResource(R.string.gallery_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
         AnalyticsCard(analytics = state.analytics)
 
-        // Editor entry
-        Surface(
+        // Editor entry (tonal card row, matching Customers rows)
+        CourierCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onOpenEditor),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            shadowElevation = 3.dp,
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Surface(
                     modifier = Modifier.size(40.dp),
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f),
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -330,12 +327,13 @@ private fun GalleryHeaderBlocks(
                     Text(
                         text = stringResource(R.string.gallery_editor_subtitle),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Icon(
                     imageVector = Icons.Outlined.ChevronRight,
                     contentDescription = stringResource(R.string.cd_gallery_open_editor),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -346,15 +344,23 @@ private fun GalleryHeaderBlocks(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.gallery_items, state.items.size),
+                text = stringResource(R.string.gallery_with_count, state.items.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.gallery_columns),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 GridColumnChip(
-                    label = stringResource(R.string.gallery_grid_small),
-                    selected = state.gridColumns == 3,
-                    onClick = { onGridColumnsChange(3) },
+                    label = stringResource(R.string.gallery_grid_large),
+                    selected = state.gridColumns == 1,
+                    onClick = { onGridColumnsChange(1) },
                 )
                 GridColumnChip(
                     label = stringResource(R.string.gallery_grid_medium),
@@ -362,9 +368,9 @@ private fun GalleryHeaderBlocks(
                     onClick = { onGridColumnsChange(2) },
                 )
                 GridColumnChip(
-                    label = stringResource(R.string.gallery_grid_large),
-                    selected = state.gridColumns == 1,
-                    onClick = { onGridColumnsChange(1) },
+                    label = stringResource(R.string.gallery_grid_small),
+                    selected = state.gridColumns == 3,
+                    onClick = { onGridColumnsChange(3) },
                 )
             }
         }
@@ -373,6 +379,26 @@ private fun GalleryHeaderBlocks(
 
 @Composable
 private fun AnalyticsCard(analytics: GalleryAnalytics) {
+    // One segmented bar over CUSTOMERS (not photos): valid photo /
+    // broken-link-only / no photo. The previous three-bar version read
+    // as photo counts and buried the story under the broken segment.
+    val segments = listOf(
+        Triple(
+            stringResource(R.string.gallery_with_photos),
+            analytics.withPhotos,
+            MaterialTheme.colorScheme.primary,
+        ),
+        Triple(
+            stringResource(R.string.gallery_broken_urls),
+            analytics.brokenUrls,
+            MaterialTheme.colorScheme.error,
+        ),
+        Triple(
+            stringResource(R.string.gallery_no_photos),
+            analytics.noPhotos,
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+        ),
+    )
     CourierCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -385,52 +411,56 @@ private fun AnalyticsCard(analytics: GalleryAnalytics) {
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
-            AnalyticsRow(
-                label = stringResource(R.string.gallery_with_photos),
-                count = analytics.withPhotos,
-                total = analytics.total,
-                progressColor = MaterialTheme.colorScheme.primary,
-            )
-            AnalyticsRow(
-                label = stringResource(R.string.gallery_broken_urls),
-                count = analytics.brokenUrls,
-                total = analytics.total,
-                progressColor = MaterialTheme.colorScheme.error,
-            )
-            AnalyticsRow(
-                label = stringResource(R.string.gallery_no_photos),
-                count = analytics.noPhotos,
-                total = analytics.total,
-                progressColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                segments.forEach { (_, count, color) ->
+                    if (count > 0) {
+                        Box(
+                            modifier = Modifier
+                                .weight(count.toFloat())
+                                .fillMaxWidth()
+                                .height(10.dp)
+                                .clip(CircleShape)
+                                .background(color),
+                        )
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                segments.forEach { (label, count, color) ->
+                    val percent = if (analytics.total > 0) count * 100 / analytics.total else 0
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(color),
+                        )
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "$count ($percent%)",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
         }
-    }
-}
-
-@Composable
-private fun AnalyticsRow(label: String, count: Int, total: Int, progressColor: Color) {
-    val percent = if (total > 0) (count * 100 / total) else 0
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = "$count ($percent%)",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        LinearProgressIndicator(
-            progress = { (percent / 100f).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth(),
-            color = progressColor,
-        )
     }
 }
 
@@ -452,36 +482,18 @@ private fun GridColumnChip(label: String, selected: Boolean, onClick: () -> Unit
             text = label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         )
     }
 }
 
 @Composable
 private fun GallerySearchField(value: String, onValueChange: (String) -> Unit) {
-    OutlinedTextField(
+    CourierSearchField(
         value = value,
         onValueChange = onValueChange,
+        placeholder = stringResource(R.string.gallery_search_hint),
         modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        shape = MaterialTheme.shapes.medium,
-        placeholder = { Text(stringResource(R.string.gallery_search_hint)) },
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Outlined.Search,
-                contentDescription = stringResource(R.string.cd_gallery_search),
-            )
-        },
-        trailingIcon = {
-            if (value.isNotEmpty()) {
-                IconButton(onClick = { onValueChange("") }) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = stringResource(R.string.cd_gallery_clear_search),
-                    )
-                }
-            }
-        },
     )
 }
 
@@ -529,7 +541,11 @@ private fun GalleryCard(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = item.photos.size.toString(),
+                        text = pluralStringResource(
+                            R.plurals.gallery_photo_count,
+                            item.photos.size,
+                            item.photos.size,
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -606,17 +622,23 @@ private fun GalleryImage(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GalleryDetailDialog(
-    item: GalleryCustomerItem,
+    item: GalleryCustomerItem?,
+    show: Boolean,
     onClose: () -> Unit,
     onDeleteImage: (String) -> Unit,
     onViewProfile: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val customer = item.customer
-    val photos = item.photos
-    var confirmDelete by remember(item.customer.id) { mutableStateOf(false) }
+    // Keep the last item composed through the sheet exit animation.
+    var lastItem by remember { mutableStateOf(item) }
+    if (item != null) lastItem = item
+    val effective = item ?: lastItem ?: return
+    val customer = effective.customer
+    val photos = effective.photos
+    var confirmDelete by remember(customer.id) { mutableStateOf(false) }
     val pagerState = rememberPagerState(pageCount = { photos.size.coerceAtLeast(1) })
     val currentPhoto = photos.getOrNull(pagerState.currentPage.coerceIn(0, photos.lastIndex.coerceAtLeast(0)))
 
@@ -624,93 +646,21 @@ private fun GalleryDetailDialog(
     val latitude = customer.latitude?.trim().orEmpty()
     val longitude = customer.longitude?.trim().orEmpty()
 
-    Dialog(onDismissRequest = onClose) {
-        Surface(
+    CourierModalBottomSheet(show = show, onDismissRequest = onClose) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 640.dp),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.inverseSurface),
-                ) {
-                    if (photos.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(4f / 3f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Home,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.inverseOnSurface,
-                            )
-                        }
-                    } else {
-                        HorizontalPager(
-                            state = pagerState,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(4f / 3f),
-                        ) { page ->
-                            val url = photos.getOrNull(page)
-                            if (url != null) {
-                                GalleryImage(
-                                    urls = listOf(url),
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Fit,
-                                )
-                            }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (currentPhoto != null) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.9f),
-                                contentColor = MaterialTheme.colorScheme.onError,
-                            ) {
-                                IconButton(onClick = { confirmDelete = true }) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Delete,
-                                        contentDescription = stringResource(R.string.cd_gallery_delete_image),
-                                    )
-                                }
-                            }
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f),
-                            contentColor = MaterialTheme.colorScheme.surface,
-                        ) {
-                            IconButton(onClick = onClose) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = stringResource(R.string.cd_gallery_close),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 300.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = customer.name,
                         style = MaterialTheme.typography.titleLarge,
@@ -718,123 +668,178 @@ private fun GalleryDetailDialog(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.gallery_photo_count,
+                            photos.size,
+                            photos.size,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.cd_gallery_close),
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(4f / 3f)
+                    .clip(MaterialTheme.shapes.large)
+                    .background(Color.Black),
+            ) {
+                if (photos.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Outlined.PhotoCamera,
+                            imageVector = Icons.Outlined.Home,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(40.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(
-                            text = stringResource(R.string.gallery_photo_count, photos.size),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
-                    if (!customer.phoneNumber.isNullOrBlank()) {
-                        DetailField(
-                            label = stringResource(R.string.gallery_call),
-                            value = customer.phoneNumber.orEmpty(),
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(R.string.gallery_no_phone),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                } else {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page ->
+                        val url = photos.getOrNull(page)
+                        if (url != null) {
+                            GalleryImage(
+                                urls = listOf(url),
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit,
+                            )
+                        }
                     }
-                    if (customer.address.isNotBlank()) {
-                        DetailField(
-                            label = stringResource(R.string.gallery_address),
-                            value = customer.address,
-                        )
-                    }
-                    if (!customer.landmark.isNullOrBlank()) {
-                        DetailField(
-                            label = stringResource(R.string.gallery_landmark),
-                            value = customer.landmark.orEmpty(),
-                        )
-                    }
-                    if (!customer.notes.isNullOrBlank()) {
-                        DetailField(
-                            label = stringResource(R.string.gallery_notes),
-                            value = customer.notes.orEmpty(),
-                        )
+                    if (photos.size > 1) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.65f),
+                            contentColor = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(10.dp),
+                        ) {
+                            Text(
+                                text = "${pagerState.currentPage + 1}/${photos.size}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
                     }
                 }
+            }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+            if (!customer.phoneNumber.isNullOrBlank()) {
+                DetailField(
+                    label = stringResource(R.string.gallery_call),
+                    value = customer.phoneNumber.orEmpty(),
+                )
+            }
+            if (customer.address.isNotBlank()) {
+                DetailField(
+                    label = stringResource(R.string.gallery_address),
+                    value = customer.address,
+                )
+            }
+            if (!customer.landmark.isNullOrBlank()) {
+                DetailField(
+                    label = stringResource(R.string.gallery_landmark),
+                    value = customer.landmark.orEmpty(),
+                )
+            }
+            if (!customer.notes.isNullOrBlank()) {
+                DetailField(
+                    label = stringResource(R.string.gallery_notes),
+                    value = customer.notes.orEmpty(),
+                )
+            }
+
+            Button(
+                onClick = { onViewProfile(customer.id) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.gallery_view_profile))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (phoneDigits.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = {
+                            openExternal(
+                                context,
+                                Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneDigits")),
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.gallery_call))
+                    }
                     Button(
-                        onClick = { onViewProfile(customer.id) },
-                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            openExternal(
+                                context,
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$phoneDigits")),
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF25D366),
+                            contentColor = Color.White,
+                        ),
                     ) {
-                        Text(stringResource(R.string.gallery_view_profile))
+                        Text(stringResource(R.string.gallery_whatsapp))
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (phoneDigits.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = {
-                                    openExternal(
-                                        context,
-                                        Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneDigits")),
-                                    )
-                                },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(stringResource(R.string.gallery_call))
-                            }
-                            Button(
-                                onClick = {
-                                    openExternal(
-                                        context,
-                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$phoneDigits")),
-                                    )
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF25D366),
-                                    contentColor = Color.White,
+                }
+                if (latitude.isNotEmpty() && longitude.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = {
+                            openExternal(
+                                context,
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse(
+                                        "https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude",
+                                    ),
                                 ),
-                            ) {
-                                Text(stringResource(R.string.gallery_whatsapp))
-                            }
-                        }
-                        if (latitude.isNotEmpty() && longitude.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = {
-                                    openExternal(
-                                        context,
-                                        Intent(
-                                            Intent.ACTION_VIEW,
-                                            Uri.parse(
-                                                "https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude",
-                                            ),
-                                        ),
-                                    )
-                                },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Place,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.gallery_navigate))
-                            }
-                        }
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Place,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.gallery_navigate))
                     }
+                }
+            }
+            if (currentPhoto != null) {
+                Button(
+                    onClick = { confirmDelete = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.gallery_delete_image))
                 }
             }
         }
@@ -888,6 +893,7 @@ private fun GalleryEditorScreen(
     state: GalleryUiState,
     onBack: () -> Unit,
     onQueryChange: (String) -> Unit,
+    onPhotoFilterChange: (GalleryPhotoFilter) -> Unit,
     onOpenEditorFor: (String) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -902,6 +908,29 @@ private fun GalleryEditorScreen(
             GallerySearchField(value = state.query, onValueChange = onQueryChange)
         }
 
+        // Photo-state filters: with ~1.5k customers the raw alphabetical
+        // list is otherwise unusable for finding who needs photos.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                GalleryPhotoFilter.ALL to stringResource(R.string.gallery_filter_all),
+                GalleryPhotoFilter.WITH_PHOTO to stringResource(R.string.gallery_filter_with),
+                GalleryPhotoFilter.NO_PHOTO to stringResource(R.string.gallery_filter_no),
+                GalleryPhotoFilter.BROKEN_ONLY to stringResource(R.string.gallery_filter_broken),
+            ).forEach { (filter, label) ->
+                FilterChip(
+                    selected = state.photoFilter == filter,
+                    onClick = { onPhotoFilterChange(filter) },
+                    label = { Text(label, fontWeight = FontWeight.SemiBold) },
+                )
+            }
+        }
+
         if (state.editorItems.isEmpty()) {
             CourierCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 EmptyState(
@@ -912,10 +941,11 @@ private fun GalleryEditorScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 itemsIndexed(state.editorItems, key = { _, item -> item.customer.id }) { index, item ->
+                    val count = item.photos.size
                     CourierCard(
                         modifier = Modifier
                             .animateItem()
@@ -926,13 +956,13 @@ private fun GalleryEditorScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
+                                .padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(52.dp)
+                                    .size(48.dp)
                                     .clip(MaterialTheme.shapes.small)
                                     .background(MaterialTheme.colorScheme.surfaceVariant),
                                 contentAlignment = Alignment.Center,
@@ -950,7 +980,10 @@ private fun GalleryEditorScreen(
                                     )
                                 }
                             }
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
                                 Text(
                                     text = item.customer.name,
                                     style = MaterialTheme.typography.titleSmall,
@@ -967,15 +1000,35 @@ private fun GalleryEditorScreen(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (count > 0) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                                contentColor = if (count > 0) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            ) {
                                 Text(
-                                    text = stringResource(R.string.gallery_photo_count, item.photos.size),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = pluralStringResource(
+                                        R.plurals.gallery_photo_count,
+                                        count,
+                                        count,
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 )
                             }
                             Icon(
                                 imageVector = Icons.Outlined.ChevronRight,
                                 contentDescription = null,
+                                modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -991,6 +1044,7 @@ private fun GalleryEditorScreen(
 private fun GalleryEditorDialog(
     customerName: String,
     draftPhotos: List<String>,
+    show: Boolean,
     isUploading: Boolean,
     isSaving: Boolean,
     onClose: () -> Unit,
@@ -1000,97 +1054,99 @@ private fun GalleryEditorDialog(
     onSave: () -> Unit,
 ) {
     val context = LocalContext.current
+    val busy = isUploading || isSaving
+    // Keep content composed through the sheet exit animation.
+    var shownName by remember { mutableStateOf(customerName) }
+    var shownDraft by remember { mutableStateOf(draftPhotos) }
+    SideEffect {
+        if (show) {
+            shownName = customerName
+            shownDraft = draftPhotos
+        }
+    }
 
-    Dialog(
-        onDismissRequest = {
-            if (!isUploading && !isSaving) onClose()
-        },
+    CourierModalBottomSheet(
+        show = show,
+        onDismissRequest = { if (!busy) onClose() },
     ) {
-        Surface(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 640.dp),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = customerName,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = stringResource(R.string.gallery_editor_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(
-                        onClick = onClose,
-                        enabled = !isUploading && !isSaving,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.cd_gallery_close),
-                        )
-                    }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = shownName,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(R.string.gallery_editor_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-
-                HousePhotoField(
-                    photos = draftPhotos,
-                    photosLabel = stringResource(R.string.gallery_house_photos),
-                    emptyText = stringResource(R.string.gallery_empty),
-                    uploadingText = stringResource(R.string.gallery_uploading),
-                    fromGalleryText = stringResource(R.string.gallery_from_gallery),
-                    takePhotoText = stringResource(R.string.gallery_take_photo),
-                    removeContentDescription = stringResource(R.string.cd_gallery_remove_photo),
-                    uploadFailedText = stringResource(R.string.gallery_upload_failed),
-                    onAddPhoto = onAddPhoto,
-                    onRemovePhoto = onRemovePhoto,
-                    onUploadError = onUploadError,
-                    isUploading = isUploading,
-                    busy = isSaving,
-                    imageModelFor = { entry -> StagedPhotos.fileForEntry(context, entry) ?: entry },
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                IconButton(
+                    onClick = onClose,
+                    enabled = !busy,
                 ) {
-                    OutlinedButton(
-                        onClick = onClose,
-                        enabled = !isUploading && !isSaving,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.gallery_cancel))
-                    }
-                    Button(
-                        onClick = onSave,
-                        enabled = !isUploading && !isSaving,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        if (isSaving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        } else {
-                            Text(stringResource(R.string.gallery_save))
-                        }
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.cd_gallery_close),
+                    )
+                }
+            }
+
+            HousePhotoField(
+                photos = shownDraft,
+                photosLabel = stringResource(R.string.gallery_house_photos),
+                emptyText = stringResource(R.string.gallery_empty),
+                uploadingText = stringResource(R.string.gallery_uploading),
+                fromGalleryText = stringResource(R.string.gallery_from_gallery),
+                takePhotoText = stringResource(R.string.gallery_take_photo),
+                removeContentDescription = stringResource(R.string.cd_gallery_remove_photo),
+                uploadFailedText = stringResource(R.string.gallery_upload_failed),
+                onAddPhoto = onAddPhoto,
+                onRemovePhoto = onRemovePhoto,
+                onUploadError = onUploadError,
+                isUploading = isUploading,
+                busy = isSaving,
+                imageModelFor = { entry -> StagedPhotos.fileForEntry(context, entry) ?: entry },
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onClose,
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.gallery_cancel))
+                }
+                Button(
+                    onClick = onSave,
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    } else {
+                        Text(stringResource(R.string.gallery_save))
                     }
                 }
             }

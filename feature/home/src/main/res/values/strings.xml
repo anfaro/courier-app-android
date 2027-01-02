@@ -37,7 +37,13 @@
     <string name="earnings_period_prev">Previous Period</string>
     <string name="earnings_period_next">Next Period</string>
     <string name="search_placeholder">Search</string>
-    <string name="search_results">results</string>
+    <plurals name="search_results_count">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+    <string name="search_session_delivered">%1$d of %2$d delivered</string>
+    <string name="search_recent_sessions">Recent sessions</string>
+    <string name="search_back">Back</string>
     <string name="search_all_tab">All</string>
     <string name="search_customers_tab">Customers</string>
     <string name="search_clusters_tab">Clusters</string>

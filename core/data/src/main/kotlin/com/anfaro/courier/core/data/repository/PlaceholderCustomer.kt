@@ -42,11 +42,13 @@ object SystemCustomers {
     const val BACKFILL_UNKNOWN = "backfill_unknown"
     const val BACKFILL_OUT_OF_AREA = "backfill_out_of_area"
     const val BACKFILL_UNCLEAR = "backfill_unclear"
+    const val TEMPLATE = "template"
 
     val BACKFILL_KINDS = listOf(BACKFILL_UNKNOWN, BACKFILL_OUT_OF_AREA, BACKFILL_UNCLEAR)
 
     fun normalize(kind: String?): String = when (kind) {
-        PLACEHOLDER, BACKFILL_UNKNOWN, BACKFILL_OUT_OF_AREA, BACKFILL_UNCLEAR -> kind
+        PLACEHOLDER, BACKFILL_UNKNOWN, BACKFILL_OUT_OF_AREA,
+        BACKFILL_UNCLEAR, TEMPLATE -> kind
         else -> NORMAL
     }
 

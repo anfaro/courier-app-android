@@ -4,9 +4,15 @@
     <string name="gallery_subtitle">Jelajahi foto rumah setiap pelanggan.</string>
     <string name="gallery_search_hint">Cari nama pelanggan…</string>
     <string name="gallery_analytics_title">Cakupan Foto</string>
-    <string name="gallery_with_photos">Ada Foto</string>
-    <string name="gallery_broken_urls">URL Rusak</string>
-    <string name="gallery_no_photos">Tidak Ada Foto</string>
+    <string name="gallery_with_photos">Foto valid</string>
+    <string name="gallery_broken_urls">Hanya tautan rusak</string>
+    <string name="gallery_no_photos">Tanpa foto</string>
+    <string name="gallery_filter_all">Semua</string>
+    <string name="gallery_filter_with">Dengan foto</string>
+    <string name="gallery_filter_no">Tanpa foto</string>
+    <string name="gallery_filter_broken">Hanya rusak</string>
+    <string name="gallery_columns">Kolom</string>
+    <string name="gallery_with_count">%1$d dengan foto</string>
     <string name="gallery_editor">Editor Galeri</string>
     <string name="gallery_editor_subtitle">Tambah, perbarui, atau hapus foto rumah pelanggan</string>
     <string name="gallery_editor_title">Editor Galeri</string>
@@ -36,7 +42,10 @@
     <string name="gallery_from_gallery">Dari Galeri</string>
     <string name="gallery_take_photo">Ambil Foto</string>
     <string name="gallery_house_photos">Foto Rumah</string>
-    <string name="gallery_photo_count">%1$d foto</string>
+    <plurals name="gallery_photo_count">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="other">%1$d foto</item>
+    </plurals>
     <string name="gallery_grid_small">3</string>
     <string name="gallery_grid_medium">2</string>
     <string name="gallery_grid_large">1</string>
