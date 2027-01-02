@@ -122,10 +122,10 @@ fun GalleryRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // The whole gallery surface is full-screen with its own
-    // CourierDetailAppBar, so the shell hides its glass header/toolbar
-    // for the route's lifetime (browse and editor alike).
-    LaunchedEffect(Unit) { onGalleryEditorOpen(true) }
+    // Browse hides the shell header via the root's overlay derivation;
+    // the editor sub-screen reports here so the header stays hidden
+    // while its own detail bar is shown.
+    LaunchedEffect(state.showEditor) { onGalleryEditorOpen(state.showEditor) }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { onGalleryEditorOpen(false) }
     }

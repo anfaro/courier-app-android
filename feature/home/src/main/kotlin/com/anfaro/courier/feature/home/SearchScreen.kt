@@ -61,7 +61,6 @@ import java.util.Locale
 
 @Composable
 fun SearchRoute(
-    onSearchOpen: (Boolean) -> Unit = {},
     onClose: () -> Unit = {},
     onOpenCustomer: (String) -> Unit = {},
     onOpenCluster: (String) -> Unit = {},
@@ -71,10 +70,11 @@ fun SearchRoute(
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    // Full-screen surface with its own detail bar: shell hides header.
-    LaunchedEffect(Unit) { onSearchOpen(true) }
+    // Dismiss the keyboard with the screen: leaving it up paints the
+    // IME over the underlying screen through the exit transition.
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose { onSearchOpen(false) }
+        onDispose { keyboardController?.hide() }
     }
     SearchScreen(
         state = state,

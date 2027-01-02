@@ -4,9 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -214,7 +217,6 @@ private fun MainScaffold(
     var clusterDetailOpen by remember { mutableStateOf(false) }
     var adminSubOpen by remember { mutableStateOf(false) }
     var galleryEditorOpen by remember { mutableStateOf(false) }
-    var searchOpen by remember { mutableStateOf(false) }
     // Set when a customer detail was opened from a cluster detail:
     // back from the customer returns to that cluster detail instead
     // of dropping on the customers list.
@@ -250,8 +252,8 @@ private fun MainScaffold(
     // A collapsed bar must never carry over to a new destination: arriving
     // on a short, non-scrollable screen (e.g. Earnings via the Today card)
     // would leave it hidden with no scroll gesture to bring it back.
-    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, customerDetailOpen, clusterDetailOpen, adminSubOpen, galleryEditorOpen, searchOpen, appMode, selectedEarningsTab, selectedAdminTab) {
-        if (!sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen && !adminSubOpen && !galleryEditorOpen && !searchOpen) {
+    LaunchedEffect(selectedTab, overlay, sessionDetailOpen, customerDetailOpen, clusterDetailOpen, adminSubOpen, galleryEditorOpen, appMode, selectedEarningsTab, selectedAdminTab) {
+        if (!sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen && !adminSubOpen && !galleryEditorOpen) {
             runCatching { floatingToolbarScrollBehavior.state.offset = 0f }
         }
     }
@@ -281,13 +283,15 @@ private fun MainScaffold(
         }
     }
     LaunchedEffect(overlay) {
-        if (predictiveCompleted) {
-            predictiveCompleted = false
-            predictiveBack.animateTo(
-                targetValue = 0f,
-                animationSpec = androidx.compose.animation.core.tween(220),
-            )
-        }
+        // Always settle back to rest on destination change. Gating this
+        // on predictiveCompleted let a new overlay opening mid-reset
+        // cancel the animation and freeze the shell at a partial
+        // predictive scale (dark border around the content) forever.
+        predictiveCompleted = false
+        predictiveBack.animateTo(
+            targetValue = 0f,
+            animationSpec = androidx.compose.animation.core.tween(220),
+        )
     }
     PredictiveBackHandler(enabled = showAvatarMenu) { progress ->
         progress.collect { }
@@ -306,10 +310,12 @@ private fun MainScaffold(
         // sessionDetailOpen=false on dispose, so gating on it left the
         // shell "Route Planner" bar stacked above Map History's own bar.
         val hideShellHeader = overlay == ShellOverlay.TIMELINE_MAP ||
+            overlay == ShellOverlay.SEARCH ||
+            overlay == ShellOverlay.GALLERY ||
             ((sessionDetailOpen ||
                 ((customerDetailOpen || clusterDetailOpen) && shellMaxWidth < 840.dp) ||
-                adminSubOpen || galleryEditorOpen || searchOpen) &&
-                (overlay == null || galleryEditorOpen || searchOpen))
+                adminSubOpen || galleryEditorOpen) &&
+                (overlay == null || galleryEditorOpen))
         val density = LocalDensity.current
         // Map is now an overlay (bottom bar hidden), so the planner only
         // needs clearance for the system navigation bar itself.
@@ -344,7 +350,15 @@ private fun MainScaffold(
                 ScaffoldDefaults.contentWindowInsets
             },
             topBar = {
-                if (!hideShellHeader) {
+                // Animated so the bar grows/shrinks with the content
+                // crossfade instead of popping in/out in one frame.
+                AnimatedVisibility(
+                    visible = !hideShellHeader,
+                    enter = fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
+                        expandVertically(animationSpec = tween(200, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
+                        shrinkVertically(animationSpec = tween(200, easing = FastOutSlowInEasing)),
+                ) {
                 GlassHeader(
                     appMode = appMode,
                     isSuperAdmin = isSuperAdmin,
@@ -465,14 +479,11 @@ private fun MainScaffold(
                         fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing)) togetherWith
                             fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing))
                     } else {
-                        (fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing)) +
-                            slideInVertically(animationSpec = tween(CourierMotion.DurationLong, easing = FastOutSlowInEasing)) { offset ->
-                                offset / 7
-                            }) togetherWith
-                            (fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
-                                slideOutVertically(animationSpec = tween(CourierMotion.DurationMedium, easing = FastOutSlowInEasing)) { offset ->
-                                    offset / 7
-                                })
+                        // Overlay destinations crossfade only: sliding
+                        // both screens on the same axis made text ghost
+                        // through each other mid-transition.
+                        fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing)) togetherWith
+                            fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing))
                     }
                 },
                 label = "shell-destination",
@@ -517,7 +528,6 @@ private fun MainScaffold(
                             modifier = Modifier.fillMaxSize(),
                         )
                         ShellOverlay.SEARCH -> SearchRoute(
-                            onSearchOpen = { searchOpen = it },
                             onClose = { closeOverlay() },
                             onOpenCustomer = { customerId ->
                                 pendingOpenCustomerId = customerId
@@ -687,7 +697,7 @@ private fun MainScaffold(
           }
         }
         }
-        if (overlay == null && !useRail && !sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen && !adminSubOpen && !galleryEditorOpen && !searchOpen) {
+        if (overlay == null && !useRail && !sessionDetailOpen && !customerDetailOpen && !clusterDetailOpen && !adminSubOpen && !galleryEditorOpen) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
