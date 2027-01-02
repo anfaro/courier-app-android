@@ -40,10 +40,6 @@ private data class ProfileFormState(
 private data class SyncInfo(
     val pendingCount: Int = 0,
     val pendingByType: List<com.anfaro.courier.core.database.dao.PendingTypeCount> = emptyList(),
-    /** Human-readable label per pending mutation (customer · date · …). */
-    val pendingLabels: List<String> = emptyList(),
-    /** Human-readable label per issue mutation, keyed by outbox item id. */
-    val issueLabels: Map<String, String> = emptyMap(),
     val issueCount: Int = 0,
     val issues: List<OutboxMutationEntity> = emptyList(),
 )
@@ -66,6 +62,10 @@ data class SettingsUiState(
     val formError: String? = null,
     val pendingCount: Int = 0,
     val pendingByType: List<com.anfaro.courier.core.database.dao.PendingTypeCount> = emptyList(),
+    /** Human-readable label per pending mutation (customer · date · …). */
+    val pendingLabels: List<String> = emptyList(),
+    /** Human-readable label per issue mutation, keyed by outbox item id. */
+    val issueLabels: Map<String, String> = emptyMap(),
     val issueCount: Int = 0,
     val issues: List<OutboxMutationEntity> = emptyList(),
     val cursor: Long? = null,
